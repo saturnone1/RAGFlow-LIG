@@ -19,7 +19,6 @@ Embedding Service Module.
 Provides [`EmbeddingService`](rag/svr/task_executor_refactor/embedding_service.py:42) for vector embedding operations.
 """
 
-import asyncio
 from typing import Any, Dict, List, Tuple
 
 import numpy as np
@@ -88,34 +87,20 @@ class EmbeddingService:
         else:
             tts = None
 
-        # Batch encode contents using EmbeddingUtils. Batches are dispatched
-        # together so the backend can group them into one forward pass;
-        # embed_limiter bounds how many are actually in flight, and at 1 this
-        # behaves exactly like the sequential loop it replaces.
-        embedded = 0
-
-        async def encode_at(start: int):
-            nonlocal embedded
-            batch = contents[start : start + self._embedding_batch_size]
+        # Batch encode contents using EmbeddingUtils
+        vects_batches = []
+        for i in range(0, len(contents), self._embedding_batch_size):
+            batch = contents[i : i + self._embedding_batch_size]
             async with self._task_context.embed_limiter:
                 vts, c = await thread_pool_exec(
                     self._batch_encode_wrapper,
                     [truncate(t, embedding_model.max_length - 10) for t in batch],
                     embedding_model,
                 )
-            embedded += len(batch)
+            vects_batches.append(vts)
+            tk_count += c
             if self._task_context.progress_cb:
-                self._task_context.progress_cb(prog=0.7 + 0.2 * embedded / len(contents), msg="")
-            return vts, c
-
-        # Let the first failure propagate rather than collecting exceptions:
-        # gather marks the siblings' exceptions retrieved on its own, and the
-        # encode itself runs in a thread pool that a cancellation cannot
-        # interrupt, so waiting for them only delays unwinding past the
-        # cancellation grace period.
-        results = await asyncio.gather(*[encode_at(start) for start in range(0, len(contents), self._embedding_batch_size)])
-        vects_batches = [vts for vts, _ in results]
-        tk_count += sum(c for _, c in results)
+                self._task_context.progress_cb(prog=0.7 + 0.2 * (i + 1) / len(contents), msg="")
 
         # Stack vectors using EmbeddingUtils
         cnts = EmbeddingUtils.stack_vectors(vects_batches)
