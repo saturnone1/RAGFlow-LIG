@@ -2,6 +2,8 @@
 
 이 폴더만 폐쇄망 Windows PC로 복사하면 됩니다. 인터넷 연결이나 원본 Git 저장소는 필요하지 않습니다.
 
+회사 원격 모델 전용 및 `https://ragflow.mits3.internal` 설치는 **COMPANY-DEPLOYMENT.ko.md**를 먼저 읽으십시오. 서버 인증서 구성 → 기본 설치 → 사용자/팀 모델 등록 → 클라이언트 hosts 등록 순서입니다. 모델 가중치와 서버 인증서·개인키는 기본 번들에 없습니다.
+
 현재 manifest 형식은 `bundleFormat=13`입니다. 기본 런타임에서 임베딩 모델과 모든 OCR 이미지를 분리했으므로 이전 형식의 이미지 압축파일은 재사용할 수 없습니다. 폐쇄망 반입 전 새 번들을 생성하십시오.
 
 상세 설치, API 키, 포트, 내부 vLLM 생성/embedding 모델 등록, 운영 및 백업 절차는 `INSTALL-AND-CONFIGURATION.ko.md`를 먼저 읽으십시오.
@@ -101,14 +103,14 @@ RAGFlow 컨테이너 안에서 접근 가능한 주소여야 하며, 모델명�
 
 ## 구성 내용
 
-- `lig/ragflow-ui:v0.26.4-4` 커스텀 UI 이미지
-- `lig/ragflow-ui-gpu:v0.26.4-4` CUDA 12.8·cuDNN 9 커스텀 UI 이미지(`-IncludeGpu` 번들만)
-- `lig/ragflow-mcp:v0.26.4-3` LIG 관리 MCP 이미지
-- `lig/paddleocr-ko:v0.26.4-4` 한국어 PP-OCRv5 CPU 이미지(`-IncludePaddleOcr` 추가 패키지만)
+- `lig/ragflow-ui:v0.27.2-1` 커스텀 UI 이미지
+- `lig/ragflow-ui-gpu:v0.27.2-3` CUDA 12.8·cuDNN 9 커스텀 UI 이미지(`-IncludeGpu` 번들만)
+- `lig/ragflow-mcp:v0.27.2-1` LIG 관리 MCP 이미지
+- `lig/paddleocr-ko:v0.27.2-1` 한국어 PP-OCRv5 CPU 이미지(`-IncludePaddleOcr` 추가 패키지만)
 - `lig/qwen3-embedding-tei:0.6b-1` Qwen3 0.6B 모델 내장 TEI CPU 이미지(`-IncludeEmbedding` 번들만)
 - `lig/qwen3-embedding-adapter:0.6b-1` RAGFlow 질의 instruction 어댑터(`-IncludeEmbedding` 번들만)
 - 공식 자산 기반 `lig/paddleocr-vl-pipeline-cpu:1.6-1`, 공식 vLLM 오프라인 이미지와 `lig/paddleocr-vl-gateway:1.6-1`(`-IncludePaddleOcrVl` 번들만)
-- `infiniflow/ragflow:v0.26.4` 롤백 이미지
+- `infiniflow/ragflow:v0.27.2` 롤백 이미지
 - Infinity, MySQL, MinIO, Valkey 이미지
 - 고정 버전 Compose 런타임 파일
 - 기본 런타임, 선택형 임베딩, 일반 PaddleOCR, PaddleOCR-VL을 각각 분리한 gzip Docker 이미지 아카이브와 SHA-256 manifest

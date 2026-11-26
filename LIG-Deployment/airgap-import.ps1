@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory)]
     [string]$Source,
 
@@ -7,6 +7,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot 'image-identity.ps1')
 
 function Get-Sha256Hex([string]$Path) {
     $stream = $null
@@ -47,7 +48,7 @@ function Invoke-DockerCapture([string[]]$Arguments, [switch]$AllowFailure) {
 }
 $sourcePath = [IO.Path]::GetFullPath($Source)
 if (-not (Test-Path -LiteralPath $sourcePath -PathType Container)) { throw "Source directory not found: $sourcePath" }
-$imageArchive = Join-Path $sourcePath "lig-ragflow-images-v0.26.4.tar.gz"
+$imageArchive = Join-Path $sourcePath "lig-ragflow-images-v0.27.2.tar.gz"
 $manifestPath = Join-Path $sourcePath "manifest.json"
 foreach ($file in @($imageArchive, $manifestPath)) { if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required archive not found: $file" } }
 
@@ -55,10 +56,10 @@ $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | Convert
 if ($manifest.bundleFormat -ne 13) {
     throw "Unsupported air-gap bundle format: $($manifest.bundleFormat)"
 }
-if ($manifest.uiImage -ne "lig/ragflow-ui:v0.26.4-4") {
+if ($manifest.uiImage -ne "lig/ragflow-ui:v0.27.2-4") {
     throw "Unsupported or missing UI image in manifest: $($manifest.uiImage)"
 }
-if ($manifest.mcpImage -ne "lig/ragflow-mcp:v0.26.4-3") {
+if ($manifest.mcpImage -ne "lig/ragflow-mcp:v0.27.2-1") {
     throw "Unsupported or missing management MCP image in manifest: $($manifest.mcpImage)"
 }
 foreach ($requiredImage in @($manifest.uiImage, $manifest.mcpImage)) {
@@ -66,7 +67,7 @@ foreach ($requiredImage in @($manifest.uiImage, $manifest.mcpImage)) {
 }
 if ($Device -eq "gpu") {
     if (-not $manifest.gpuIncluded) { throw "This bundle does not include GPU images. Export it again with -IncludeGpu." }
-    if ($manifest.gpuUiImage -ne "lig/ragflow-ui-gpu:v0.26.4-4") { throw "Unsupported GPU UI image: $($manifest.gpuUiImage)" }
+    if ($manifest.gpuUiImage -ne "lig/ragflow-ui-gpu:v0.27.2-3") { throw "Unsupported GPU UI image: $($manifest.gpuUiImage)" }
     foreach ($requiredImage in @($manifest.gpuUiImage)) {
         if ($requiredImage -notin @($manifest.images)) { throw "Required GPU image is absent from manifest images: $requiredImage" }
     }
@@ -85,7 +86,7 @@ foreach ($record in $manifest.files) {
 Write-Host "Air-gap archive SHA-256 validation passed."
 
 $dockerVersion = Invoke-DockerCapture -Arguments @("version", "--format", "{{.Server.Version}}") -AllowFailure
-if ($dockerVersion.ExitCode -ne 0) { throw "Docker Engine is not available. Start Docker Desktop and try again." }
+if ($dockerVersion.ExitCode -ne 0) { throw "Docker Engine 연결 실패. Docker Desktop·Linux containers·WSL 서비스·docker context를 확인하십시오.`n$($dockerVersion.Lines -join [Environment]::NewLine)" }
 $composeVersion = Invoke-DockerCapture -Arguments @("compose", "version", "--short") -AllowFailure
 if ($composeVersion.ExitCode -ne 0) { throw "Docker Compose v2 is not available." }
 
@@ -100,14 +101,16 @@ if ($manifest.gpuIncluded) {
         if ($inspect.ExitCode -ne 0) { throw "Required GPU image was not loaded: $loadedImage" }
     }
 }
-if (-not $manifest.imageIds) { throw "Manifest image IDs are missing." }
+if (-not $manifest.imageIds -or -not $manifest.imageContents) { throw "Manifest image content verification records are missing." }
 foreach ($image in @($manifest.images)) {
     $expectedIdProperty = $manifest.imageIds.PSObject.Properties[[string]$image]
     if (-not $expectedIdProperty) { throw "Manifest image ID is missing: $image" }
     $inspect = Invoke-DockerCapture -Arguments @("image", "inspect", "--format", "{{.Id}}", $image) -AllowFailure
     $actualId = ([string]($inspect.Lines | Where-Object { $_ -match '^sha256:[0-9a-fA-F]{64}$' } | Select-Object -Last 1)).Trim()
-    if ($inspect.ExitCode -ne 0 -or $actualId -ne [string]$expectedIdProperty.Value) {
-        throw "Loaded image ID does not match the manifest: $image"
+    if ($inspect.ExitCode -ne 0) { throw "Required image was not loaded: $image" }
+    $expectedContent = $manifest.imageContents.PSObject.Properties[[string]$image]
+    if (-not $expectedContent -or (Get-LigImageContent $image) -ne [string]$expectedContent.Value) {
+        throw "Loaded image content does not match the manifest: $image"
     }
 }
 

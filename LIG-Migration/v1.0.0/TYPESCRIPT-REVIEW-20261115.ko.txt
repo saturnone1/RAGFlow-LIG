@@ -1,0 +1,60 @@
+RAGFlow 1.0.0 TypeScript 오류 63개 추가 조치
+==========================================
+
+결과
+
+- 공식 v1.0.0 원본: 오류 63개 / 이식 작업본: 오류 0개.
+- strict 설정, noUnused 설정, 검사 대상 파일을 완화하지 않았습니다.
+- 관련 Jest: 76개 suite, 611개 test 통과, 실패 0개.
+- 변경 범위 oxlint 및 oxfmt --check 통과.
+- production Vite 빌드 통과.
+- 원본 해시 고정 패치 76개를 깨끗한 별도 경로에 재적용해 동일 결과 확인.
+
+주요 수정
+
+1. 동적 폼: 중첩 Zod 스키마의 가지/잎 구분, 오류 객체 타입, generic ref의
+   displayName 계약 수정. 숨긴 라벨의 custom 필드도 실제 controller 값을
+   받아 입력/변경하도록 정리했습니다. 중첩 오류 배열을 임의로 단일 항목으로
+   덮어쓰지 않습니다.
+2. 에이전트 변수: 필터와 펼치기에서 label/type/parentLabel을 보존합니다.
+   문자열·파일 등 VariableType과 JSON schema 필터를 같은 선택 경로로 전달합니다.
+3. 파싱 결과 편집: 문자열 결과와 JSON/chunk 배열을 구분합니다. Markdown을
+   포함하고, JSON 문자열 배열도 해석합니다. 페이지 등 메타데이터는 보존하며
+   잘못된 형식은 렌더러에 넘기지 않습니다. 결과가 없을 때 가짜 빈 결과를
+   만들어 표시하지 않습니다.
+4. 타임라인: 실제 선택한 id의 단계 정보를 전달합니다. 데이터셋 필터는
+   중첩 필터 항목도 숫자로 집계합니다.
+5. 호출 계약: 파서 대화상자의 불필요한 visible prop, 자동 compilation 빈
+   상태의 사용되지 않는 disabled prop, 회원가입 nickname 기본값, 에이전트
+   로그의 행 단위 렌더링, SkillSearchConfig의 type import/export를 수정했습니다.
+6. 미사용 import/변수/실행되지 않는 핸들러와 해당 주석을 정리했습니다.
+   데이터 소스 상태는 현재 Go API enum으로 비교합니다.
+7. 테스트: 이동한 sortSectionNames의 실제 위치를 사용합니다. Router 및 Tooltip
+   provider 테스트 설정 누락, OCR 서비스 테스트 경계, Extractor 단일 인스턴스
+   계약의 오래된 기대값을 수정했습니다. 테스트를 건너뛰거나 검사를 꺼서
+   통과시키지 않았습니다.
+
+Docker 반영과 통합 검사
+
+이미지: lig/ragflow-ui:v1.0.0-migration.20261115-ts1
+대상: lig-v1-migration의 api/admin/web/worker만 새 이미지로 교체.
+접속: http://127.0.0.1:42481
+
+페이지가 이번 production 빌드의 JS 파일을 실제로 제공하는지 확인했습니다.
+3계정·12동시 호출의 개인 데이터셋 분리, 팀 읽기 권한, 모델 소유자 범위,
+공식 MCP 연결, 자체 MCP 조회 범위를 재검사했습니다. 같은 MCP 세션을
+계정별 병렬 요청이 재사용해도 다른 계정의 개인 데이터는 노출되지 않았습니다.
+별도 환경에 복원한 기존 데이터셋 4개/문서 5개를 조회했고, 색인 문서 4개의
+청크를 재임베딩 없이 읽었습니다. 실제 모델 추론은 실행하지 않았습니다.
+
+범위와 남은 확인
+
+RAGFlow 원본 폴더와 기존 0.27.2 운영 서비스/볼륨은 수정·교체하지 않았습니다.
+회사 k3s, 실제 GPU OCR/사내 모델, 브라우저별 육안 레이아웃 검사를 이번
+TypeScript 조치로 검증한 것으로 간주하지 마십시오.
+Vite의 큰 chunk, pdfjs eval, 중복 line-clamp 플러그인 경고는 남아 있습니다.
+별도 운영 전환이나 번들 생성, 커밋/푸시는 이번 작업에 포함하지 않았습니다.
+
+증빙: typescript-review-20261115.json
+재확인: node LIG-Migration/v1.0.0/write-typescript-review.mjs
+이전 validation-result.json / review-20261115.json은 당시의 기록입니다.

@@ -1,4 +1,4 @@
-param(
+﻿param(
     [ValidateSet("config", "pull", "build", "gpu-build", "ui-build", "mcp-build", "ocr-build", "paddleocr-start", "paddleocr-stop", "paddleocr-status", "paddleocr-test", "paddleocr-vl-build", "paddleocr-vl-pull", "paddleocr-vl-start", "paddleocr-vl-stop", "paddleocr-vl-status", "paddleocr-vl-test", "embedding-build", "embedding-start", "embedding-stop", "embedding-status", "embedding-test", "start", "stop", "status", "diagnostics", "recovery-test", "logs")]
     [string]$Action = "status"
 )
@@ -9,6 +9,8 @@ $workspaceDirectory = Split-Path $deploymentDirectory -Parent
 $dockerDirectory = Join-Path $workspaceDirectory "RAGFlow\docker"
 $upstreamEnvFile = Join-Path $dockerDirectory ".env"
 $ligEnvFile = Join-Path $deploymentDirectory ".env.lig"
+$operatorEnvFile = Join-Path $deploymentDirectory '.env.operator'
+if (-not (Test-Path -LiteralPath $operatorEnvFile)) { [IO.File]::WriteAllText($operatorEnvFile, '', [Text.UTF8Encoding]::new($false)) }
 $secretFile = Join-Path $deploymentDirectory ".env.secret"
 $persistentStateDirectory = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "LIG-RAGFlow"
 $persistentSecretFile = Join-Path $persistentStateDirectory ".env.secret"
@@ -30,10 +32,12 @@ $embeddingAdapterDockerfile = Join-Path $embeddingDirectory "Dockerfile.adapter"
 
 $env:RAGFLOW_UPSTREAM_ENV_FILE = $upstreamEnvFile
 $env:LIG_ENV_FILE = $ligEnvFile
+$env:LIG_OPERATOR_ENV_FILE = $operatorEnvFile
 $env:LIG_LOG_DIRECTORY = $logDirectory
 $env:LIG_MCP_DATA_DIRECTORY = $mcpDataDirectory
+$env:LIG_TLS_DIRECTORY = Join-Path $deploymentDirectory "tls"
 
-foreach ($runtimeDirectory in @($logDirectory, $mcpDataDirectory)) {
+foreach ($runtimeDirectory in @($logDirectory, $mcpDataDirectory, $env:LIG_TLS_DIRECTORY)) {
     if (-not (Test-Path -LiteralPath $runtimeDirectory -PathType Container)) {
         New-Item -ItemType Directory -Path $runtimeDirectory | Out-Null
     }
@@ -47,11 +51,22 @@ $composeArguments = @(
     "--env-file", $ligEnvFile
 )
 $composeArguments += @("--env-file", $secretFile)
+$composeArguments += @('--env-file', $operatorEnvFile)
 $composeArguments += @(
+    "--profile", "metadata-mysql",
     "-f", (Join-Path $dockerDirectory "docker-compose.yml"),
     "-f", (Join-Path $deploymentDirectory "docker-compose.lig.yml")
 )
+$selectedProfiles = [Environment]::GetEnvironmentVariable("COMPOSE_PROFILES")
+if ([string]::IsNullOrWhiteSpace($selectedProfiles)) {
+    $profileLine = Get-Content -LiteralPath $ligEnvFile | Where-Object { $_ -match '^COMPOSE_PROFILES=' } | Select-Object -Last 1
+    if ($profileLine) { $selectedProfiles = ($profileLine -split '=', 2)[1].Trim() }
+}
+foreach ($profile in @($selectedProfiles -split ',' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })) {
+    $composeArguments += @("--profile", $profile.Trim())
+}
 $allServiceProfileArguments = @(
+    "--profile", "metadata-mysql",
     "--profile", "infinity",
     "--profile", "cpu",
     "--profile", "gpu",
@@ -120,12 +135,21 @@ function Invoke-DockerCapture([string[]]$Arguments, [switch]$AllowFailure) {
 }
 
 function Assert-FreeSpace {
-    $drive = Get-PSDrive -Name C
+    $drive = (Get-Item -LiteralPath $workspaceDirectory).PSDrive
     $freeGiB = [math]::Round($drive.Free / 1GB, 1)
+    if ($freeGiB -lt 5) {
+        throw "C drive free space is ${freeGiB} GiB. Free at least 5 GiB before pulling or starting RAGFlow."
+    }
     if ($freeGiB -lt 20) {
-        throw "C drive free space is ${freeGiB} GiB. At least 20 GiB is required before pulling or starting RAGFlow."
+        Write-Warning "C drive free space is ${freeGiB} GiB. Watch disk usage while building or downloading images."
     }
     Write-Host "C drive free: ${freeGiB} GiB"
+}
+
+function Show-StartupDiskSpace {
+    $drive = (Get-Item -LiteralPath $workspaceDirectory).PSDrive
+    $freeGiB = [math]::Round($drive.Free / 1GB, 1)
+    if ($freeGiB -lt 5) { Write-Warning "Workspace drive free space is ${freeGiB} GiB. Existing images can start; free disk space before rebuilding or downloading images." }
 }
 
 function Get-EnvFileValues([string]$Path) {
@@ -135,6 +159,13 @@ function Get-EnvFileValues([string]$Path) {
         if ($line -match '^\s*#' -or $line -notmatch '=') { continue }
         $name, $value = $line -split '=', 2
         $values[$name.Trim()] = $value.Trim()
+    }
+    if ([IO.Path]::GetFullPath($Path) -eq [IO.Path]::GetFullPath($ligEnvFile) -and (Test-Path -LiteralPath $operatorEnvFile)) {
+        foreach ($line in Get-Content -LiteralPath $operatorEnvFile -Encoding UTF8) {
+            if ($line -match '^\s*#' -or $line -notmatch '=') { continue }
+            $name,$value=$line -split '=',2
+            $values[$name.Trim()]=$value.Trim()
+        }
     }
     return $values
 }
@@ -345,7 +376,7 @@ function Test-ComposeGpuReservation($Service) {
 
 function Assert-OcrDeviceTopology {
     $rendered = Invoke-ComposeCapture -Arguments @(
-        "--profile", "infinity", "--profile", "cpu", "--profile", "gpu", "--profile", "paddleocr", "--profile", "paddleocr-vl",
+        "--profile", "metadata-mysql", "--profile", "infinity", "--profile", "cpu", "--profile", "gpu", "--profile", "paddleocr", "--profile", "paddleocr-vl",
         "config", "--format", "json"
     )
     $compose = ($rendered.Lines -join "`n") | ConvertFrom-Json
@@ -740,8 +771,16 @@ function Invoke-RecoveryTest {
 
     $binding = Get-ConfigurationValue $configuration "SVR_HTTP_PORT" "127.0.0.1:42301"
     $port = ($binding -split ':')[-1]
-    $health = Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/v1/system/healthz" -TimeoutSec 15
-    if (-not $health) { throw "재시작 후 API 의존성 상태를 확인할 수 없습니다." }
+    $deadline = (Get-Date).AddSeconds(180)
+    $available = $false
+    do {
+        try {
+            $health = Invoke-RestMethod -Uri "http://127.0.0.1:$port/api/v1/system/healthz" -TimeoutSec 15
+            if ($health.status -eq "ok") { $available = $true; break }
+        } catch { }
+        Start-Sleep -Seconds 3
+    } while ((Get-Date) -lt $deadline)
+    if (-not $available) { throw "재시작 후 API 의존성이 180초 안에 정상화되지 않았습니다." }
     Write-Host "DB 마이그레이션, worker 재시작, Infinity 재시작, API 의존성 상태 시험을 통과했습니다."
 }
 
@@ -754,27 +793,27 @@ switch ($Action) {
     }
     "pull" {
         Assert-FreeSpace
-        Invoke-Docker @("pull", "infiniflow/ragflow:v0.26.4")
+        Invoke-Docker @("pull", "infiniflow/ragflow:v0.27.2")
         Invoke-Compose @("pull", "infinity", "mysql", "minio", "redis")
     }
     "ui-build" {
         Assert-FreeSpace
-        Invoke-Docker @("build", "--file", $uiDockerfile, "--tag", "lig/ragflow-ui:v0.26.4-4", $workspaceDirectory)
-        Write-Host "Built lig/ragflow-ui:v0.26.4-4"
+        Invoke-Docker @("build", "--file", $uiDockerfile, "--tag", "lig/ragflow-ui:v0.27.2-4", $workspaceDirectory)
+        Write-Host "Built lig/ragflow-ui:v0.27.2-4"
     }
     "mcp-build" {
         Assert-FreeSpace
-        Invoke-Docker @("build", "--file", $mcpDockerfile, "--tag", "lig/ragflow-mcp:v0.26.4-3", $mcpDirectory)
-        Write-Host "Built lig/ragflow-mcp:v0.26.4-3"
+        Invoke-Docker @("build", "--file", $mcpDockerfile, "--tag", "lig/ragflow-mcp:v0.27.2-1", $mcpDirectory)
+        Write-Host "Built lig/ragflow-mcp:v0.27.2-1"
     }
     "ocr-build" {
         Assert-FreeSpace
-        Invoke-Docker @("build", "--file", $ocrDockerfile, "--tag", "lig/paddleocr-ko:v0.26.4-4", $ocrDirectory)
-        Write-Host "Built lig/paddleocr-ko:v0.26.4-4"
+        Invoke-Docker @("build", "--file", $ocrDockerfile, "--tag", "lig/paddleocr-ko:v0.27.2-1", $ocrDirectory)
+        Write-Host "Built lig/paddleocr-ko:v0.27.2-1"
     }
     "gpu-build" {
         Assert-FreeSpace
-        Invoke-Docker @("build", "--file", $gpuUiDockerfile, "--tag", "lig/ragflow-ui-gpu:v0.26.4-4", $workspaceDirectory)
+        Invoke-Docker @("build", "--file", $gpuUiDockerfile, "--tag", "lig/ragflow-ui-gpu:v0.27.2-3", $workspaceDirectory)
         Write-Host "RAGFlow/DeepDOC용 CUDA 이미지를 빌드했습니다. 일반 PaddleOCR는 CPU 이미지를 공용으로 사용합니다."
     }
     "embedding-build" {
@@ -811,15 +850,15 @@ switch ($Action) {
     }
     "build" {
         Assert-FreeSpace
-        Invoke-Docker @("build", "--file", $uiDockerfile, "--tag", "lig/ragflow-ui:v0.26.4-4", $workspaceDirectory)
-        Invoke-Docker @("build", "--file", $mcpDockerfile, "--tag", "lig/ragflow-mcp:v0.26.4-3", $mcpDirectory)
-        Invoke-Docker @("build", "--file", $ocrDockerfile, "--tag", "lig/paddleocr-ko:v0.26.4-4", $ocrDirectory)
+        Invoke-Docker @("build", "--file", $uiDockerfile, "--tag", "lig/ragflow-ui:v0.27.2-4", $workspaceDirectory)
+        Invoke-Docker @("build", "--file", $mcpDockerfile, "--tag", "lig/ragflow-mcp:v0.27.2-1", $mcpDirectory)
+        Invoke-Docker @("build", "--file", $ocrDockerfile, "--tag", "lig/paddleocr-ko:v0.27.2-1", $ocrDirectory)
         Write-Host "Built LIG UI, management MCP, and Korean PaddleOCR images."
     }
     "start" {
         Assert-LigConfiguration
         Assert-OcrDeviceTopology
-        Assert-FreeSpace
+        Show-StartupDiskSpace
         $configuration = Get-EnvFileValues $ligEnvFile
         $device = (Get-ConfigurationValue $configuration "DEVICE" "cpu").Trim().ToLowerInvariant()
         if ($device -notin @("cpu", "gpu")) {
@@ -831,7 +870,7 @@ switch ($Action) {
         } else {
             Get-ConfigurationValue $configuration "RAGFLOW_IMAGE"
         }
-        $mcpImage = Get-ConfigurationValue $configuration "RAGFLOW_MCP_LIG_IMAGE" "lig/ragflow-mcp:v0.26.4-3"
+        $mcpImage = Get-ConfigurationValue $configuration "RAGFLOW_MCP_LIG_IMAGE" "lig/ragflow-mcp:v0.27.2-1"
         foreach ($requiredImage in @($ragflowImage, $mcpImage)) {
             if ([string]::IsNullOrWhiteSpace($requiredImage)) {
                 throw "필수 이미지 설정이 없습니다. RAGFLOW_IMAGE, RAGFLOW_GPU_IMAGE, RAGFLOW_MCP_LIG_IMAGE를 확인하십시오."
@@ -866,7 +905,7 @@ switch ($Action) {
         Invoke-Compose @("ps")
     }
     "paddleocr-start" {
-        Assert-FreeSpace
+        Show-StartupDiskSpace
         $configuration = Get-EnvFileValues $ligEnvFile
         $ocrImage = Get-ConfigurationValue $configuration "PADDLEOCR_IMAGE"
         if ([string]::IsNullOrWhiteSpace($ocrImage)) {
@@ -897,7 +936,7 @@ switch ($Action) {
         Write-Host "PaddleOCR PP-OCRv5 CPU 서비스가 정상입니다."
     }
     "embedding-start" {
-        Assert-FreeSpace
+        Show-StartupDiskSpace
         foreach ($image in @("lig/qwen3-embedding-tei:0.6b-1", "lig/qwen3-embedding-adapter:0.6b-1")) {
             $imageInspect = Invoke-DockerCapture -Arguments @("image", "inspect", "--format", "{{.Id}}", $image) -AllowFailure
             if ($imageInspect.ExitCode -ne 0) {

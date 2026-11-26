@@ -8,6 +8,17 @@ from lig_runtime import container_entrypoint
 
 
 class ContainerEntrypointTests(unittest.TestCase):
+    def test_fresh_start_creates_personal_ocr_registry_after_upstream_tables(self):
+        database = MagicMock()
+        calls = []
+        database.init_database_tables.side_effect = lambda: calls.append("upstream")
+        with patch.dict("sys.modules", {"api.db.db_models": database}), patch(
+            "lig_runtime.client_ocr.initialize_registry", side_effect=lambda: calls.append("devices")
+        ):
+            container_entrypoint.initialize_database()
+        self.assertEqual(calls, ["upstream", "devices"])
+        database.DB.connection_context.assert_called_once()
+
     def setUp(self) -> None:
         container_entrypoint.STOP.clear()
         with container_entrypoint.CHILDREN_LOCK:
@@ -114,7 +125,11 @@ class ContainerEntrypointTests(unittest.TestCase):
 
         render.assert_called_once_with()
         initialize.assert_called_once_with()
-        run.assert_called_once()
+        self.assertEqual(run.call_count, 3)
+        self.assertEqual(run.call_args_list[-1].args[0][-1], "lig_runtime.sync_ocr_profiles")
+        migrations = [call.args[0] for call in run.call_args_list]
+        self.assertIn("model_type_merge,tenant_model_id_migration", migrations[1])
+        self.assertIn("v0.27.2", migrations[1])
         configure_nginx.assert_not_called()
         ensure_docling.assert_not_called()
 

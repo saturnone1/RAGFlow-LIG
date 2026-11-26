@@ -1,0 +1,12 @@
+**
+!bin/
+!bin/ragflow_server
+!deps/
+!deps/huggingface.co/
+!deps/huggingface.co/InfiniFlow/
+!deps/huggingface.co/InfiniFlow/deepdoc/
+!deps/huggingface.co/InfiniFlow/deepdoc/det.ort
+!deps/huggingface.co/InfiniFlow/deepdoc/rec.ort
+!deps/huggingface.co/InfiniFlow/deepdoc/layout.ort
+!deps/huggingface.co/InfiniFlow/deepdoc/tsr.ort
+!deps/huggingface.co/InfiniFlow/deepdoc/ocr.res

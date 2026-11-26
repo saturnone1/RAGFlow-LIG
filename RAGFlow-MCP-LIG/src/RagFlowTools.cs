@@ -11,18 +11,21 @@ public sealed class RagFlowTools
     [McpServerTool(ReadOnly = true), Description("Check the RAGFlow endpoint and adapter configuration without exposing the API key.")]
     public Task<RagFlowHealth> RagFlowConfig() => _client.HealthAsync();
 
-    [McpServerTool(ReadOnly = true), Description("List the RAGFlow v0.26.4 API areas and routes available through the generic MCP API tools.")]
+    [McpServerTool, Description("Prepare and return the authenticated user's isolated server file workspace. Upload and download paths are relative to this workspace; paths belonging to another user are rejected.")]
+    public Task<object> RagFlowFileWorkspace() => _client.FileWorkspaceAsync();
+
+    [McpServerTool(ReadOnly = true), Description("List the RAGFlow v0.27.2 API areas and routes available through the generic MCP API tools.")]
     public object RagFlowApiCatalog() => global::RagFlowApiCatalog.Describe();
 
     [McpServerTool, Description("Call any non-streaming RAGFlow /api/v1 JSON or text endpoint. Use a relative path such as api/v1/models or api/v1/retrieval. Set stream=false for completion APIs. Non-GET methods require writes to be enabled.")]
     public Task<JsonElement> RagFlowApiRequest(string method, string relativePath, string? bodyJson = null)
         => _client.RequestAsync(method, relativePath, bodyJson);
 
-    [McpServerTool, Description("Upload one or more local files to any multipart RAGFlow /api/v1 endpoint. formFieldsJson must be a JSON object when supplied.")]
+    [McpServerTool, Description("Upload files from the authenticated user's server file workspace to a multipart RAGFlow /api/v1 endpoint. formFieldsJson must be a JSON object when supplied.")]
     public Task<JsonElement> UploadRagFlowApiFiles(string relativePath, string[] filePaths, string fieldName = "file", string? formFieldsJson = null)
         => _client.UploadFilesAsync(relativePath, filePaths, fieldName, formFieldsJson);
 
-    [McpServerTool, Description("Save a binary or text response from any RAGFlow /api/v1 endpoint to a local absolute path. Requires RAGFLOW_FILE_WRITES_ENABLED=true. Existing files are preserved unless overwrite=true.")]
+    [McpServerTool, Description("Save an API response inside the authenticated user's server file workspace. Requires RAGFLOW_FILE_WRITES_ENABLED=true. Existing files are preserved unless overwrite=true.")]
     public Task<object> DownloadRagFlowApiResponse(string method, string relativePath, string destinationPath, string? bodyJson = null, bool overwrite = false)
         => _client.DownloadAsync(method, relativePath, destinationPath, bodyJson, overwrite);
 
@@ -33,14 +36,14 @@ public sealed class RagFlowTools
     [McpServerTool(ReadOnly = true), Description("List lightweight dataset summaries without avatars, parser configuration, or other large fields.")]
     public Task<JsonElement> ListRagFlowDatasetSummaries(string? name = null, int page = 1, int pageSize = 30)
         => _client.GetProjectedCollectionAsync(
-            $"api/v1/datasets?page={Math.Max(1, page)}&page_size={Math.Clamp(pageSize, 1, 100)}&name={Uri.EscapeDataString(name ?? "")}",
-            "id", "name", "description", "doc_count", "chunk_count", "token_count", "embedding_model", "chunk_method", "update_time");
+            $"api/v1/datasets?summary=true&page={Math.Max(1, page)}&page_size={Math.Clamp(pageSize, 1, 100)}&name={Uri.EscapeDataString(name ?? "")}",
+            "id", "name", "description", "permission", "tenant_id", "created_by", "nickname", "doc_count", "document_count", "chunk_count", "token_count", "embedding_model", "chunk_method", "update_time");
 
     [McpServerTool, Description("Create a RAGFlow dataset using the tenant default embedding model.")]
     public Task<JsonElement> CreateRagFlowDataset(string name, string description = "", string permission = "me", string chunkMethod = "naive", int chunkTokenNum = 512)
     {
         _settings.RequireWrites();
-        return _client.PostAsync("api/v1/datasets", new { name, description, permission, chunk_method = chunkMethod, parser_config = new { chunk_token_num = Math.Clamp(chunkTokenNum, 1, 2048), delimiter = "\n", layout_recognize = "DeepDOC", task_page_size = 6, auto_keywords = 0, auto_questions = 0, html4excel = false, raptor = new { use_raptor = false }, graphrag = new { use_graphrag = false } } });
+        return _client.PostAsync("api/v1/datasets", new { name, description, permission, chunk_method = chunkMethod, parser_config = new { chunk_token_num = Math.Clamp(chunkTokenNum, 1, 2048), delimiter = "\n", layout_recognize = "DeepDOC", auto_keywords = 0, auto_questions = 0, html4excel = false, raptor = new { use_raptor = false }, graphrag = new { use_graphrag = false } } });
     }
 
     [McpServerTool, Description("Update a RAGFlow dataset. Pass only fields that should change.")]
@@ -65,20 +68,20 @@ public sealed class RagFlowTools
     [McpServerTool(ReadOnly = true), Description("Get lightweight processing status for documents without returning full progress logs or metadata.")]
     public Task<JsonElement> GetRagFlowDatasetProcessingStatus(string datasetId, int page = 1, int pageSize = 100)
         => _client.GetProjectedCollectionAsync(
-            $"api/v1/datasets/{Uri.EscapeDataString(datasetId)}/documents?page={Math.Max(1, page)}&page_size={Math.Clamp(pageSize, 1, 100)}&orderby=update_time&desc=true",
+            $"api/v1/datasets/{Uri.EscapeDataString(datasetId)}/documents?summary=true&page={Math.Max(1, page)}&page_size={Math.Clamp(pageSize, 1, 100)}&orderby=update_time&desc=true",
             "id", "name", "run", "progress", "chunk_count", "token_count", "process_duration", "update_time");
 
     [McpServerTool(ReadOnly = true), Description("List recently updated failed documents with a short status projection.")]
     public Task<JsonElement> ListRecentFailedRagFlowDocuments(string datasetId, int page = 1, int pageSize = 30)
         => _client.GetProjectedCollectionAsync(
-            $"api/v1/datasets/{Uri.EscapeDataString(datasetId)}/documents?page={Math.Max(1, page)}&page_size={Math.Clamp(pageSize, 1, 100)}&run=FAIL&orderby=update_time&desc=true",
+            $"api/v1/datasets/{Uri.EscapeDataString(datasetId)}/documents?summary=true&page={Math.Max(1, page)}&page_size={Math.Clamp(pageSize, 1, 100)}&run=FAIL&orderby=update_time&desc=true",
             "id", "name", "run", "progress", "chunk_count", "token_count", "process_duration", "update_time");
 
     [McpServerTool(ReadOnly = true), Description("Get one document's current stage timing and processing counters without returning its full progress log.")]
     public Task<JsonElement> GetRagFlowDocumentStageTiming(string datasetId, string documentId)
         => _client.GetDocumentStageTimingsAsync(datasetId, documentId);
 
-    [McpServerTool, Description("Upload any supported local file to a RAGFlow dataset. Absolute paths on any accessible Windows drive are accepted.")]
+    [McpServerTool, Description("Upload a supported file from the authenticated user's server file workspace to a RAGFlow dataset.")]
     public Task<JsonElement> UploadRagFlowDocument(string datasetId, string filePath)
     { _settings.RequireWrites(); return _client.UploadAsync(datasetId, filePath); }
 

@@ -28,7 +28,7 @@ RAGFlow에 포함된 공식 MCP는 검색과 조회에 집중합니다. 이 관�
 - `upload_rag_flow_api_files`: 모든 `/api/v1` multipart 업로드 API 호출
 - `download_rag_flow_api_response`: 문서·첨부·음성 등 바이너리 API 응답 저장
 
-기존 15개 도구는 자주 쓰는 데이터셋 작업을 간단한 매개변수로 제공하는 편의 도구입니다. 추가된 4개 범용 도구는 RAGFlow v0.26.4의 REST 표면 전체를 제공하므로 채팅·세션, 에이전트, 검색, 메모리, 파일, 모델, 공급자, 기본 모델, MCP 서버, 커넥터, 팀과 시스템 설정도 MCP에서 사용할 수 있습니다. RAGFlow에 새 `/api/v1` 엔드포인트가 추가되어도 어댑터 코드를 다시 작성할 필요가 없습니다.
+이름 있는 편의 도구는 자주 쓰는 데이터셋 작업을 간단한 매개변수로 제공합니다. 범용 HTTP 도구는 연결된 RAGFlow의 `/api/v1` REST 경로를 호출하므로 해당 서버가 제공하는 채팅·세션, 에이전트, 검색, 메모리, 파일, 모델, 공급자, 팀과 시스템 설정도 사용할 수 있습니다. 새 `/api/v1` 엔드포인트가 추가되어도 범용 호출을 위해 어댑터 코드를 다시 작성할 필요는 없지만, 실제 경로와 요청/응답 형식은 배포한 RAGFlow 버전에 맞춰야 합니다.
 
 예를 들어 등록 모델과 시스템 상태를 조회하려면 에이전트가 다음 인수로 `rag_flow_api_request`를 호출합니다.
 
@@ -72,7 +72,7 @@ $env:RAGFLOW_WRITES_ENABLED='true'
 dotnet run --project src/RagFlowMcp.csproj
 ```
 
-기본 LIG 배포에서는 이 MCP가 `lig/ragflow-mcp:v0.26.4-3` 컨테이너로 RAGFlow와 함께 시작·중지됩니다. 다음 명령으로 두 커스텀 이미지를 만들고 전체 구성을 실행합니다.
+기본 LIG 배포에서는 이 MCP가 `lig/ragflow-mcp:v0.27.2-1` 컨테이너로 RAGFlow와 함께 시작·중지됩니다. 다음 명령으로 두 커스텀 이미지를 만들고 전체 구성을 실행합니다.
 
 ```powershell
 cd ..\LIG-Deployment
@@ -80,7 +80,7 @@ cd ..\LIG-Deployment
 .\lig-ragflow.ps1 start
 ```
 
-컨테이너는 CPU/GPU 설치에서 공통으로 유지되는 RAGFlow 내부 별칭 `http://ragflow-runtime:9380`을 사용하며, 호스트에는 관리 MCP만 `127.0.0.1:42306`으로 공개합니다. 업로드할 파일은 `LIG-Deployment/mcp-files`에 넣고 MCP 도구에는 `/data/<파일명>`을 전달합니다.
+컨테이너는 CPU/GPU 설치에서 공통으로 유지되는 RAGFlow 내부 별칭 `http://ragflow-runtime:9380`을 사용합니다. 관리 MCP의 사용자용 포트는 `42306`입니다. `rag_flow_file_workspace`를 호출하면 개인 API 키로 확인된 계정의 전용 파일 폴더를 반환합니다. 업로드 파일은 그 폴더에 넣고 상대 파일명 또는 해당 폴더 안의 절대 경로를 전달합니다. 계정 ID를 기준으로 공간을 구분하므로 API 키를 회전해도 같은 폴더를 사용하며, 다른 계정의 파일과 심볼릭 링크는 거부합니다. 파일 폴더 상위 경로는 `RAGFLOW_FILES_ROOT`로 지정하고 Compose 기본값은 `/data`입니다.
 
 Docker 없이 개발할 때는 Windows 백그라운드 실행 스크립트를 사용합니다. 서버 프로세스에는 사용자 API 키를 저장하지 않습니다.
 
@@ -115,11 +115,19 @@ Compose 관리 MCP를 사용하는 클라이언트에는 `http://127.0.0.1:42306
 | `RAGFLOW_MAX_TEXT_RESPONSE_MB` | `4` | 범용 JSON·텍스트 응답 상한, 1~64 MiB |
 | `ASPNETCORE_URLS` | `http://127.0.0.1:42206` | Docker 없이 실행하는 개발 MCP 수신 주소. Compose는 호스트 `42306`을 컨테이너 `8080`에 연결 |
 
-`upload_rag_flow_document`의 `filePath`는 MCP 프로세스가 실제로 읽을 수 있어야 합니다. Compose 배포에서는 `LIG-Deployment/mcp-files`가 컨테이너의 `/data`로 연결되므로 `/data/<파일명>`을 사용합니다. Windows 직접 실행에서는 접근 가능한 로컬 절대 경로를 사용할 수 있습니다.
+`upload_rag_flow_document`의 `filePath`는 MCP 프로세스가 실제로 읽을 수 있어야 합니다. 먼저 `rag_flow_file_workspace`로 본인 계정 폴더를 확인하고 그 폴더에 파일을 넣습니다. 상대 파일명 또는 반환된 본인 폴더 안의 절대 경로만 사용합니다. Compose의 `/data`는 모든 계정 폴더의 상위 경로이므로 `/data/<파일명>`을 공용으로 사용하지 않습니다. Windows 직접 실행도 동일한 계정별 경로 검사를 적용합니다.
+
+기본 이미지의 `/app/mcp-files`는 비관리자 실행 계정 `app`이 쓰도록 준비되어 있습니다. 별도 볼륨이 없으면 이 공간은 컨테이너 임시 작업 공간이며 교체 시 보존되지 않습니다. 이미 업로드된 RAGFlow 문서 원본은 MinIO에서 별도로 보존됩니다. 영구 작업 공간이 필요하면 `RAGFLOW_FILES_ROOT`에 볼륨을 연결하고 이미지의 `app` UID/GID가 읽고 쓰도록 준비하십시오. 이미지에서 폴더를 준비하는 것만으로 외부 볼륨의 소유권이 바뀌지는 않습니다.
 
 ## 검증
 
-조회 연결, 23개 도구 노출, MCP 무인증 요청 차단, API 카탈로그, 범용 시스템 버전·모델 API 호출, 다운로드 크기와 JSON 성공 코드를 확인합니다.
+조회 연결, 현재 빌드의 도구 목록, MCP 무인증 요청 차단, API 카탈로그, 범용 시스템 버전·모델 API 호출, 다운로드 크기와 JSON 성공 코드를 확인합니다.
+
+서버·모델 없이 응답 코드와 인코딩된 경로 거부를 검사합니다.
+
+```text
+dotnet run --project tests/contracts/Contracts.csproj --configuration Release
+```
 
 ```powershell
 $env:RAGFLOW_API_KEY='ragflow-...'

@@ -37,6 +37,9 @@ $mockScript = {
                 data = @(@{ id = "dataset-$token"; name = "$token-private" })
                 total = 1
             } | ConvertTo-Json -Depth 5 -Compress
+            if ($context.Request.Url.AbsolutePath -eq "/api/v1/users/me") {
+                $payload = @{ code = 0; data = @{ id = "user-$token" } } | ConvertTo-Json -Depth 5 -Compress
+            }
             $bytes = [Text.Encoding]::UTF8.GetBytes($payload)
             $context.Response.StatusCode = 200
             $context.Response.ContentType = "application/json"
@@ -60,6 +63,9 @@ $start.UseShellExecute = $false
 $start.CreateNoWindow = $true
 $start.Environment["ASPNETCORE_URLS"] = "http://127.0.0.1:$McpPort"
 $start.Environment["RAGFLOW_BASE_URL"] = "http://127.0.0.1:$MockApiPort"
+$start.Environment["RAGFLOW_WRITES_ENABLED"] = "true"
+$filesRoot = Join-Path ([IO.Path]::GetTempPath()) ("lig-mcp-files-" + [guid]::NewGuid().ToString("N"))
+$start.Environment["RAGFLOW_FILES_ROOT"] = $filesRoot
 $process = [Diagnostics.Process]::Start($start)
 $client = [Net.Http.HttpClient]::new()
 
@@ -131,7 +137,21 @@ try {
     if ($alpha.data[0].id -ne "dataset-ragflow-alpha") { throw "Alpha received another tenant's dataset" }
     if ($beta.data[0].id -ne "dataset-ragflow-beta") { throw "Beta received another tenant's dataset" }
     if ($alpha.data[0].id -eq $beta.data[0].id) { throw "Tenant dataset results were shared" }
+    $workspaceCall = @{ jsonrpc = "2.0"; id = 3; method = "tools/call"; params = @{ name = "rag_flow_file_workspace"; arguments = @{} } } | ConvertTo-Json -Depth 8 -Compress
+    $workspaceAlphaResult = ConvertFrom-Mcp (Invoke-Mcp "ragflow-alpha" $workspaceCall $alphaSession).Content
+    $workspaceBetaResult = ConvertFrom-Mcp (Invoke-Mcp "ragflow-beta" $workspaceCall $betaSession).Content
+    $workspaceAlpha = $workspaceAlphaResult.result.content[0].text | ConvertFrom-Json
+    $workspaceBeta = $workspaceBetaResult.result.content[0].text | ConvertFrom-Json
+    if (-not $workspaceAlpha.path -or -not $workspaceBeta.path -or $workspaceAlpha.path -eq $workspaceBeta.path) {
+        throw "User file workspaces were not isolated"
+    }
+    $foreignPath = Join-Path $workspaceBeta.path "private.txt"
+    [IO.File]::WriteAllText($foreignPath, "beta private file")
+    $foreignUpload = @{ jsonrpc = "2.0"; id = 4; method = "tools/call"; params = @{ name = "upload_rag_flow_document"; arguments = @{ datasetId = "dataset-ragflow-alpha"; filePath = $foreignPath } } } | ConvertTo-Json -Depth 8 -Compress
+    $denied = ConvertFrom-Mcp (Invoke-Mcp "ragflow-alpha" $foreignUpload $alphaSession).Content
+    if (-not $denied.result.isError) { throw "Alpha was allowed to upload Beta's server file" }
     Write-Host "PASS: concurrent custom MCP calls forwarded each caller's Bearer token and isolated dataset results."
+    Write-Host "PASS: authenticated file workspaces were isolated and cross-user file upload was denied."
 }
 finally {
     $client.Dispose()

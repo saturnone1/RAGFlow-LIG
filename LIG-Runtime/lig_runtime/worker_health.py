@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 
 
-def process_counts(proc_root: Path = Path("/proc")) -> tuple[int, int]:
+def process_counts(proc_root: Path = Path("/proc"), heartbeat_root: Path = Path("/tmp/lig-worker-heartbeats")) -> tuple[int, int]:
     python_workers = 0
     go_workers = 0
     for cmdline_path in proc_root.glob("[0-9]*/cmdline"):
@@ -15,7 +16,17 @@ def process_counts(proc_root: Path = Path("/proc")) -> tuple[int, int]:
         except OSError:
             continue
         if b"rag/svr/task_executor.py" in command:
-            python_workers += 1
+            try:
+                heartbeat = heartbeat_root / cmdline_path.parent.name
+                environment = (cmdline_path.parent / "environ").read_bytes().split(b"\0")
+                boot_id = next(value.split(b"=", 1)[1].decode("ascii") for value in environment if value.startswith(b"LIG_WORKER_BOOT_ID="))
+                if not boot_id or heartbeat.read_text(encoding="ascii").strip() != boot_id:
+                    continue
+                heartbeat_age = time.time() - heartbeat.stat().st_mtime
+            except (OSError, StopIteration, UnicodeError):
+                continue
+            if 0 <= heartbeat_age < 120:
+                python_workers += 1
         if b"bin/ragflow_server" in command and b"--ingestor" in command:
             go_workers += 1
     return python_workers, go_workers

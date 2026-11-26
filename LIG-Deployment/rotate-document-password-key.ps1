@@ -1,4 +1,4 @@
-param(
+﻿param(
     [ValidateSet("audit", "rotate")]
     [string]$Action = "audit",
     [string]$NewKeyId = "",

@@ -3,11 +3,33 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from lig_runtime.volume_archive import pack, restore
 
 
 class VolumeArchiveTests(unittest.TestCase):
+    def test_excludes_mysql_runtime_socket_but_rejects_other_links(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            source.mkdir()
+            socket = source / "mysql.sock"
+            socket.touch()
+            (source / "ibdata1").write_bytes(b"database data")
+            archive = root / "backup.tar.gz"
+            with patch.object(Path, "is_symlink", lambda p: p == socket), patch.object(
+                Path, "readlink", return_value=Path("/var/run/mysqld/mysqld.sock")
+            ):
+                pack(source, archive)
+            with tarfile.open(archive) as bundle:
+                self.assertEqual(bundle.getnames(), ["ibdata1"])
+            with patch.object(Path, "is_symlink", lambda p: p == socket), patch.object(
+                Path, "readlink", return_value=Path("/sensitive/data")
+            ):
+                with self.assertRaisesRegex(ValueError, "symbolic links"):
+                    pack(source, archive)
+
     def test_round_trip_and_hash(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

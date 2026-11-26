@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 $previousProfiles = $env:COMPOSE_PROFILES
 try {
     $profiles = "infinity,cpu"

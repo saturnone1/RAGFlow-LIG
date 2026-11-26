@@ -1,7 +1,8 @@
 import { RAGFlowFormItem } from '@/components/ragflow-form';
 import { Input } from '@/components/ui/input';
 import { RAGFlowSelect } from '@/components/ui/select';
-import { LLMFactory } from '@/constants/llm';
+import { useFetchAllAddedModels } from '@/hooks/use-llm-request';
+import { resolvePaddleOcrSelection } from '@/brand/ocr-selection';
 import { buildOptions } from '@/utils/form';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -19,29 +20,29 @@ const apiModeOptions = [
   { label: 'Auto', value: 'auto' },
   { label: 'RAGFlow Job API', value: 'job' },
   { label: 'PaddleX Image API', value: 'direct-image' },
+  { label: '사내 이미지 OCR API', value: 'company-image' },
 ];
 
 export function PaddleOCROptionsFormField({
   namePrefix = 'parser_config',
+  selectionName = 'parser_config.layout_recognize',
+  ownerTenantId,
 }: {
   namePrefix?: string;
+  selectionName?: string;
+  ownerTenantId?: string;
 }) {
   const form = useFormContext();
   const { i18n, t } = useTranslation();
+  const { data: models } = useFetchAllAddedModels(undefined, ownerTenantId);
   const buildName = (field: string) =>
     namePrefix ? `${namePrefix}.${field}` : field;
 
   const layoutRecognize = useWatch({
     control: form.control,
-    name: 'parser_config.layout_recognize',
+    name: selectionName,
   });
-  const normalizedSelection = String(layoutRecognize ?? '').toLowerCase();
-  const isPaddleOCRSelected =
-    normalizedSelection.includes(LLMFactory.PaddleOCR.toLowerCase()) ||
-    normalizedSelection.includes('paddleocr');
-  const isManagedPaddleOCR =
-    normalizedSelection.includes('paddleocr-from-env') ||
-    normalizedSelection.includes('paddleocr-vl-from-env');
+  const { selected: isPaddleOCRSelected, managed: isManagedPaddleOCR } = resolvePaddleOcrSelection(layoutRecognize, models);
 
   if (!isPaddleOCRSelected) {
     return null;

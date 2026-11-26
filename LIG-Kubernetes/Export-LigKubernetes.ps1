@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Destination = ""
 )
 
@@ -30,6 +30,7 @@ if ($LASTEXITCODE -ne 0) { throw "Helm Chart 패키징 실패" }
 foreach ($fileName in @(
     "README.ko.md",
     "values-airgap.example.yaml",
+    "values-company.yaml",
     "secret.example.yaml",
     "New-LigRagFlowSecret.ps1",
     "Install-LigRagFlow.ps1",

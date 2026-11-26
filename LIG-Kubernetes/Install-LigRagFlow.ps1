@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Namespace = "lig-ragflow",
     [string]$Release = "lig",
     [string]$ValuesFile = "",

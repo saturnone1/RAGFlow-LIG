@@ -1,0 +1,12 @@
+# 격리된 API 키 길이 회귀 검사 전용. 회사 배포에는 사용하지 않습니다.
+services:
+  api:
+    image: &key_image lig/ragflow-ui:v1.0.0-lig.20261126-1
+  admin:
+    image: *key_image
+  worker:
+    image: *key_image
+  web:
+    image: *key_image
+  migrate:
+    image: *key_image

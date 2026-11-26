@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 & (Join-Path $PSScriptRoot "LIG-Deployment\embedding-import.ps1") -Source $PSScriptRoot
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

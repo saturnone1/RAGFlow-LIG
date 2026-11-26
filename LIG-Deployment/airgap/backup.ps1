@@ -1,4 +1,4 @@
-param([string]$Destination, [switch]$LeaveStopped)
+﻿param([string]$Destination, [switch]$LeaveStopped)
 $arguments = @{}
 if ($Destination) { $arguments.Destination = $Destination }
 if ($LeaveStopped) { $arguments.LeaveStopped = $true }

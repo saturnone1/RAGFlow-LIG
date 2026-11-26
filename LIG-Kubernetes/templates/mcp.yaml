@@ -37,6 +37,7 @@ spec:
             - { name: RAGFLOW_BASE_URL, value: {{ printf "http://%s-internal:9380" $name | quote }} }
             - { name: RAGFLOW_WRITES_ENABLED, value: "true" }
             - { name: RAGFLOW_FILE_WRITES_ENABLED, value: "false" }
+            - { name: RAGFLOW_FILES_ROOT, value: "/tmp/lig-mcp-files" }
             - { name: RAGFLOW_MAX_TEXT_RESPONSE_MB, value: "4" }
             - { name: ASPNETCORE_URLS, value: "http://0.0.0.0:8080" }
           ports:

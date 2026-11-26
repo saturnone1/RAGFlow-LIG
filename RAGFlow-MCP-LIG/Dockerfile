@@ -18,6 +18,9 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY --from=build /app/publish ./
+RUN ["mkdir", "-p", "/app/mcp-files"]
+RUN ["chown", "app:app", "/app/mcp-files"]
+RUN ["chmod", "0700", "/app/mcp-files"]
 
 ENV ASPNETCORE_URLS=http://0.0.0.0:8080 \
     DOTNET_EnableDiagnostics=0 \

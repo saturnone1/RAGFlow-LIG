@@ -13,6 +13,12 @@ metadata:
 data:
   DOC_ENGINE: infinity
   API_PROXY_SCHEME: python
+  LIG_REMOTE_MODELS_ONLY: {{ .Values.config.remoteModelsOnly | default false | quote }}
+  LIG_CLIENT_OCR_ONLY: {{ .Values.config.clientOcrOnly | default false | quote }}
+  LIG_CLIENT_OCR_NETWORKS: {{ .Values.config.clientOcrNetworks | default "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16" | quote }}
+  PADDLEOCR_REQUEST_TIMEOUT: "0"
+  PADDLEOCR_DIRECT_WORKERS: "2"
+  PADDLEOCR_DIRECT_RENDER_DPI: "144"
   TZ: {{ .Values.config.timezone | quote }}
   REGISTER_ENABLED: {{ .Values.config.registerEnabled | quote }}
   MYSQL_HOST: {{ printf "%s-mysql" (include "lig-ragflow.fullname" .) | quote }}

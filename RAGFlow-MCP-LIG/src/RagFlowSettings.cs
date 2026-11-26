@@ -3,7 +3,8 @@ public sealed record RagFlowSettings(
     int TimeoutMinutes,
     bool WritesEnabled,
     bool FileWritesEnabled,
-    long MaxTextResponseBytes)
+    long MaxTextResponseBytes,
+    string FilesRoot)
 {
     public static RagFlowSettings Load()
     {
@@ -12,7 +13,8 @@ public sealed record RagFlowSettings(
         var writes = string.Equals(Environment.GetEnvironmentVariable("RAGFLOW_WRITES_ENABLED"), "true", StringComparison.OrdinalIgnoreCase);
         var fileWrites = string.Equals(Environment.GetEnvironmentVariable("RAGFLOW_FILE_WRITES_ENABLED"), "true", StringComparison.OrdinalIgnoreCase);
         var maxTextMegabytes = int.TryParse(Environment.GetEnvironmentVariable("RAGFLOW_MAX_TEXT_RESPONSE_MB"), out var maxValue) ? Math.Clamp(maxValue, 1, 64) : 4;
-        return new(baseUrl, timeout, writes, fileWrites, maxTextMegabytes * 1024L * 1024L);
+        var filesRoot = Path.GetFullPath(Environment.GetEnvironmentVariable("RAGFLOW_FILES_ROOT") ?? Path.Combine(AppContext.BaseDirectory, "mcp-files"));
+        return new(baseUrl, timeout, writes, fileWrites, maxTextMegabytes * 1024L * 1024L, filesRoot);
     }
 
     public void RequireWrites()

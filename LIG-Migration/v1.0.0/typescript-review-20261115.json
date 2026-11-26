@@ -1,0 +1,56 @@
+{
+  "reviewed_at": "2026-11-15T12:05:48.079Z",
+  "scope": "isolated-v1.0.0-not-promoted",
+  "image": "lig/ragflow-ui:v1.0.0-migration.20261115-ts1",
+  "image_id": "sha256:ea24a78ac5d1dc5e78ca22028418503f29550323ac43c7d3a5a431b101054895",
+  "typescript": {
+    "official_baseline_errors": 63,
+    "current_errors": 0,
+    "checks_relaxed": false
+  },
+  "frontend_tests": {
+    "suites": 76,
+    "passed": 611,
+    "failed": 0
+  },
+  "production_build": "passed",
+  "changed_scope_lint": "passed",
+  "hash_pinned_patches": 76,
+  "served_frontend_assets": [
+    "/iconfont.js",
+    "/entry/js/index-_zdkujlY.js"
+  ],
+  "integration": {
+    "api": {
+      "version": "v1.0.0",
+      "accounts": 3,
+      "parallel_requests": 12,
+      "private_dataset_isolation": true,
+      "team_read_only": true,
+      "model_owner_scope": true,
+      "official_mcp_handshake": true,
+      "custom_mcp_private_team_scope": true,
+      "real_model_inference": false
+    },
+    "mcp_account_switch": {
+      "shared_session_parallel_requests": 4,
+      "outcomes": [
+        "request-account-only",
+        "request-account-only",
+        "request-account-only",
+        "request-account-only"
+      ],
+      "cross_account_leak": false
+    }
+  },
+  "real_model_inference": false,
+  "original_production_replaced": false,
+  "build_warnings": [
+    "Large output chunks",
+    "pdfjs-dist eval",
+    "Redundant Tailwind line-clamp plugin"
+  ],
+  "release_gates": [
+    "Company k3s and real personal OCR/model deployment remain untested in this review"
+  ]
+}

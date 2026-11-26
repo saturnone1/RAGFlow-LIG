@@ -1,0 +1,74 @@
+{
+  "date": "2026-11-11",
+  "serverImage": "lig/ragflow-ui:v0.27.2-lig.20261111",
+  "imageId": "sha256:9b22539cd07d192ab8e276e231ed795b2f5489adf68cf2ba2033dfc9d1120241",
+  "runtimeTests": {"passed": 182, "failed": 0},
+  "uiTests": {"passed": 25, "failed": 0},
+  "releaseTests": {"passed": 5, "failed": 0},
+  "productionViteBuild": "passed",
+  "typescript": "upstream-baseline regression gate passed; not a zero-error upstream type-check",
+  "frontendLint": {"errors": 0, "existingUpstreamWarnings": 2},
+  "npmCiAuditNotices": {"total": 87, "critical": 5, "high": 36, "moderate": 26, "low": 20, "runtimeReachabilityAnalyzed": false},
+  "touchedPythonLint": "passed",
+  "access": {
+    "accounts": 6,
+    "parallelRequests": 12,
+    "datasetSamples": 60,
+    "concurrentMcpRequests": 12,
+    "privateDatasetDirectAccess": "denied",
+    "privateDocumentListing": "denied",
+    "foreignPrivateRetrieval": "denied",
+    "memberDatasetSettingsWrites": "denied",
+    "foreignModelMetadata": "not exposed",
+    "mcpSessionReuse": "request identity preserved",
+    "concurrentSettingsSave": "passed"
+  },
+  "localMetadataLatencyMs": {
+    "datasets": {"median": 87.5, "max": 148.4},
+    "models": {"median": 62.9, "max": 89.5},
+    "providers": {"median": 59.0, "max": 90.2},
+    "defaults": {"median": 72.8, "max": 95.2}
+  },
+  "ingestion": {
+    "parallelDocuments": 2,
+    "parallelRollingTransitions": 2,
+    "oldSearchDuringTransition": "passed",
+    "activeReaderProtectsRetiredIndex": "passed",
+    "retiredIndexRemovedAfterReaderRelease": "passed"
+  },
+  "offlineOcr": {
+    "pendingDocuments": 4,
+    "executorSlots": 2,
+    "otherUserDocumentCompletedSeconds": 4.44,
+    "offlineAttemptsCountedAsFailures": 0,
+    "pendingRecoveryAfterReadiness": "passed",
+    "note": "Only fixture pending-message idle times were aged to avoid waiting the default 300 seconds."
+  },
+  "browser": {
+    "loginLogoutAndAccountSwitch": "passed",
+    "previousAccountPrivateDatasetNotVisible": "passed",
+    "settingsSaveAndReload": "passed",
+    "ownerNameFallback": "passed",
+    "composeRegistrationInstructions": "passed",
+    "koreanAndEnglish": "checked",
+    "lightAndDark": "checked",
+    "configurationPageWidths": [390, 1280, 1440],
+    "horizontalPageOverflowAtTestedWidths": false,
+    "lastReadyPageConsoleErrors": 0
+  },
+  "additionalFixes": [
+    "Owner names no longer render undefined on configuration responses without nickname.",
+    "Normal fresh-start initialization creates the personal OCR device registry, not only the explicit migration path.",
+    "Dataset configuration and sidebar no longer impose a desktop-only fixed width on mobile."
+  ],
+  "realModelInference": false,
+  "operatingStackDataModified": false,
+  "operatingContainersReplaced": false,
+  "oldAirgapArchivesUpdated": false,
+  "limitations": [
+    "Synthetic HTTP vectors and OCR responses exercise orchestration, not model quality or NVIDIA runtime behavior.",
+    "Company network and company k3s were not deployed or load-tested.",
+    "Existing upstream type-check errors, deprecated-package warnings and npm dependency audit notices remain; dependency security remediation was not part of these four fixes.",
+    "Requests made during API startup can fail until readiness completes; browser checks were repeated after readiness."
+  ]
+}

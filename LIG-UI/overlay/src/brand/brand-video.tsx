@@ -17,7 +17,8 @@ export function BrandVideo({ className = '' }: { className?: string }) {
       navigator as Navigator & { connection?: NetworkInformation }
     ).connection;
     const slowConnection =
-      connection?.saveData || ['slow-2g', '2g'].includes(connection?.effectiveType || '');
+      connection?.saveData ||
+      ['slow-2g', '2g'].includes(connection?.effectiveType || '');
     setCanPlayVideo(
       window.matchMedia('(min-width: 768px)').matches &&
         !reduceMotion &&

@@ -1,7 +1,7 @@
-param(
-    [string]$RagFlowImage = "lig/ragflow-ui:v0.26.4-4",
+﻿param(
+    [string]$RagFlowImage = "lig/ragflow-ui:v0.27.2-4",
     [string]$PaddleOcrImage = "",
-    [string]$McpImage = "lig/ragflow-mcp:v0.26.4-3"
+    [string]$McpImage = "lig/ragflow-mcp:v0.27.2-1"
 )
 
 $ErrorActionPreference = "Stop"
@@ -144,7 +144,7 @@ class DirectResponse:
         }
 
 
-def direct_post(url, json, headers, timeout):
+def direct_post(url, json, headers, timeout, allow_redirects=False):
     image_bytes = base64.b64decode(json["file"])
     assert image_bytes.startswith(b"\xff\xd8\xff")
     assert json["fileType"] == 1
@@ -192,7 +192,7 @@ required_patches = {
     "/ragflow/api/apps/__init__.py": ("max_content_length or None", "body_timeout or None", "Bearer credential is not a JWT"),
     "/ragflow/admin/server/admin_server.py": ("max_content_length or None",),
     "/ragflow/api/db/services/task_service.py": ("PDF_TASK_PAGE_SIZE", "PADDLEOCR_TASK_PAGE_SIZE", "encrypted_pdf_page_count", "adaptive_pdf_task_page_size"),
-    "/ragflow/deepdoc/parser/paddleocr_parser.py": ("_slice_pdf_data", "from_page", "iter_lines", "requests.delete(poll_url", "cached_pdf_outlines", "self.__images__(data_bytes", "page_to - page_from", '"PaddleOCR-VL-1.6": _VL_FIELD_MAPPING', "direct_render_dpi", '"renderDpi": str(config.direct_render_dpi)', "def _is_pdf_data", 'payload["fileType"] = 1'),
+    "/ragflow/deepdoc/parser/paddleocr_parser.py": ("_slice_pdf_data", "from_page", "iter_lines", "requests.delete(poll_url", "cached_pdf_outlines", "self.__images__(data_bytes", "page_to - page_from", '"PaddleOCR-VL-1.6": _VL_FIELD_MAPPING', "direct_render_dpi", '"renderDpi": str(config.direct_render_dpi)', "def _is_pdf_data", '"fileType": 1', '"company-image"'),
     "/ragflow/rag/utils/infinity_conn.py": ("list_tables().table_names",),
     "/ragflow/common/doc_store/infinity_conn_base.py": ("return table_name in db_instance.list_tables().table_names",),
     "/ragflow/api/db/services/document_service.py": ("DOC_PROGRESS_MSG_MAX_BYTES", "def trim_tail_by_bytes", "update progress_msg failed for document"),

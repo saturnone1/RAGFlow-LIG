@@ -1,0 +1,14 @@
+**
+!bin/
+!bin/ragflow_server
+!web/
+!web/dist/
+!web/dist/**
+!conf/
+!conf/models/
+!conf/models/**
+!internal/
+!internal/rag/
+!internal/rag/res/
+!internal/rag/res/ner.json
+!internal/rag/res/synonym.json

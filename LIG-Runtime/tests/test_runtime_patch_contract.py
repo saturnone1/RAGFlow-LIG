@@ -1,65 +1,56 @@
-from __future__ import annotations
-
-import hashlib
+import importlib.util
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
-from runtime_patches.dataset_settings import EXPECTED_SHA256, apply_dataset_settings_patch
-from runtime_patches.offline_team_membership import (
-    EXPECTED_SHA256 as EXPECTED_TEAM_SHA256,
-    apply_offline_team_membership_patch,
-)
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = importlib.util.spec_from_file_location("runtime_patch_builder", ROOT / "LIG-Runtime/apply-runtime-patches.py")
+BUILDER = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(BUILDER)
+MANIFEST = json.loads((ROOT / "LIG-Runtime/patches/manifest.json").read_text(encoding="utf-8"))
 
 
 class RuntimePatchContractTests(unittest.TestCase):
-    def test_dataset_settings_patch_is_atomic_and_compiles(self) -> None:
-        repository = Path(__file__).resolve().parents[2]
-        source_path = repository / "RAGFlow/api/apps/services/dataset_api_service.py"
-        text = source_path.read_text(encoding="utf-8").replace("\r\n", "\n")
-        self.assertEqual(hashlib.sha256(text.encode()).hexdigest(), EXPECTED_SHA256)
+    def prepare_source(self, directory):
+        root = Path(directory)
+        for relative in MANIFEST["files"]:
+            target = root / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((ROOT / "RAGFlow" / relative).read_bytes())
+        return root
 
+    def test_pinned_upstream_applies_and_compiles_every_runtime_patch(self):
         with tempfile.TemporaryDirectory() as directory:
-            target = Path(directory) / source_path.name
-            target.write_text(text, encoding="utf-8", newline="\n")
-            apply_dataset_settings_patch(target)
-            patched = target.read_text(encoding="utf-8")
+            root = self.prepare_source(directory)
+            BUILDER.apply(root)
+            dataset = (root / "api/apps/services/dataset_api_service.py").read_text(encoding="utf-8")
+            self.assertIn("with DB.atomic():", dataset)
+            self.assertIn("preserve_document_password_state(document.parser_config", dataset)
+            tenant = (root / "api/apps/restful_apis/tenant_api.py").read_text(encoding="utf-8")
+            self.assertNotIn("send_invite_email", tenant)
+            self.assertIn("Registered active user not found.", tenant)
+            self.assertIn('current_user.id != tenant_id', tenant)
 
-        compile(patched, str(source_path), "exec")
-        self.assertIn("with DB.atomic():", patched)
-        self.assertIn("Document.update(document_update)", patched)
-        self.assertNotIn("KnowledgebaseService.update_by_id(kb.id, req)", patched)
-
-    def test_hash_pin_accepts_windows_line_endings_only(self) -> None:
-        repository = Path(__file__).resolve().parents[2]
-        source_path = repository / "RAGFlow/api/apps/services/dataset_api_service.py"
-        text = source_path.read_text(encoding="utf-8").replace("\r\n", "\n")
+    def test_drift_fails_before_any_file_is_modified(self):
         with tempfile.TemporaryDirectory() as directory:
-            target = Path(directory) / source_path.name
-            target.write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
-            apply_dataset_settings_patch(target)
-            patched = target.read_text(encoding="utf-8")
-        self.assertIn("with DB.atomic():", patched)
+            root = self.prepare_source(directory)
+            relative = list(MANIFEST["files"])[-1]
+            target = root / relative
+            target.write_bytes(target.read_bytes() + b"# unexpected drift\n")
+            snapshot = {name: (root / name).read_bytes() for name in MANIFEST["files"]}
+            with self.assertRaisesRegex(ValueError, "Unsupported RAGFlow"):
+                BUILDER.apply(root)
+            self.assertEqual(snapshot, {name: (root / name).read_bytes() for name in MANIFEST["files"]})
 
-    def test_offline_team_membership_adds_registered_user_directly(self) -> None:
-        repository = Path(__file__).resolve().parents[2]
-        source_path = repository / "RAGFlow/api/apps/restful_apis/tenant_api.py"
-        text = source_path.read_text(encoding="utf-8").replace("\r\n", "\n")
-        self.assertEqual(hashlib.sha256(text.encode()).hexdigest(), EXPECTED_TEAM_SHA256)
-
+    def test_windows_line_endings_are_normalized(self):
         with tempfile.TemporaryDirectory() as directory:
-            target = Path(directory) / source_path.name
-            target.write_text(text, encoding="utf-8", newline="\n")
-            apply_offline_team_membership_patch(target)
-            patched = target.read_text(encoding="utf-8")
-
-        compile(patched, str(source_path), "exec")
-        self.assertIn('role=UserTenantRole.NORMAL', patched)
-        self.assertIn('membership.role == UserTenantRole.NORMAL', patched)
-        self.assertIn('with DB.lock(f"team_member:{lock_digest[:52]}", timeout=10):', patched)
-        self.assertIn('message="Registered active user not found."', patched)
-        self.assertNotIn("send_invite_email", patched)
-        self.assertNotIn("UserTenantRole.INVITE,", patched)
+            root = self.prepare_source(directory)
+            for relative in MANIFEST["files"]:
+                target = root / relative
+                target.write_bytes(target.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+            BUILDER.apply(root)
 
 
 if __name__ == "__main__":

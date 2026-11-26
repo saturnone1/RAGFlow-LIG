@@ -35,6 +35,10 @@ def pack(source: Path, archive: Path) -> dict[str, object]:
         with tarfile.open(temporary, "w:gz", format=tarfile.PAX_FORMAT) as bundle:
             for path in sorted(source.rglob("*")):
                 if path.is_symlink():
+                    # MySQL recreates this runtime socket on startup. It is not
+                    # database data and its target is outside the volume.
+                    if path == source / "mysql.sock" and path.readlink() == Path("/var/run/mysqld/mysqld.sock"):
+                        continue
                     raise ValueError(f"symbolic links are not supported: {path}")
                 bundle.add(path, arcname=_archive_name(path, source), recursive=False)
                 if path.is_file():

@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 $chartDirectory = $PSScriptRoot
 if (-not (Get-Command helm -CommandType Application -ErrorAction SilentlyContinue)) {
     throw "helm을 찾을 수 없습니다."

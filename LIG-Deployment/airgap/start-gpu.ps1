@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 $previousDevice = $env:DEVICE
 $previousProfiles = $env:COMPOSE_PROFILES
 try {

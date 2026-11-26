@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "instance": "gemma-4-31B-it",
+      "provider": "OpenAI-API-Compatible",
+      "model": "gemma-4-31B-it",
+      "type": "chat",
+      "role": "chat",
+      "base_url": "http://ais.ligdefenseaerospace.com/ai_infra/llm_api/gateway/gemma-4-31B-it/v1",
+      "max_tokens": 100000,
+      "enabled": true,
+      "credential": "gateway"
+    },
+    {
+      "instance": "gemma-4-31B-it-raw_relay-default_think_on",
+      "provider": "OpenAI-API-Compatible",
+      "model": "gemma-4-31B-it-raw_relay-default_think_on",
+      "type": "chat",
+      "role": "chat",
+      "base_url": "http://ais.ligdefenseaerospace.com/ai_infra/llm_api/gateway/gemma-4-31B-it-raw_relay-default_think_on/v1",
+      "max_tokens": 100000,
+      "enabled": true,
+      "credential": "gateway"
+    },
+    {
+      "instance": "gemma-4-31B-it-raw_relay-default_think_off",
+      "provider": "OpenAI-API-Compatible",
+      "model": "gemma-4-31B-it-raw_relay-default_think_off",
+      "type": "chat",
+      "role": "chat",
+      "base_url": "http://ais.ligdefenseaerospace.com/ai_infra/llm_api/gateway/gemma-4-31B-it-raw_relay-default_think_off/v1",
+      "max_tokens": 100000,
+      "enabled": true,
+      "credential": "gateway"
+    },
+    {
+      "instance": "Qwen3.8-27B-raw_relay-vibe_coding_think_xhigh",
+      "provider": "OpenAI-API-Compatible",
+      "model": "Qwen3.8-27B-raw_relay-vibe_coding_think_xhigh",
+      "type": "chat",
+      "role": "code",
+      "base_url": "http://ais.ligdefenseaerospace.com/ai_infra/llm_api/gateway/Qwen3.8-27B-raw_relay-vibe_coding_think_xhigh/v1",
+      "max_tokens": 160000,
+      "enabled": true,
+      "credential": "gateway"
+    },
+    {
+      "instance": "Qwen3.8-27B-raw_relay-vibe_coding_think_medium",
+      "provider": "OpenAI-API-Compatible",
+      "model": "Qwen3.8-27B-raw_relay-vibe_coding_think_medium",
+      "type": "chat",
+      "role": "code",
+      "base_url": "http://ais.ligdefenseaerospace.com/ai_infra/llm_api/gateway/Qwen3.8-27B-raw_relay-vibe_coding_think_medium/v1",
+      "max_tokens": 160000,
+      "enabled": true,
+      "credential": "gateway"
+    },
+    {
+      "instance": "Qwen3.8-27B-raw_relay-vibe_coding_think_low",
+      "provider": "OpenAI-API-Compatible",
+      "model": "Qwen3.8-27B-raw_relay-vibe_coding_think_low",
+      "type": "chat",
+      "role": "code",
+      "base_url": "http://ais.ligdefenseaerospace.com/ai_infra/llm_api/gateway/Qwen3.8-27B-raw_relay-vibe_coding_think_low/v1",
+      "max_tokens": 160000,
+      "enabled": true,
+      "credential": "gateway"
+    },
+    {
+      "instance": "company-qwen3-embedding-8b",
+      "provider": "OpenAI-API-Compatible",
+      "model": "/home/work/AILAB/EmbeddingModels/Qwen3-Embedding-8B",
+      "type": "embedding",
+      "role": "embedding",
+      "base_url": "http://ais.ligdefenseaerospace.com:10248/v1",
+      "max_tokens": 40960,
+      "dimensions": 4096,
+      "enabled": true,
+      "credential": "embedding"
+    },
+    {
+      "instance": "company-PaddleOCR",
+      "provider": "PaddleOCR",
+      "model": "PaddleOCR",
+      "type": "ocr",
+      "role": "ocr",
+      "base_url": "http://ais.ligdefenseaerospace.com/ai_infra/llm_api/gateway/agent/PaddleOCR",
+      "api_mode": "company-image",
+      "algorithm": "PP-OCRv5",
+      "enabled": false,
+      "credential": "gateway",
+      "contract_verified": true
+    },
+    {
+      "instance": "company-PaddleOCRVL",
+      "provider": "PaddleOCR",
+      "model": "PaddleOCRVL",
+      "type": "ocr",
+      "role": "ocr",
+      "base_url": "http://ais.ligdefenseaerospace.com/ai_infra/llm_api/gateway/agent/PaddleOCRVL",
+      "api_mode": "company-image",
+      "algorithm": "PaddleOCR-VL",
+      "enabled": false,
+      "credential": "gateway",
+      "contract_verified": false
+    }
+  ]
+}

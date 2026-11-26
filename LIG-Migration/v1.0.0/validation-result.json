@@ -1,0 +1,171 @@
+{
+  "reviewed_at": "2026-11-11T14:39:39.855Z",
+  "version": "v1.0.0",
+  "status": "isolated-migration-verified-not-promoted",
+  "original_runtime_and_source_untouched": true,
+  "real_model_inference": false,
+  "results": {
+    "api": {
+      "version": "v1.0.0",
+      "accounts": 3,
+      "parallel_requests": 12,
+      "private_dataset_isolation": true,
+      "team_read_only": true,
+      "model_owner_scope": true,
+      "official_mcp_handshake": true,
+      "custom_mcp_private_team_scope": true,
+      "real_model_inference": false
+    },
+    "existing_data": {
+      "datasets": 4,
+      "documents": 5,
+      "indexed_documents_read": 4,
+      "real_model_inference": false
+    },
+    "personal_ocr": {
+      "real_model_inference": false,
+      "owner_isolation": true,
+      "certificate_pinning": true,
+      "results": [
+        {
+          "engine": "deepdoc",
+          "dataset": "f1283a2b84af4b30a4b78ce628d2f7f8",
+          "document": "72178495a7f84feda2dfbadeef0029ef",
+          "indexed": true
+        },
+        {
+          "engine": "paddleocr-vl",
+          "dataset": "fa8b6f5b16504954ada4e12dd95872ee",
+          "document": "55ee731486574014a1d525a921885a3c",
+          "indexed": true
+        }
+      ]
+    },
+    "offline_ocr": {
+      "offline_nonterminal": true,
+      "worker_slot_released": true,
+      "other_engine_completed": true,
+      "real_model_inference": false
+    },
+    "ocr_recovery": {
+      "gateway_job_loss_recovered": true,
+      "delayed_redelivery_ms": 305663,
+      "real_model_inference": false
+    },
+    "mcp_crud": {
+      "tools": [
+        "create_rag_flow_dataset",
+        "update_rag_flow_dataset",
+        "list_rag_flow_documents",
+        "get_rag_flow_dataset_processing_status",
+        "list_recent_failed_rag_flow_documents",
+        "update_rag_flow_document",
+        "get_rag_flow_document_stage_timing",
+        "start_rag_flow_parsing",
+        "list_rag_flow_chunks",
+        "delete_rag_flow_documents",
+        "delete_rag_flow_dataset"
+      ],
+      "real_model_inference": false
+    },
+    "mcp_account_switch": {
+      "shared_session_parallel_requests": 4,
+      "outcomes": [
+        "request-account-only",
+        "request-account-only",
+        "request-account-only",
+        "request-account-only"
+      ],
+      "cross_account_leak": false
+    },
+    "settings_propagation": {
+      "api_read_after_write": true,
+      "worker_uses_new_dataset_parser": true,
+      "container_restart_required": false,
+      "real_model_inference": false
+    },
+    "concurrent_workers": {
+      "worker_replicas": 2,
+      "concurrent_documents": 2,
+      "same_dataset": true,
+      "all_documents_indexed": true,
+      "dataset_counters_consistent": true,
+      "real_model_inference": false
+    }
+  },
+  "checks": {
+    "frontend_jest": {
+      "suites": 3,
+      "tests": 30,
+      "passed": true
+    },
+    "frontend_production_build": true,
+    "touched_frontend_lint_errors": 0,
+    "typescript": {
+      "baseline_errors": 63,
+      "patched_errors": 63,
+      "new_errors": 0,
+      "whole_project_passed": false
+    },
+    "focused_go_packages": [
+      "internal/clientocr",
+      "internal/ingestion/task",
+      "internal/ingestion/component",
+      "internal/permission",
+      "internal/service",
+      "internal/deepdoc/parser/pdf/pdfoxide"
+    ],
+    "native_page_batch_test": "87 pages -> 40/40/7",
+    "source_patches": 35,
+    "cold_restart_health_and_existing_data": true,
+    "worker_replicas_tested": 2,
+    "browser": [
+      "login",
+      "home",
+      "dataset files",
+      "settings save/reload",
+      "personal OCR health",
+      "Korean/English",
+      "light/dark",
+      "390px settings without page overflow",
+      "1280px home",
+      "1440px settings"
+    ]
+  },
+  "copied_data": {
+    "initial_users": 3,
+    "initial_datasets": 4,
+    "initial_documents": 5,
+    "initial_memberships": 3,
+    "minio": {
+      "objects": 704,
+      "bytes": 393414318,
+      "sha256_verified": true
+    },
+    "infinity": {
+      "tables": 38,
+      "rows": 171,
+      "row_hashes_verified": true,
+      "indexes_rebuilt_without_embedding": true
+    }
+  },
+  "snapshots": {
+    "upstream.tar.gz": "be98f913f8d8a3167b8f8c93d38391a75dfe41878a5dc58a3202833f4cea106d",
+    "snapshots/source-20261111.sql": "1642bb3bbb9d93e90dcc6005e486dcdada3915c888dd964994009cc263e53848",
+    "snapshots/minio-current.tar": "4da1167ac8c9e3b82438dfd86daefc360283464d69bc9881d0943c4a3182d1f3",
+    "snapshots/infinity-rows.json": "2a27aae9ae7d6bd15fd3e4a9ef6a9fb14286df4261487fe9fcd1787009878108"
+  },
+  "images": {
+    "lig/ragflow-ui:v1.0.0-migration.20261111": "sha256:047bc48f6aabb3e9bcd2cd31d31f83016ab51b9a964a798248b3d5a5c5c9badd",
+    "lig/ragflow-mcp:v1.0.0-migration.20261111": "sha256:c69cbe415458aec4f02eb57f167504142c555483f29269dad1ae79e48fc61952"
+  },
+  "remaining_release_gates": [
+    "No production promotion or bundle update was performed.",
+    "Take coordinated DB/object/index backups with writes paused before cutover.",
+    "Real OCR quality, GPU memory, large-PDF throughput and company model/TLS endpoints need deployment-site validation.",
+    "Completed OCR windows can be reprocessed if a later pipeline stage fails; there is no permanent window-result cache.",
+    "Whole-project TypeScript has the same 63 upstream diagnostics; this is not reported as a clean type-check.",
+    "Personal OCR protocol accepts PDF; native server image OCR is blocked in company mode.",
+    "Staging Compose contains test credentials and must not be shipped as production deployment."
+  ]
+}

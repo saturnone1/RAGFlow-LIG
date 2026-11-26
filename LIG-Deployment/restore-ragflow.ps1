@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory)]
     [string]$Source,
     [switch]$ConfirmRestore,
@@ -16,7 +16,7 @@ $dockerExecutable = (Get-Command docker -CommandType Application -ErrorAction St
 if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) { throw "manifest.json이 없습니다: $sourcePath" }
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 if ($manifest.FormatVersion -ne 1) { throw "지원하지 않는 백업 형식입니다: $($manifest.FormatVersion)" }
-$allowedFiles = @("mysql_data.tar.gz", "minio_data.tar.gz", "infinity_data.tar.gz", "redis_data.tar.gz", ".env.lig", ".env.secret")
+$allowedFiles = @("mysql_data.tar.gz", "minio_data.tar.gz", "infinity_data.tar.gz", "redis_data.tar.gz", ".env.lig", ".env.secret", '.env.operator', 'tls.crt', 'tls.key')
 foreach ($file in $manifest.Files) {
     if ([IO.Path]::GetFileName($file.Name) -ne $file.Name -or $file.Name -notin $allowedFiles) {
         throw "허용되지 않은 백업 파일 이름입니다: $($file.Name)"
@@ -58,6 +58,14 @@ foreach ($suffix in $volumes) {
     )
 }
 if ($RestoreConfiguration) {
+    foreach ($configurationFile in @('.env.operator','tls.crt','tls.key')) {
+        $configurationPath=Join-Path $sourcePath $configurationFile
+        if (Test-Path -LiteralPath $configurationPath -PathType Leaf) {
+            $targetDirectory=if($configurationFile -like 'tls.*'){Join-Path $deploymentDirectory 'tls'}else{$deploymentDirectory}
+            New-Item -ItemType Directory -Path $targetDirectory -Force | Out-Null
+            Copy-Item -LiteralPath $configurationPath -Destination (Join-Path $targetDirectory $configurationFile) -Force
+        }
+    }
     Copy-Item -LiteralPath (Join-Path $sourcePath ".env.lig") -Destination (Join-Path $deploymentDirectory ".env.lig") -Force
     $backupSecret = Join-Path $sourcePath ".env.secret"
     if (Test-Path -LiteralPath $backupSecret -PathType Leaf) {

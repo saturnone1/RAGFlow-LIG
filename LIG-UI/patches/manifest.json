@@ -1,0 +1,1977 @@
+{
+  "version": "v0.27.2",
+  "files": {
+    "index.html": {
+      "source_sha256": "fa8fcdf91b9bc29c220207f8cbc51a4574bb2b899243c10e81381e59f73101b3",
+      "output_sha256": "16cd69b7a0a0a403e0459b4d5320772d2d69c48996a5891dc216e2bcc9d649c6",
+      "edits": [
+        {
+          "start": 4,
+          "end": 5,
+          "lines": [
+            "    <link rel=\"icon\" type=\"image/png\" href=\"/brand/lig-signature-blue.png\" />\n",
+            "    <meta name=\"theme-color\" content=\"#002f6d\" />\n"
+          ]
+        },
+        {
+          "start": 6,
+          "end": 7,
+          "lines": [
+            "    <title>LIG AI Knowledge Hub</title>\n"
+          ]
+        }
+      ]
+    },
+    "src/app.tsx": {
+      "source_sha256": "2e626c5e22441ce60e1b5e76c07baa500cc380a73f44b103401273a3e9833b2e",
+      "output_sha256": "cd2d4c2608c92c8acbb5e64d0ffb83e8dd6069a8071c1c30e73ef1106c4ac53a",
+      "edits": [
+        {
+          "start": 96,
+          "end": 97,
+          "lines": [
+            "          defaultTheme={ThemeEnum.Light}\n"
+          ]
+        }
+      ]
+    },
+    "src/components/api-service/chat-overview-modal/backend-service-api.tsx": {
+      "source_sha256": "67b4b0dffb4884183c7695fd347829aa3e3ab92bdff933c583c8634968ab0c1a",
+      "output_sha256": "f3537fb7d269a10fedcd8ff3fe543a2abb9039b08a151adf1fda7918195970ab",
+      "edits": [
+        {
+          "start": 29,
+          "end": 30,
+          "lines": [
+            "          <CardTitle>LIG AI Knowledge Hub API</CardTitle>\n"
+          ]
+        }
+      ]
+    },
+    "src/components/chunk-method-dialog/index.tsx": {
+      "source_sha256": "0b80ebf3086ee23463859e53bec2f9a0c1bba8e5095d8cdba4ab189aa8cb281c",
+      "output_sha256": "097f6b7c0dfd44844f0a624ffff209f1aaf36f0f2dcf5e311d396a8f9489271f",
+      "edits": [
+        {
+          "start": 16,
+          "end": 16,
+          "lines": [
+            "import { documentPasswordSchema, supportsPasswordExtension } from '@/brand/document-password';\n"
+          ]
+        },
+        {
+          "start": 63,
+          "end": 63,
+          "lines": [
+            "import { Switch } from '../ui/switch';\n"
+          ]
+        },
+        {
+          "start": 121,
+          "end": 121,
+          "lines": [
+            "        document_password: documentPasswordSchema.optional(),\n",
+            "        clear_document_password: z.boolean().optional(),\n"
+          ]
+        },
+        {
+          "start": 247,
+          "end": 248,
+          "lines": [
+            "    const {\n",
+            "      document_password: documentPassword,\n",
+            "      clear_document_password: clearDocumentPassword,\n",
+            "      ...parserConfig\n",
+            "    } = data.parser_config;\n"
+          ]
+        },
+        {
+          "start": 264,
+          "end": 264,
+          "lines": [
+            "        ...(clearDocumentPassword\n",
+            "          ? { document_password: null, clear_document_password: true }\n",
+            "          : documentPassword\n",
+            "            ? { document_password: documentPassword }\n",
+            "            : {}),\n"
+          ]
+        },
+        {
+          "start": 282,
+          "end": 283,
+          "lines": [
+            "          ...omit(parserConfig, ['pages', 'document_password_configured']),\n",
+            "          document_password: '',\n",
+            "          clear_document_password: false,\n"
+          ]
+        },
+        {
+          "start": 334,
+          "end": 334,
+          "lines": [
+            "              {supportsPasswordExtension(documentExtension) && (\n",
+            "                <div className=\"space-y-3 rounded-md border p-3\">\n",
+            "                  <FormField\n",
+            "                    control={form.control}\n",
+            "                    name=\"parser_config.document_password\"\n",
+            "                    render={({ field }) => (\n",
+            "                      <FormItem>\n",
+            "                        <FormLabel>{t('fileManager.documentPassword')}</FormLabel>\n",
+            "                        <FormControl>\n",
+            "                          <Input\n",
+            "                            {...field}\n",
+            "                            value={field.value || ''}\n",
+            "                            type=\"password\"\n",
+            "                            autoComplete=\"new-password\"\n",
+            "                            disabled={form.watch(\n",
+            "                              'parser_config.clear_document_password',\n",
+            "                            )}\n",
+            "                            placeholder={\n",
+            "                              parserConfig?.document_password_configured\n",
+            "                                ? t('fileManager.documentPasswordKeepPlaceholder')\n",
+            "                                : t('fileManager.documentPasswordPlaceholder')\n",
+            "                            }\n",
+            "                          />\n",
+            "                        </FormControl>\n",
+            "                        <p className=\"text-sm text-muted-foreground\">\n",
+            "                          {t('fileManager.documentPasswordUpdateTip')}\n",
+            "                        </p>\n",
+            "                        <FormMessage />\n",
+            "                      </FormItem>\n",
+            "                    )}\n",
+            "                  />\n",
+            "                  {parserConfig?.document_password_configured && (\n",
+            "                    <FormField\n",
+            "                      control={form.control}\n",
+            "                      name=\"parser_config.clear_document_password\"\n",
+            "                      render={({ field }) => (\n",
+            "                        <FormItem className=\"flex items-center justify-between gap-4\">\n",
+            "                          <FormLabel>{t('fileManager.documentPasswordClear')}</FormLabel>\n",
+            "                          <Switch\n",
+            "                            checked={field.value}\n",
+            "                            onCheckedChange={field.onChange}\n",
+            "                          />\n",
+            "                        </FormItem>\n",
+            "                      )}\n",
+            "                    />\n",
+            "                  )}\n",
+            "                </div>\n",
+            "              )}\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 366,
+          "end": 367,
+          "lines": [
+            "                      <LayoutRecognizeFormField allowClientOCR showMineruOptions={false} />\n"
+          ]
+        }
+      ]
+    },
+    "src/components/embed-dialog/index.tsx": {
+      "source_sha256": "35a37eeb1fa6b6c425cbbdea59b670f5bd43f86b51e2a7093b28757021d9daa6",
+      "output_sha256": "8688932060b32985845e320d02ae9a478897741a543ad25803cb9c09582927f7",
+      "edits": [
+        {
+          "start": 462,
+          "end": 463,
+          "lines": [
+            "                      <Input placeholder=\"LIG AI Knowledge Hub\"></Input>\n"
+          ]
+        },
+        {
+          "start": 468,
+          "end": 469,
+          "lines": [
+            "                      <Input placeholder=\"https://\"></Input>\n"
+          ]
+        }
+      ]
+    },
+    "src/components/file-upload-dialog/index.tsx": {
+      "source_sha256": "47c7c85bd184f89404945fb1f0d6024ce8b50c9179ca115929afd2ec272cdc3b",
+      "output_sha256": "950cbf055015a9b831365af87431132aded6bd664046827dbe982f9bdd892e36",
+      "edits": [
+        {
+          "start": 16,
+          "end": 16,
+          "lines": [
+            "import { documentPasswordsSchema, getUploadFile, getUploadFilePasswordKey, supportsDocumentPassword } from '@/brand/document-password';\n"
+          ]
+        },
+        {
+          "start": 45,
+          "end": 45,
+          "lines": [
+            "import { Input } from '../ui/input';\n"
+          ]
+        },
+        {
+          "start": 74,
+          "end": 74,
+          "lines": [
+            "    documentPasswords: documentPasswordsSchema,\n"
+          ]
+        },
+        {
+          "start": 108,
+          "end": 108,
+          "lines": [
+            "      documentPasswords: {},\n"
+          ]
+        },
+        {
+          "start": 112,
+          "end": 112,
+          "lines": [
+            "\n",
+            "  const selectedFiles = form.watch('fileList');\n",
+            "  const passwordDocuments = selectedFiles.filter(supportsDocumentPassword);\n"
+          ]
+        },
+        {
+          "start": 200,
+          "end": 200,
+          "lines": [
+            "\n",
+            "        {passwordDocuments.length > 0 && (\n",
+            "          <div className=\"space-y-3 rounded-md border p-3\">\n",
+            "            <div>\n",
+            "              <Label className=\"text-sm font-medium\">\n",
+            "                {t('fileManager.documentPasswords')}\n",
+            "              </Label>\n",
+            "              <p className=\"text-sm text-muted-foreground\">\n",
+            "                {t('fileManager.documentPasswordsTip')}\n",
+            "              </p>\n",
+            "            </div>\n",
+            "            {passwordDocuments.map((value) => {\n",
+            "              const file = getUploadFile(value);\n",
+            "              const passwordKey = getUploadFilePasswordKey(value);\n",
+            "              return (\n",
+            "                <RAGFlowFormItem\n",
+            "                  key={passwordKey}\n",
+            "                  name={`documentPasswords.${passwordKey}`}\n",
+            "                  label={file.name}\n",
+            "                >\n",
+            "                  {(field) => (\n",
+            "                    <Input\n",
+            "                      {...field}\n",
+            "                      value={field.value || ''}\n",
+            "                      type=\"password\"\n",
+            "                      autoComplete=\"new-password\"\n",
+            "                      placeholder={t('fileManager.documentPasswordPlaceholder')}\n",
+            "                    />\n",
+            "                  )}\n",
+            "                </RAGFlowFormItem>\n",
+            "              );\n",
+            "            })}\n",
+            "          </div>\n",
+            "        )}\n"
+          ]
+        }
+      ]
+    },
+    "src/components/layout-recognize-form-field.tsx": {
+      "source_sha256": "d67fe7f2733d1a4590946ba0843987f9a787b9cdafb50a8f448c438ebfb77705",
+      "output_sha256": "9cfbf2428e40680b6211be886db643954f3d8d3aae5b3e3d5088c414061dc4ff",
+      "edits": [
+        {
+          "start": 20,
+          "end": 22,
+          "lines": [
+            "import { ReactNode, useMemo, useEffect } from 'react';\n",
+            "import { useFormContext, useWatch } from 'react-hook-form';\n",
+            "import { useTranslation } from 'react-i18next';\n",
+            "import { useOcrPolicy } from '@/brand/use-ocr-policy';\n",
+            "import { normalizeOcrSelection, ocrLabel, isCompanyOcrSelection } from '@/brand/ocr-policy';\n"
+          ]
+        },
+        {
+          "start": 25,
+          "end": 25,
+          "lines": [
+            "import { ClientOcrDevices } from '@/brand/client-ocr-devices';\n"
+          ]
+        },
+        {
+          "start": 52,
+          "end": 52,
+          "lines": [
+            "  allowClientOCR = false,\n"
+          ]
+        },
+        {
+          "start": 61,
+          "end": 61,
+          "lines": [
+            "  allowClientOCR?: boolean;\n"
+          ]
+        },
+        {
+          "start": 63,
+          "end": 63,
+          "lines": [
+            "  const { data: policy, isError: policyError } = useOcrPolicy();\n",
+            "  const { i18n } = useTranslation();\n",
+            "  const korean = (i18n.resolvedLanguage ?? i18n.language).startsWith('ko');\n",
+            "  const selected = useWatch({ control: form.control, name });\n",
+            "  useEffect(() => {\n",
+            "    if (!policy) return;\n",
+            "    const next = normalizeOcrSelection(selected, policy.client_only, allowClientOCR);\n",
+            "    if (next !== selected) form.setValue(name, next, { shouldDirty: true, shouldValidate: true });\n",
+            "  }, [policy, selected, allowClientOCR, form, name]);\n"
+          ]
+        },
+        {
+          "start": 86,
+          "end": 87,
+          "lines": [
+            "    const availableList = !policy ? [] : policy.client_only\n",
+            "      ? list.filter((item) => item.value === 'Plain Text') : list;\n",
+            "    const prependNodes: TreeSelectNode[] = [...(allowClientOCR && policy ? [\n",
+            "      { value: 'Client-DeepDOC', label: ocrLabel('Client-DeepDOC', korean) },\n",
+            "      { value: 'Client-PaddleOCR-VL', label: ocrLabel('Client-PaddleOCR-VL', korean) },\n",
+            "    ] : []), ...availableList].map((x) => ({\n"
+          ]
+        },
+        {
+          "start": 88,
+          "end": 89,
+          "lines": [
+            "      title: ocrLabel(x.value, korean) === x.value ? x.label : ocrLabel(x.value, korean),\n"
+          ]
+        },
+        {
+          "start": 92,
+          "end": 93,
+          "lines": [
+            "      !policy || policy.client_only ? [] : allAddedModels,\n"
+          ]
+        },
+        {
+          "start": 107,
+          "end": 108,
+          "lines": [
+            "  }, [allAddedModels, optionsWithoutLLM, t, allowClientOCR, policy, korean]);\n"
+          ]
+        },
+        {
+          "start": 135,
+          "end": 135,
+          "lines": [
+            "                      onChange={(value) => {\n",
+            "                        if (policy && (!policy.client_only || isCompanyOcrSelection(String(value)))) field.onChange(value);\n",
+            "                      }}\n"
+          ]
+        },
+        {
+          "start": 139,
+          "end": 140,
+          "lines": [
+            "                      loading={!policy || (!policy.client_only && (!modelsFetched || modelsError))}\n"
+          ]
+        },
+        {
+          "start": 141,
+          "end": 141,
+          "lines": [
+            "                        if (!node && typeof field.value === 'string') return ocrLabel(field.value, korean);\n"
+          ]
+        },
+        {
+          "start": 153,
+          "end": 153,
+          "lines": [
+            "            {policyError && <p role=\"alert\" className=\"text-state-error text-sm\">{korean ? 'OCR 운영 정책을 불러오지 못했습니다. 서버 연결을 확인하고 화면을 다시 여십시오.' : 'OCR policy unavailable. Check the server connection and reload.'}</p>}\n",
+            "            {policy?.client_only && <p className=\"text-sm text-text-secondary\">{korean\n",
+            "              ? (allowClientOCR ? '회사 배포: OCR은 문서 업로더 본인의 PC에서만 실행합니다. 서버 DeepDOC은 제공하지 않습니다.' : '이 화면은 OCR 없는 텍스트 추출만 지원합니다. 스캔 PDF는 데이터셋에서 내 PC OCR로 처리한 뒤 검색하십시오.')\n",
+            "              : (allowClientOCR ? 'Company deployment: OCR runs only on the document uploader’s PC. Server DeepDOC is unavailable.' : 'This screen supports text extraction only. Process scanned PDFs with personal OCR in a dataset first.')}</p>}\n"
+          ]
+        },
+        {
+          "start": 154,
+          "end": 155,
+          "lines": [
+            "            {allowClientOCR && <ClientOcrDevices selectionName={name} />}\n",
+            "            {showPaddleocrOptions && <PaddleOCROptionsFormField selectionName={name} namePrefix={name.includes('.') ? name.slice(0, name.lastIndexOf('.')) : ''} ownerTenantId={ownerTenantId} />}\n"
+          ]
+        }
+      ]
+    },
+    "src/components/paddleocr-options-form-field.tsx": {
+      "source_sha256": "88f7d9cbeeb86a7ef8bc178e45f3d13b888698856bba3e668ecc12b92cbae3df",
+      "output_sha256": "4fee2428a4ccd9bb511a470de74c3bb63f817b66b5af4efa94a869e0e8ed5353",
+      "edits": [
+        {
+          "start": 0,
+          "end": 16,
+          "lines": []
+        },
+        {
+          "start": 19,
+          "end": 20,
+          "lines": [
+            "import { useFetchAllAddedModels } from '@/hooks/use-llm-request';\n",
+            "import { resolvePaddleOcrSelection } from '@/brand/ocr-selection';\n"
+          ]
+        },
+        {
+          "start": 33,
+          "end": 33,
+          "lines": [
+            "const apiModeOptions = [\n",
+            "  { label: 'Auto', value: 'auto' },\n",
+            "  { label: 'RAGFlow Job API', value: 'job' },\n",
+            "  { label: 'PaddleX Image API', value: 'direct-image' },\n",
+            "  { label: '사내 이미지 OCR API', value: 'company-image' },\n",
+            "];\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 35,
+          "end": 35,
+          "lines": [
+            "  selectionName = 'parser_config.layout_recognize',\n",
+            "  ownerTenantId,\n"
+          ]
+        },
+        {
+          "start": 37,
+          "end": 37,
+          "lines": [
+            "  selectionName?: string;\n",
+            "  ownerTenantId?: string;\n"
+          ]
+        },
+        {
+          "start": 39,
+          "end": 40,
+          "lines": [
+            "  const { i18n, t } = useTranslation();\n",
+            "  const { data: models } = useFetchAllAddedModels(undefined, ownerTenantId);\n"
+          ]
+        },
+        {
+          "start": 45,
+          "end": 46,
+          "lines": [
+            "    name: selectionName,\n"
+          ]
+        },
+        {
+          "start": 47,
+          "end": 52,
+          "lines": [
+            "  const { selected: isPaddleOCRSelected, managed: isManagedPaddleOCR } = resolvePaddleOcrSelection(layoutRecognize, models);\n"
+          ]
+        },
+        {
+          "start": 57,
+          "end": 57,
+          "lines": [
+            "  if (isManagedPaddleOCR) {\n",
+            "    const isKorean = i18n.resolvedLanguage?.toLowerCase().startsWith('ko');\n",
+            "\n",
+            "    return (\n",
+            "      <div className=\"ml-2 border-l-2 border-primary/30 pl-4\">\n",
+            "        <div className=\"text-sm font-medium text-text-secondary\">\n",
+            "          {isKorean\n",
+            "            ? '내부 OCR 모델이 자동 구성되었습니다.'\n",
+            "            : 'The internal OCR model is configured automatically.'}\n",
+            "        </div>\n",
+            "        <div className=\"mt-1 text-xs leading-5 text-text-sub-title-invert\">\n",
+            "          {isKorean\n",
+            "            ? '일반 PaddleOCR와 PaddleOCR-VL은 서로 다른 내부 URL·토큰·알고리즘으로 저장됩니다. 이 화면에서 별도 값을 입력할 필요가 없습니다.'\n",
+            "            : 'PaddleOCR and PaddleOCR-VL keep separate internal URLs, tokens, and algorithms; no additional value is required here.'}\n",
+            "        </div>\n",
+            "      </div>\n",
+            "    );\n",
+            "  }\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 58,
+          "end": 59,
+          "lines": [
+            "    <div className=\"ml-2 space-y-4 border-l-2 border-primary/30 pl-4\">\n"
+          ]
+        },
+        {
+          "start": 123,
+          "end": 123,
+          "lines": [
+            "\n",
+            "      <RAGFlowFormItem\n",
+            "        name={buildName('paddleocr_api_mode')}\n",
+            "        label={\n",
+            "          i18n.resolvedLanguage?.startsWith('ko') ? 'API 방식' : 'API Mode'\n",
+            "        }\n",
+            "        tooltip={\n",
+            "          i18n.resolvedLanguage?.startsWith('ko')\n",
+            "            ? '자동은 번들 내부 주소에 Job API, 외부 주소에 PaddleX 이미지 API를 사용합니다.'\n",
+            "            : 'Auto uses the Job API for bundled endpoints and the PaddleX image API for external endpoints.'\n",
+            "        }\n",
+            "        horizontal={true}\n",
+            "      >\n",
+            "        {(field) => (\n",
+            "          <RAGFlowSelect\n",
+            "            value={field.value || 'auto'}\n",
+            "            onChange={field.onChange}\n",
+            "            options={apiModeOptions}\n",
+            "          />\n",
+            "        )}\n",
+            "      </RAGFlowFormItem>\n",
+            "\n",
+            "      <RAGFlowFormItem\n",
+            "        name={buildName('paddleocr_direct_workers')}\n",
+            "        label={\n",
+            "          i18n.resolvedLanguage?.startsWith('ko')\n",
+            "            ? '이미지 API 동시 요청'\n",
+            "            : 'Concurrent Image Requests'\n",
+            "        }\n",
+            "        tooltip={\n",
+            "          i18n.resolvedLanguage?.startsWith('ko')\n",
+            "            ? 'PaddleX 이미지 API에 동시에 보낼 페이지 수입니다. Job API에는 적용되지 않습니다.'\n",
+            "            : 'Pages sent concurrently to the PaddleX image API. This does not affect the Job API.'\n",
+            "        }\n",
+            "        horizontal={true}\n",
+            "      >\n",
+            "        {(field) => (\n",
+            "          <Input {...field} type=\"number\" min={1} value={field.value || 8} />\n",
+            "        )}\n",
+            "      </RAGFlowFormItem>\n",
+            "\n",
+            "      <RAGFlowFormItem\n",
+            "        name={buildName('paddleocr_direct_render_dpi')}\n",
+            "        label={\n",
+            "          i18n.resolvedLanguage?.startsWith('ko')\n",
+            "            ? 'PDF 이미지 해상도(DPI)'\n",
+            "            : 'PDF Image Resolution (DPI)'\n",
+            "        }\n",
+            "        tooltip={\n",
+            "          i18n.resolvedLanguage?.startsWith('ko')\n",
+            "            ? 'PaddleX 이미지 API로 보내기 전에 PDF 페이지를 렌더링하는 해상도입니다. 기본 144 DPI이며 작은 글자가 많은 스캔 문서는 216 DPI를 시험하십시오.'\n",
+            "            : 'Resolution used to render PDF pages before sending them to the PaddleX image API. The default is 144 DPI; try 216 DPI for scans with very small text.'\n",
+            "        }\n",
+            "        horizontal={true}\n",
+            "      >\n",
+            "        {(field) => (\n",
+            "          <Input {...field} type=\"number\" min={1} value={field.value || 144} />\n",
+            "        )}\n",
+            "      </RAGFlowFormItem>\n"
+          ]
+        }
+      ]
+    },
+    "src/conf.json": {
+      "source_sha256": "8bd1fb9448bdf37038c3b65660374248aafbb47448cd14bc7ed905c0b92391c3",
+      "output_sha256": "7882221173924bc103d91ce9764b6786c23d2489975d416bf06c867cb420b3d8",
+      "edits": [
+        {
+          "start": 1,
+          "end": 2,
+          "lines": [
+            "  \"appName\": \"LIG AI Knowledge Hub\"\n"
+          ]
+        }
+      ]
+    },
+    "src/constants/agent.tsx": {
+      "source_sha256": "087f46ecf7e9d2815cc61a5974f961135b98e33b901db430ee278d7b69c04575",
+      "output_sha256": "818f111fa6f62475f6f64c32bcfb0085594f5a15653f1dc41e4ed8962733d622",
+      "edits": [
+        {
+          "start": 37,
+          "end": 38,
+          "lines": [
+            "    const response = await axios.get('https://example.internal/api');\n"
+          ]
+        }
+      ]
+    },
+    "src/hooks/use-document-request.ts": {
+      "source_sha256": "bba9cd47ce85556e49af25c22c1a84e4bbed16ac9a263a49d03f17e345d639f3",
+      "output_sha256": "06d98a73ea52343d202979ff24c5ea32b37b88136551bd580bfe09e9719c3894",
+      "edits": [
+        {
+          "start": 16,
+          "end": 16,
+          "lines": [
+            "import { getUploadFile, getUploadFilePasswordKey, type UploadFileValue } from '@/brand/document-password';\n"
+          ]
+        },
+        {
+          "start": 115,
+          "end": 116,
+          "lines": [
+            "    { fileList: UploadFileValue[]; parserConfig?: Record<string, any>; documentPasswords?: Record<string, string> }\n"
+          ]
+        },
+        {
+          "start": 118,
+          "end": 119,
+          "lines": [
+            "    mutationFn: async ({ fileList, parserConfig, documentPasswords }) => {\n"
+          ]
+        },
+        {
+          "start": 123,
+          "end": 125,
+          "lines": [
+            "      fileList.forEach((file) => {\n",
+            "        formData.append('file', getUploadFile(file));\n"
+          ]
+        },
+        {
+          "start": 128,
+          "end": 128,
+          "lines": [
+            "      }\n",
+            "      if (documentPasswords) {\n",
+            "        const passwords = fileList.map(\n",
+            "          (file) => documentPasswords[getUploadFilePasswordKey(file)] || null,\n",
+            "        );\n",
+            "        formData.append('document_passwords', JSON.stringify(passwords));\n"
+          ]
+        },
+        {
+          "start": 155,
+          "end": 157,
+          "lines": [
+            "    (\n",
+            "      fileList: UploadFileValue[],\n",
+            "      parserConfig?: Record<string, any>,\n",
+            "      documentPasswords?: Record<string, string>,\n",
+            "    ) => mutateAsync({ fileList, parserConfig, documentPasswords }),\n"
+          ]
+        }
+      ]
+    },
+    "src/hooks/use-knowledge-request.ts": {
+      "source_sha256": "09651dc99839dbe0bf49c7543fc2c16d98546116493803d39755a541bbac0ec8",
+      "output_sha256": "b35c2281946f25473cc31996ce11c75fd94c2d8fd939bb17a2b8bd33fa27287b",
+      "edits": [
+        {
+          "start": 329,
+          "end": 329,
+          "lines": [
+            "export const DatasetConfigurationKeys = {\n",
+            "  all: () => [KnowledgeApiAction.FetchKnowledgeDetail] as const,\n",
+            "  detail: (id?: string) => [KnowledgeApiAction.FetchKnowledgeDetail, id] as const,\n",
+            "};\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 381,
+          "end": 382,
+          "lines": []
+        },
+        {
+          "start": 383,
+          "end": 384,
+          "lines": [
+            "          await queryClient.invalidateQueries({\n"
+          ]
+        },
+        {
+          "start": 387,
+          "end": 388,
+          "lines": [
+            "          await queryClient.invalidateQueries({\n",
+            "            queryKey: DatasetConfigurationKeys.detail(kbId),\n",
+            "          });\n"
+          ]
+        },
+        {
+          "start": 389,
+          "end": 389,
+          "lines": [
+            "        message.success(i18n.t(`message.updated`));\n"
+          ]
+        },
+        {
+          "start": 406,
+          "end": 407,
+          "lines": [
+            "    queryKey: DatasetConfigurationKeys.detail(knowledgeBaseId),\n",
+            "    refetchInterval: (query) => {\n",
+            "      const config = query.state.data?.parser_config as unknown as Record<string, unknown> | undefined;\n",
+            "      const transition = config?._lig_embedding_transition as { phase?: string } | undefined;\n",
+            "      return transition && transition.phase !== 'failed' ? 5000 : false;\n",
+            "    },\n"
+          ]
+        }
+      ]
+    },
+    "src/hooks/use-llm-request.tsx": {
+      "source_sha256": "265d290777c1fe42f11799358096de634c5f135bb4f248206b3b72d855c7ae44",
+      "output_sha256": "ffbd50aea33c171cbc62a1a481773af81bc0430f6e0eadc41693f57938b3a469",
+      "edits": [
+        {
+          "start": 53,
+          "end": 53,
+          "lines": [
+            "import storage from '@/utils/authorization-util';\n",
+            "\n",
+            "// Include account identity, never its token, in cached model-list keys.\n",
+            "const modelScope = () => {\n",
+            "  try { return String(storage.getUserInfoObject()?.id || 'anonymous'); }\n",
+            "  catch { return 'anonymous'; }\n",
+            "};\n",
+            "const modelQueryPolicy = { staleTime: 10_000, gcTime: 300_000, refetchOnWindowFocus: 'always' as const };\n"
+          ]
+        },
+        {
+          "start": 73,
+          "end": 75,
+          "lines": [
+            "  availableProviders: () => [LLMApiAction.AvailableProviders, modelScope()] as const,\n",
+            "  addedProviders: () => [LLMApiAction.AddedProviders, modelScope()] as const,\n"
+          ]
+        },
+        {
+          "start": 76,
+          "end": 77,
+          "lines": [
+            "    modelType ? [LLMApiAction.AllModels, modelScope(), modelType] as const : [LLMApiAction.AllModels, modelScope()] as const,\n"
+          ]
+        },
+        {
+          "start": 78,
+          "end": 79,
+          "lines": [
+            "    [LLMApiAction.AddedProviders, modelScope(), providerName, 'instances'] as const,\n"
+          ]
+        },
+        {
+          "start": 80,
+          "end": 81,
+          "lines": [
+            "    [LLMApiAction.AddedProviders, modelScope(), providerName, id, 'instance'] as const,\n"
+          ]
+        },
+        {
+          "start": 84,
+          "end": 84,
+          "lines": [
+            "      modelScope(),\n"
+          ]
+        },
+        {
+          "start": 88,
+          "end": 89,
+          "lines": [
+            "  defaultModels: () => [LLMApiAction.ListDefaultModels, modelScope()] as const,\n"
+          ]
+        },
+        {
+          "start": 95,
+          "end": 96,
+          "lines": [
+            "    ...modelQueryPolicy,\n",
+            "    initialDataUpdatedAt: 0,\n"
+          ]
+        },
+        {
+          "start": 104,
+          "end": 105,
+          "lines": [
+            "  return { data, loading: loading && !data?.length };\n"
+          ]
+        },
+        {
+          "start": 111,
+          "end": 112,
+          "lines": [
+            "    ...modelQueryPolicy,\n",
+            "    initialDataUpdatedAt: 0,\n"
+          ]
+        },
+        {
+          "start": 119,
+          "end": 120,
+          "lines": [
+            "  return { data, loading: loading && !data?.length };\n"
+          ]
+        },
+        {
+          "start": 134,
+          "end": 135,
+          "lines": [
+            "    ...modelQueryPolicy,\n",
+            "    initialDataUpdatedAt: 0,\n"
+          ]
+        },
+        {
+          "start": 152,
+          "end": 153,
+          "lines": [
+            "  return { data, loading: loading && !data?.length, isFetched, isError };\n"
+          ]
+        },
+        {
+          "start": 197,
+          "end": 198,
+          "lines": [
+            "    ...modelQueryPolicy,\n",
+            "    initialDataUpdatedAt: 0,\n"
+          ]
+        },
+        {
+          "start": 208,
+          "end": 209,
+          "lines": [
+            "  return { data, loading: loading && !data?.length };\n"
+          ]
+        },
+        {
+          "start": 215,
+          "end": 216,
+          "lines": [
+            "    ...modelQueryPolicy,\n",
+            "    initialDataUpdatedAt: 0,\n"
+          ]
+        },
+        {
+          "start": 238,
+          "end": 239,
+          "lines": [
+            "    ...modelQueryPolicy,\n",
+            "    initialDataUpdatedAt: 0,\n"
+          ]
+        },
+        {
+          "start": 252,
+          "end": 253,
+          "lines": [
+            "  return { data, loading: loading && !data?.length, isSuccess };\n"
+          ]
+        },
+        {
+          "start": 525,
+          "end": 525,
+          "lines": [
+            "        queryClient.invalidateQueries({\n",
+            "          queryKey: LlmKeys.allModels(),\n",
+            "        });\n"
+          ]
+        },
+        {
+          "start": 647,
+          "end": 648,
+          "lines": [
+            "    ...modelQueryPolicy,\n",
+            "    initialDataUpdatedAt: 0,\n"
+          ]
+        },
+        {
+          "start": 654,
+          "end": 655,
+          "lines": [
+            "  return { data, loading: loading && !data?.length };\n"
+          ]
+        }
+      ]
+    },
+    "src/interfaces/database/document.ts": {
+      "source_sha256": "0fbd52df7c52a76d0b260e82c608411649a7efaa4f5043b24fab088a6970c618",
+      "output_sha256": "e37def70a57c875cf86e860e894500a48d4865cea4adea5ebe045f2ac1edb49d",
+      "edits": [
+        {
+          "start": 63,
+          "end": 63,
+          "lines": [
+            "  document_password_configured?: boolean;\n",
+            "  document_password?: string;\n",
+            "  clear_document_password?: boolean;\n"
+          ]
+        }
+      ]
+    },
+    "src/interfaces/request/document.ts": {
+      "source_sha256": "6f0ab24e88fc7cb0a9e78a6625f36ef09832fd4459f5d3c8652ba96ce09fe0c4",
+      "output_sha256": "31e53cc144d36d46d595b106466b1a58e281e30f53b5b6540915e9906bbcbe95",
+      "edits": [
+        {
+          "start": 36,
+          "end": 36,
+          "lines": [
+            "  document_password?: string | null;\n",
+            "  clear_document_password?: boolean;\n"
+          ]
+        }
+      ]
+    },
+    "src/layouts/components/global-navbar.tsx": {
+      "source_sha256": "30e3584e0bd5b30e34ec57b890a8aad51b6d5883b6f67282f54ae0d35c789988",
+      "output_sha256": "feba09823af27b6dd87a9a1df937f3a48b3d06dc18d3b5c75aa136212bfd0fe6",
+      "edits": [
+        {
+          "start": 0,
+          "end": 0,
+          "lines": [
+            "import { BrandSignature } from '@/brand/brand-logo';\n"
+          ]
+        },
+        {
+          "start": 269,
+          "end": 270,
+          "lines": [
+            "          <BrandSignature className=\"w-40 lig-logo-light\" />\n",
+            "          <BrandSignature inverse className=\"w-40 lig-logo-dark\" />\n"
+          ]
+        }
+      ]
+    },
+    "src/layouts/components/header.tsx": {
+      "source_sha256": "d2353f2e8eee3d5734620d32c7ca060d0a26753c28543df2986348c51ce2a97e",
+      "output_sha256": "d8d37ea05074029040bfbcefd89ab0a505341b091d2f905e0bd9c7e9952076c0",
+      "edits": [
+        {
+          "start": 0,
+          "end": 1,
+          "lines": [
+            "import { BrandHeaderLogo } from '@/brand/brand-logo';\n"
+          ]
+        },
+        {
+          "start": 19,
+          "end": 20,
+          "lines": []
+        },
+        {
+          "start": 80,
+          "end": 81,
+          "lines": [
+            "              className=\"flex shrink-0 items-center\"\n"
+          ]
+        },
+        {
+          "start": 82,
+          "end": 83,
+          "lines": [
+            "              <BrandHeaderLogo />\n"
+          ]
+        },
+        {
+          "start": 102,
+          "end": 124,
+          "lines": []
+        },
+        {
+          "start": 158,
+          "end": 170,
+          "lines": []
+        },
+        {
+          "start": 205,
+          "end": 211,
+          "lines": []
+        },
+        {
+          "start": 214,
+          "end": 217,
+          "lines": []
+        }
+      ]
+    },
+    "src/layouts/components/mobile-menu-footer.tsx": {
+      "source_sha256": "ba8dba31e33d67beb8959903904a9cd13f59142f705d3003c352cb0147c9a502",
+      "output_sha256": "ccdc70d65cdfd2c6ba1b705335e9ee7d45af3359948c9c48188dfe7625eef7b2",
+      "edits": [
+        {
+          "start": 0,
+          "end": 31,
+          "lines": [
+            "import { LIG_BRAND } from '@/brand/config';\n"
+          ]
+        },
+        {
+          "start": 37,
+          "end": 39,
+          "lines": []
+        },
+        {
+          "start": 41,
+          "end": 69,
+          "lines": [
+            "      <button\n",
+            "        type=\"button\"\n",
+            "        onClick={onClose}\n",
+            "        className=\"w-full text-center text-xs font-semibold text-text-secondary transition-colors hover:text-text-primary\"\n",
+            "      >\n",
+            "        {LIG_BRAND.productName}\n",
+            "      </button>\n"
+          ]
+        }
+      ]
+    },
+    "src/locales/en.ts": {
+      "source_sha256": "3cd7d3fe45223e3466f7f0bc782dd91d67f5210ec525004da5f23c06f9d81f5d",
+      "output_sha256": "7e9a49527d7e9f0bbd9d958c4801175217f392ad5ad6dd1b954bf3f2e2bf9902",
+      "edits": [
+        {
+          "start": 500,
+          "end": 501,
+          "lines": [
+            "        'Conduct a retrieval test to check if LIG AI Knowledge Hub can recover the intended content for the LLM.',\n"
+          ]
+        },
+        {
+          "start": 536,
+          "end": 537,
+          "lines": [
+            "        'Conduct a retrieval test to check if LIG AI Knowledge Hub can recover the intended content for the LLM. If you have adjusted the default settings, such as keyword similarity weight or similarity threshold, to achieve the optimal results, be aware that these changes will not be automatically saved. You must apply them to your chat assistant settings or the Retrieval agent component settings.',\n"
+          ]
+        },
+        {
+          "start": 539,
+          "end": 540,
+          "lines": [
+            "        'LIG AI Knowledge Hub employs either a combination of weighted keyword similarity and weighted vector cosine similarity, or a combination of weighted keyword similarity and weighted reranking score during retrieval. This parameter sets the threshold for similarities between the user query and chunks. Any chunk with a similarity score below this threshold will be excluded from the results. By default, the threshold is set to 20. This means that only chunks with hybrid similarity score of 20 or higher will be retrieved.',\n"
+          ]
+        },
+        {
+          "start": 587,
+          "end": 588,
+          "lines": [
+            "        'Supports single or batch file upload. For a locally deployed LIG AI Knowledge Hub: the total file size limit per upload is 1GB, with a batch upload limit of 32 files. There is no cap on the total number of files per account. For cloud.ragflow.io, the total file size limit per upload is 10MB, with each file not exceeding 10MB and a maximum of 128 files per account.',\n"
+          ]
+        },
+        {
+          "start": 594,
+          "end": 595,
+          "lines": [
+            "      rerankTip: `Optional. If left empty, LIG AI Knowledge Hub will use a combination of weighted keyword similarity and weighted vector cosine similarity; if a rerank model is selected, a weighted reranking score will replace the weighted vector cosine similarity. Please be aware that using a rerank model will significantly increase the system's response time. If you wish to use a rerank model, ensure you use a SaaS reranker; if you prefer a locally deployed rerank model, ensure you start LIG AI Knowledge Hub with docker-compose-gpu.yml.`,\n"
+          ]
+        },
+        {
+          "start": 751,
+          "end": 752,
+          "lines": [
+            "        'All columns are included in chunk text and stored as metadata (LIG AI Knowledge Hub default).',\n"
+          ]
+        },
+        {
+          "start": 1079,
+          "end": 1080,
+          "lines": [
+            "      variableTip: `Used together with LIG AI Knowledge Hub's chat assistant management APIs, variables can help develop more flexible system prompt strategies. The defined variables will be used by 'System prompt' as part of the prompts for the LLM. {knowledge} is a reserved special variable representing chunks retrieved from specified dataset(s), and all variables should be enclosed in curly braces {} in the 'System prompt'. See https://ragflow.io/docs/chat_configuration#system-prompt for details.`,\n"
+          ]
+        },
+        {
+          "start": 1178,
+          "end": 1179,
+          "lines": [
+            "        'Please acquire a LIG AI Knowledge Hub API Key from the System Settings page first.',\n"
+          ]
+        },
+        {
+          "start": 2035,
+          "end": 2035,
+          "lines": [
+            "      paddleocrApiMode: 'PaddleOCR API mode',\n",
+            "      paddleocrDirectWorkers: 'Concurrent image requests',\n",
+            "      paddleocrDirectWorkersMessage: 'Enter at least 1 concurrent image request',\n",
+            "      paddleocrDirectRenderDpi: 'PDF image resolution (DPI)',\n",
+            "      paddleocrDirectRenderDpiMessage: 'Enter a positive PDF image resolution',\n"
+          ]
+        },
+        {
+          "start": 2068,
+          "end": 2069,
+          "lines": [
+            "        'The default embedding model for each newly created dataset. If you cannot find an embedding model from the dropdown, check if you are using LIG AI Knowledge Hub slim edition (which does not include embedding models) or check https://ragflow.io/docs/dev/supported_models to see if your model provider supports this model.',\n"
+          ]
+        },
+        {
+          "start": 2212,
+          "end": 2212,
+          "lines": [
+            "      addMember: 'Add member',\n",
+            "      addMemberTip:\n",
+            "        'Enter an existing internal account. The user is added immediately without email or acceptance.',\n"
+          ]
+        },
+        {
+          "start": 2513,
+          "end": 2513,
+          "lines": [
+            "      documentPasswords: 'Document passwords',\n",
+            "      documentPasswordsTip: 'Enter a file-open password for each protected PDF, Office, HWP, or HWPX document. Unprotected files can be left blank.',\n",
+            "      documentPassword: 'Document password',\n",
+            "      documentPasswordPlaceholder: 'Enter the file-open password',\n",
+            "      documentPasswordKeepPlaceholder: 'Leave blank to keep the saved password',\n",
+            "      documentPasswordUpdateTip: 'Save a new password here, then run the document again. The password is never returned by the API.',\n",
+            "      documentPasswordClear: 'Remove the saved document password',\n",
+            "      ligSettingsApplied: 'Saved. New tasks use the settings; running tasks keep their run snapshot.',\n",
+            "      ligEmbeddingWaiting: 'Waiting to build the {{model}} index. Existing search remains available.',\n",
+            "      ligEmbeddingCopying: 'Building the {{model}} index: {{done}} chunks. Existing search remains available.',\n",
+            "      ligEmbeddingFailed: 'Index build failed. Existing search is intact. Select and save the target model again to retry.',\n",
+            "      ligEmbeddingCancel: 'Cancel index transition',\n",
+            "      ligEmbeddingCanceling: 'Canceling the index transition. Existing search remains available.',\n",
+            "      ligReprocessRequired: 'Saved. Reprocess existing documents to apply vector or parser changes.',\n",
+            "      ligWillRequireReprocess: 'Existing documents will require reprocessing.',\n",
+            "      ligPaddleServiceRequired: 'The selected PaddleOCR service must be running.',\n"
+          ]
+        },
+        {
+          "start": 2516,
+          "end": 2517,
+          "lines": [
+            "        'Supports single or batch file upload. For a locally deployed LIG AI Knowledge Hub: the total file size limit per upload is 1GB, with a batch upload limit of 32 files. There is no cap on the total number of files per account. For cloud.ragflow.io, the total file size limit per upload is 10MB, with each file not exceeding 10MB and a maximum of 128 files per account.',\n"
+          ]
+        },
+        {
+          "start": 3799,
+          "end": 3800,
+          "lines": [
+            "      title: 'LIG AI Knowledge Hub',\n"
+          ]
+        }
+      ]
+    },
+    "src/locales/ko.ts": {
+      "source_sha256": "b2eb00bd50f72009bdbe68f8339f3ef990b3292f280ab74c11f44c07b67980a7",
+      "output_sha256": "2772ccce64aeecfb5a5909d0878aca71cdb655c8b62c23ae8f7d532997bd9063",
+      "edits": [
+        {
+          "start": 473,
+          "end": 474,
+          "lines": [
+            "        'LIG AI Knowledge Hub가 LLM에 전달하고자 하는 내용을 정확히 가져올 수 있는지 확인하는 검색 테스트를 실행하세요.',\n"
+          ]
+        },
+        {
+          "start": 507,
+          "end": 508,
+          "lines": [
+            "        'LIG AI Knowledge Hub가 LLM에 전달하고자 하는 내용을 정확히 가져올 수 있는지 확인하는 검색 테스트를 실행하세요. 키워드 유사도 가중치나 유사도 임계값 등 기본 설정을 조정하여 최적의 결과를 얻었다면, 해당 변경 사항은 자동으로 저장되지 않으므로 채팅 어시스턴트 설정 또는 검색 에이전트 컴포넌트 설정에 적용해야 합니다.',\n"
+          ]
+        },
+        {
+          "start": 510,
+          "end": 511,
+          "lines": [
+            "        'LIG AI Knowledge Hub는 검색 시 가중 키워드 유사도와 가중 벡터 코사인 유사도, 또는 가중 키워드 유사도와 가중 rerank 점수의 조합을 사용합니다. 이 파라미터는 사용자 쿼리와 chunk 간 유사도 임계값을 설정합니다.\\n이 임계값보다 낮은 유사도 점수를 가진 chunk는 결과에서 제외됩니다. 기본 임계값은 20이며, 하이브리드 유사도 점수가 20 이상인 chunk만 검색됩니다.',\n"
+          ]
+        },
+        {
+          "start": 554,
+          "end": 555,
+          "lines": [
+            "        '단일 또는 일괄 파일 업로드를 지원합니다. 로컬 배포 LIG AI Knowledge Hub의 경우: 업로드당 총 파일 크기 제한은 1GB이며, 일괄 업로드 제한은 32개 파일입니다. 계정당 총 파일 수에는 제한이 없습니다. cloud.ragflow.io의 경우: 업로드당 총 파일 크기 제한은 10MB이며, 각 파일은 10MB를 초과할 수 없고 계정당 최대 128개 파일입니다.',\n"
+          ]
+        },
+        {
+          "start": 561,
+          "end": 562,
+          "lines": [
+            "      rerankTip: `선택 사항입니다. 비워두면 LIG AI Knowledge Hub는 가중 키워드 유사도와 가중 벡터 코사인 유사도의 조합을 사용합니다. rerank 모델을 선택하면 가중 rerank 점수가 가중 벡터 코사인 유사도를 대체합니다. rerank 모델을 사용하면 시스템 응답 시간이 크게 증가합니다. rerank 모델을 사용하려면 SaaS reranker를 사용하거나, 로컬 배포 rerank 모델을 선호하는 경우 docker-compose-gpu.yml로 LIG AI Knowledge Hub를 시작해야 합니다.`,\n"
+          ]
+        },
+        {
+          "start": 713,
+          "end": 714,
+          "lines": [
+            "        '모든 컬럼이 chunk 텍스트에 포함되고 메타데이터로 저장됩니다 (LIG AI Knowledge Hub 기본값).',\n"
+          ]
+        },
+        {
+          "start": 1013,
+          "end": 1014,
+          "lines": [
+            "      variableTip: `LIG AI Knowledge Hub의 채팅 어시스턴트 관리 API와 함께 사용하면 변수를 통해 더 유연한 시스템 프롬프트 전략을 개발할 수 있습니다. 정의된 변수는 '시스템 프롬프트'에서 LLM의 프롬프트 일부로 사용됩니다. {knowledge}는 지정된 데이터셋에서 검색된 chunk를 나타내는 예약 특수 변수이며, 모든 변수는 '시스템 프롬프트'에서 중괄호 {}로 묶어야 합니다. 자세한 내용은 https://ragflow.io/docs/chat_configuration#system-prompt 를 참조하세요.`,\n"
+          ]
+        },
+        {
+          "start": 1093,
+          "end": 1094,
+          "lines": [
+            "      betaError: '시스템 설정 페이지에서 LIG AI Knowledge Hub API 키를 먼저 획득해 주세요.',\n"
+          ]
+        },
+        {
+          "start": 1556,
+          "end": 1556,
+          "lines": [
+            "      paddleocrApiMode: 'PaddleOCR API 방식',\n",
+            "      paddleocrDirectWorkers: '이미지 API 동시 요청',\n",
+            "      paddleocrDirectWorkersMessage: '이미지 API 동시 요청 수를 1 이상 입력하세요',\n",
+            "      paddleocrDirectRenderDpi: 'PDF 이미지 해상도(DPI)',\n",
+            "      paddleocrDirectRenderDpiMessage: 'PDF 이미지 해상도를 1 이상 입력하세요',\n"
+          ]
+        },
+        {
+          "start": 1580,
+          "end": 1581,
+          "lines": [
+            "        '새로 생성된 각 데이터셋의 기본 임베딩 모델입니다. 드롭다운에서 임베딩 모델을 찾을 수 없으면 LIG AI Knowledge Hub 슬림 에디션(임베딩 모델 미포함)을 사용 중인지 확인하거나 https://ragflow.io/docs/dev/supported_models 에서 모델 제공업체가 이 모델을 지원하는지 확인하세요.',\n"
+          ]
+        },
+        {
+          "start": 1711,
+          "end": 1711,
+          "lines": [
+            "      addMember: '멤버 추가',\n",
+            "      addMemberTip: '가입된 사내 계정의 이메일을 입력하세요. 이메일 발송이나 수락 대기 없이 즉시 팀에 추가됩니다.',\n"
+          ]
+        },
+        {
+          "start": 1835,
+          "end": 1835,
+          "lines": [
+            "      documentPasswords: '문서 비밀번호',\n",
+            "      documentPasswordsTip: '암호가 설정된 PDF, Office, HWP, HWPX마다 파일 열기 비밀번호를 입력하세요. 암호가 없는 파일은 비워 두면 됩니다.',\n",
+            "      documentPassword: '문서 비밀번호',\n",
+            "      documentPasswordPlaceholder: '파일 열기 비밀번호 입력',\n",
+            "      documentPasswordKeepPlaceholder: '비워 두면 저장된 비밀번호를 유지합니다',\n",
+            "      documentPasswordUpdateTip: '새 비밀번호를 저장한 뒤 문서를 다시 실행하세요. 비밀번호는 API 응답에 노출되지 않습니다.',\n",
+            "      documentPasswordClear: '저장된 문서 비밀번호 제거',\n",
+            "      ligSettingsApplied: '저장됐습니다. 새 작업에 적용되며 진행 중 작업은 기존 설정을 유지합니다.',\n",
+            "      ligEmbeddingWaiting: '{{model}} 새 색인 생성 대기 중입니다. 기존 검색은 유지됩니다.',\n",
+            "      ligEmbeddingCopying: '{{model}} 새 색인 생성 중: {{done}}개 청크. 기존 검색은 유지됩니다.',\n",
+            "      ligEmbeddingFailed: '새 색인 생성에 실패했습니다. 기존 검색은 유지됩니다. 대상 모델을 다시 선택해 저장하면 재시도합니다.',\n",
+            "      ligEmbeddingCancel: '색인 전환 취소',\n",
+            "      ligEmbeddingCanceling: '색인 전환을 취소 중입니다. 기존 검색은 유지됩니다.',\n",
+            "      ligReprocessRequired: '저장됐습니다. 벡터·파서 변경은 기존 문서를 다시 처리해야 적용됩니다.',\n",
+            "      ligWillRequireReprocess: '기존 문서는 저장 후 재처리가 필요합니다.',\n",
+            "      ligPaddleServiceRequired: '선택한 PaddleOCR 서비스가 실행 중이어야 합니다.',\n"
+          ]
+        },
+        {
+          "start": 1838,
+          "end": 1839,
+          "lines": [
+            "        '단일 또는 일괄 파일 업로드를 지원합니다. 로컬 배포 LIG AI Knowledge Hub의 경우: 업로드당 총 파일 크기 제한은 1GB이며, 일괄 업로드 제한은 32개 파일입니다. 계정당 총 파일 수에는 제한이 없습니다. cloud.ragflow.io의 경우: 업로드당 총 파일 크기 제한은 10MB이며, 각 파일은 10MB를 초과할 수 없고 계정당 최대 128개 파일입니다.',\n"
+          ]
+        },
+        {
+          "start": 3001,
+          "end": 3002,
+          "lines": [
+            "      title: 'LIG AI Knowledge Hub',\n"
+          ]
+        }
+      ]
+    },
+    "src/main.tsx": {
+      "source_sha256": "200c7e99265629693138fef66627e8b6ecc50a7e4933958020cf4b4f4403d1c5",
+      "output_sha256": "cc565c229383c676412ca162fcb26103d2bb5d11c2aa42b60012d0aae75d007d",
+      "edits": [
+        {
+          "start": 22,
+          "end": 22,
+          "lines": [
+            "import './brand/brand.css';\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/admin/layouts/navigation-layout.tsx": {
+      "source_sha256": "b0b16b8726b458cfdbdc6c4fc7458fedd65c273c1e92600ab829ab1e02518dc9",
+      "output_sha256": "ab191041b1025098235515d5b81420f5cde8d08706f74a88cae8439079129bb5",
+      "edits": [
+        {
+          "start": 129,
+          "end": 130,
+          "lines": [
+            "              Based on RAGFlow {version}\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/dataset/dataset/use-upload-document.ts": {
+      "source_sha256": "694495aca330c4213b1ef3cc518bba1a65a15caa41690b8442374d7103f9b00d",
+      "output_sha256": "fea09dd05fe2a2fbb46cc3b2b2d0b80d4734aacf556a80897949b2b99be5105f",
+      "edits": [
+        {
+          "start": 0,
+          "end": 0,
+          "lines": [
+            "import message from '@/components/ui/message';\n"
+          ]
+        },
+        {
+          "start": 24,
+          "end": 24,
+          "lines": [
+            "      documentPasswords,\n"
+          ]
+        },
+        {
+          "start": 39,
+          "end": 40,
+          "lines": [
+            "        const ret = await uploadDocument(fileList, parserConfig, documentPasswords);\n"
+          ]
+        },
+        {
+          "start": 46,
+          "end": 46,
+          "lines": [
+            "          message.error(ret?.message || 'The selected chunk method cannot process this file.');\n"
+          ]
+        },
+        {
+          "start": 70,
+          "end": 70,
+          "lines": [
+            "          message.error(ret?.message || 'Some files could not be processed.');\n"
+          ]
+        },
+        {
+          "start": 73,
+          "end": 73,
+          "lines": [
+            "        message.error(ret?.message || 'The selected chunk method cannot process these files.');\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/dataset/process-log-modal.tsx": {
+      "source_sha256": "0720e3c143f156f07c9c5d38e819d5ffed7061feef5e1146ba7ba4920effe309",
+      "output_sha256": "8e07f4d5c996c298b8d485519b53213da863cd72fcd931390551641257dfce68",
+      "edits": [
+        {
+          "start": 125,
+          "end": 126,
+          "lines": [
+            "                      <div className=\"w-full  whitespace-pre-line text-wrap bg-bg-card rounded-lg h-fit max-h-[65vh] overflow-y-auto scrollbar-auto p-2.5\">\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/dataset/setting/python/configuration/book.tsx": {
+      "source_sha256": "3eb8ea6609c185493af1b39ac2e08acf29bd14388b943c4f333d9eef1e2f6211",
+      "output_sha256": "667bc55f479209a6e53a51160d3d161e3bfb4a4b9c7902a0cd5da5b2aad7d8a5",
+      "edits": [
+        {
+          "start": 18,
+          "end": 19,
+          "lines": [
+            "        <LayoutRecognizeFormField allowClientOCR\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/dataset/setting/python/configuration/laws.tsx": {
+      "source_sha256": "eef849e0b5aacbc38edb920ce5aeda0e8f08373ee2945c40478381e276f1bfa3",
+      "output_sha256": "d15e1d45f7786f6fb6a7817bdcc0113e6dc6c49ae3b5eb0aa7aba6ee8bda8a58",
+      "edits": [
+        {
+          "start": 18,
+          "end": 19,
+          "lines": [
+            "        <LayoutRecognizeFormField allowClientOCR\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/dataset/setting/python/configuration/manual.tsx": {
+      "source_sha256": "fdb3f89e0727eda4c7b7a59da823d8ae05bbcb90ad032f34e26ca3436e55b763",
+      "output_sha256": "585b757a57221c6702265df6799f204b05c1d5126ff58bf8e9e51c740f581337",
+      "edits": [
+        {
+          "start": 18,
+          "end": 19,
+          "lines": [
+            "        <LayoutRecognizeFormField allowClientOCR\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/dataset/setting/python/configuration/naive.tsx": {
+      "source_sha256": "0374bae1eb716f3ae76ed895fcf7b5af3b1db355445f6c76d322c4ff67e278f2",
+      "output_sha256": "0f972d132f8ff2f111783f446ff8e49868369ada5596ae1d545758f0e278fb12",
+      "edits": [
+        {
+          "start": 28,
+          "end": 29,
+          "lines": [
+            "        <LayoutRecognizeFormField allowClientOCR\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/dataset/setting/python/configuration/one.tsx": {
+      "source_sha256": "7fe073e8f49525b3c08fbf86572cec4ba886e6a1c43f94268bd1498e7c7dbcca",
+      "output_sha256": "88fe66f8740582ba756a2b188c39663eb094a1b0c4974decac61b63f1e71dcb2",
+      "edits": [
+        {
+          "start": 14,
+          "end": 15,
+          "lines": [
+            "      <LayoutRecognizeFormField allowClientOCR\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/dataset/setting/python/configuration/paper.tsx": {
+      "source_sha256": "c4119c8296bd6910c7860e606959a219212625e8ea471b9b05d8fb8f710ea79f",
+      "output_sha256": "7795ba260367fe3c4f08bbc3600c2a864e034ef9c8c03ced98d5e2e1073c4939",
+      "edits": [
+        {
+          "start": 18,
+          "end": 19,
+          "lines": [
+            "        <LayoutRecognizeFormField allowClientOCR\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/dataset/setting/python/configuration/presentation.tsx": {
+      "source_sha256": "58aa4fd1cb0a084aeed62331ac169d34ea8b89cc5596b4a891090899c0bb63fd",
+      "output_sha256": "0a0b7a3a5e0165c356de48686cb45c6367fbec8a52a22c136e2596f69162bae6",
+      "edits": [
+        {
+          "start": 18,
+          "end": 19,
+          "lines": [
+            "        <LayoutRecognizeFormField allowClientOCR\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/dataset/setting/python/form-schema.ts": {
+      "source_sha256": "d8bf5e5c1a99c9b17cd0f9e12e534bcd74e250c449664ba027c2a404b994fe8b",
+      "output_sha256": "64fea45699e66d705c6726311121e1acad082dacfb2f9d39eafbe33072c3de59",
+      "edits": [
+        {
+          "start": 59,
+          "end": 60,
+          "lines": [
+            "        table_column_mode: z.enum(['auto', 'manual']).nullish(),\n"
+          ]
+        },
+        {
+          "start": 67,
+          "end": 68,
+          "lines": [
+            "          .nullish(),\n"
+          ]
+        },
+        {
+          "start": 69,
+          "end": 70,
+          "lines": [
+            "        table_column_names: z.array(z.string()).nullish(),\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/dataset/setting/python/general-form.tsx": {
+      "source_sha256": "012374865ce1ea5c0514084c6ed7bf32a9abbb63175ec60e70dfa6e109f440ac",
+      "output_sha256": "54d8a566b83dd2bf79597668582c0b52bb4ed8a6d35b59b24a1dc0e36453dacd",
+      "edits": [
+        {
+          "start": 23,
+          "end": 23,
+          "lines": [
+            "import { DatasetAccessPanel } from '@/brand/dataset-access';\n"
+          ]
+        },
+        {
+          "start": 130,
+          "end": 130,
+          "lines": [
+            "      <DatasetAccessPanel />\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/dataset/setting/python/hooks.ts": {
+      "source_sha256": "2b804d6e05eb0b4e09f66f14f5e8da95770187af66d0ae622bb34cccc959afe9",
+      "output_sha256": "3a37db6b18c1853d15a7da419515c539471c50493a6996944f5a5aadeb1e905d",
+      "edits": [
+        {
+          "start": 1,
+          "end": 1,
+          "lines": [
+            "import { ParseType } from '@/constants/knowledge';\n"
+          ]
+        },
+        {
+          "start": 41,
+          "end": 41,
+          "lines": [
+            "      parse_type: knowledgeDetails.pipeline_id ? ParseType.Pipeline : ParseType.BuiltIn,\n"
+          ]
+        },
+        {
+          "start": 53,
+          "end": 55,
+          "lines": [
+            "    };\n",
+            "    if (!form.formState.isDirty) {\n",
+            "      form.reset(formValues);\n",
+            "    }\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/dataset/setting/python/saving-button.tsx": {
+      "source_sha256": "f35625f618b4019b31e5b8f9c0f3f448999bb65f056f0e2fc9e8a441f26d4506",
+      "output_sha256": "5966e2097acd0651c5d47fd98c0762b0ebb01446533e26d3cc5950101fae1540",
+      "edits": [
+        {
+          "start": 1,
+          "end": 1,
+          "lines": [
+            "import { useCancelEmbeddingTransition } from '@/brand/use-embedding-transition';\n"
+          ]
+        },
+        {
+          "start": 2,
+          "end": 4,
+          "lines": [
+            "import { useFetchKnowledgeBaseConfiguration, useUpdateKnowledge } from '@/hooks/use-knowledge-request';\n",
+            "import { useMemo, useState } from 'react';\n",
+            "import { useHasParsedDocument } from './hooks';\n"
+          ]
+        },
+        {
+          "start": 55,
+          "end": 55,
+          "lines": [
+            "  const hasParsedDocument = useHasParsedDocument();\n",
+            "  const { data: knowledgeDetails } = useFetchKnowledgeBaseConfiguration();\n",
+            "  const config = knowledgeDetails.parser_config as unknown as Record<string, unknown> | undefined;\n",
+            "  const transition = config?._lig_embedding_transition as { phase?: string; target_name?: string; offset?: number } | undefined;\n",
+            "  const { cancel: cancelTransition, loading: cancelLoading } = useCancelEmbeddingTransition(kb_id);\n",
+            "  const handleCancelTransition = () => { void cancelTransition().catch(() => undefined); };\n",
+            "  const [saveOutcome, setSaveOutcome] = useState<'applied' | 'reprocess' | null>(null);\n",
+            "  const dirtyFields = form.formState.dirtyFields;\n",
+            "  const hasUnsavedChanges = form.formState.isDirty;\n",
+            "  const requiresReprocessing =\n",
+            "    hasParsedDocument &&\n",
+            "    Boolean(\n",
+            "      dirtyFields.chunk_method ||\n",
+            "        dirtyFields.pipeline_id ||\n",
+            "        dirtyFields.parser_config,\n",
+            "    );\n",
+            "  const layoutRecognize = String(\n",
+            "    form.watch('parser_config.layout_recognize') ?? '',\n",
+            "  ).toLowerCase();\n",
+            "  const usesPaddleOcr = layoutRecognize.startsWith('paddleocr');\n"
+          ]
+        },
+        {
+          "start": 57,
+          "end": 60,
+          "lines": [
+            "    <>\n",
+            "      <div className=\"mr-auto text-xs text-text-secondary\">\n",
+            "        {transition && (\n",
+            "          <div role=\"status\">\n",
+            "            {t(`knowledgeConfiguration.${transition.phase === 'failed' ? 'ligEmbeddingFailed' : transition.phase === 'copying' ? 'ligEmbeddingCopying' : transition.phase === 'canceling' ? 'ligEmbeddingCanceling' : 'ligEmbeddingWaiting'}`, { model: transition.target_name, done: transition.offset ?? 0 })}\n",
+            "            <ButtonLoading type=\"button\" variant=\"outline\" className=\"ml-2\" loading={cancelLoading} disabled={transition.phase === 'canceling'} onClick={handleCancelTransition}>\n",
+            "              {t('knowledgeConfiguration.ligEmbeddingCancel')}\n",
+            "            </ButtonLoading>\n",
+            "          </div>\n",
+            "        )}\n",
+            "        {!hasUnsavedChanges && saveOutcome === 'applied' &&\n",
+            "          t('knowledgeConfiguration.ligSettingsApplied')}\n",
+            "        {!hasUnsavedChanges && saveOutcome === 'reprocess' &&\n",
+            "          t('knowledgeConfiguration.ligReprocessRequired')}\n",
+            "        {hasUnsavedChanges && requiresReprocessing &&\n",
+            "          t('knowledgeConfiguration.ligWillRequireReprocess')}\n",
+            "        {usesPaddleOcr && (\n",
+            "          <span className=\"ml-2\">\n",
+            "            {t('knowledgeConfiguration.ligPaddleServiceRequired')}\n",
+            "          </span>\n",
+            "        )}\n",
+            "      </div>\n",
+            "      <ButtonLoading\n",
+            "        loading={submitLoading}\n",
+            "        data-testid=\"ds-settings-page-save-btn\"\n"
+          ]
+        },
+        {
+          "start": 77,
+          "end": 78,
+          "lines": [
+            "                const submittedForm = JSON.stringify(form.getValues());\n",
+            "                const result = await saveKnowledgeConfiguration({\n"
+          ]
+        },
+        {
+          "start": 94,
+          "end": 94,
+          "lines": [
+            "                if (result.code === 0) {\n",
+            "                  if (JSON.stringify(form.getValues()) === submittedForm) {\n",
+            "                    form.reset({ ...values, ...result.data });\n",
+            "                  }\n",
+            "                  setSaveOutcome(requiresReprocessing ? 'reprocess' : 'applied');\n",
+            "                }\n"
+          ]
+        },
+        {
+          "start": 103,
+          "end": 104,
+          "lines": [
+            "      </ButtonLoading>\n",
+            "    </>\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/datasets/dataset-card.tsx": {
+      "source_sha256": "8b96c69c8522be8ef071dac86df2980d674eb40bbc6f84eeea3a65bf5750d4a2",
+      "output_sha256": "56b82f033247965487c0738a1e0463c6a831fcfefc478e4318511e4a84512e3f",
+      "edits": [
+        {
+          "start": 2,
+          "end": 3,
+          "lines": [
+            "import { DatasetAccessBadge } from '@/brand/dataset-access';\n"
+          ]
+        },
+        {
+          "start": 35,
+          "end": 36,
+          "lines": [
+            "      sharedBadge={<DatasetAccessBadge dataset={dataset} />}\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/home/banner.tsx": {
+      "source_sha256": "71db699658acaf223435a4a2c12600ff8f22bda337dbda4ebcf7efe6485b3aa8",
+      "output_sha256": "0c4957a177ec6eafe171252594493677d144356abf5fbfd8bff111a1540eb07d",
+      "edits": [
+        {
+          "start": 0,
+          "end": 2,
+          "lines": [
+            "import { BrandSignature } from '@/brand/brand-logo';\n",
+            "import { BrandVideo } from '@/brand/brand-video';\n",
+            "import { LIG_BRAND, localizedBrandCopy } from '@/brand/config';\n"
+          ]
+        },
+        {
+          "start": 4,
+          "end": 5,
+          "lines": [
+            "export function Banner() {\n",
+            "  return <NextBanner />;\n",
+            "}\n",
+            "export function NextBanner() {\n",
+            "  const { i18n } = useTranslation();\n",
+            "  const copy = localizedBrandCopy(i18n.language, LIG_BRAND.homeCopy);\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 6,
+          "end": 25,
+          "lines": [
+            "    <section className=\"lig-home-hero\" aria-label={LIG_BRAND.productName}>\n",
+            "      <BrandVideo className=\"lig-home-hero-media\" />\n",
+            "      <div className=\"lig-home-hero-shade\" />\n",
+            "      <div className=\"lig-home-hero-content\">\n",
+            "        <BrandSignature inverse className=\"lig-home-signature\" />\n",
+            "        <p className=\"lig-home-kicker\">AI KNOWLEDGE HUB</p>\n",
+            "        <h1>{copy}</h1>\n",
+            "        <p>{LIG_BRAND.productName}</p>\n"
+          ]
+        },
+        {
+          "start": 26,
+          "end": 37,
+          "lines": [
+            "      <div className=\"lig-home-diagonal\" aria-hidden />\n"
+          ]
+        },
+        {
+          "start": 40,
+          "end": 57,
+          "lines": []
+        }
+      ]
+    },
+    "src/pages/login-next/index.tsx": {
+      "source_sha256": "3633da14a7a189efa827909f6e4e5ded84def10cf80059377ee90426465b81eb",
+      "output_sha256": "d20d2e56b8bf625d0ea837a1eefe62bd2f98c7e96d9b8846f220d60eaae36f66",
+      "edits": [
+        {
+          "start": 0,
+          "end": 0,
+          "lines": [
+            "import { BrandLoginShell } from '@/brand/brand-login-shell';\n"
+          ]
+        },
+        {
+          "start": 14,
+          "end": 15,
+          "lines": []
+        },
+        {
+          "start": 31,
+          "end": 32,
+          "lines": []
+        },
+        {
+          "start": 72,
+          "end": 73,
+          "lines": [
+            "      <div className=\"lig-login-card w-full max-w-[540px] bg-bg-component pt-14 pl-10 pr-10 pb-2\">\n"
+          ]
+        },
+        {
+          "start": 180,
+          "end": 181,
+          "lines": [
+            "                className=\"lig-primary-button w-full my-8\"\n"
+          ]
+        },
+        {
+          "start": 353,
+          "end": 355,
+          "lines": [
+            "    } catch {\n",
+            "      // Error feedback is handled by the authentication request hooks.\n"
+          ]
+        },
+        {
+          "start": 359,
+          "end": 413,
+          "lines": [
+            "    <BrandLoginShell>\n",
+            "      <FlipCard3D isLoginPage={isLoginPage}>\n",
+            "        <LoginFormContent\n",
+            "          isLoginPage={isLoginPage}\n",
+            "          title={title}\n",
+            "          form={form}\n",
+            "          loading={loading}\n",
+            "          onCheck={onCheck}\n",
+            "          changeTitle={changeTitle}\n",
+            "          registerEnabled={registerEnabled}\n",
+            "          channels={channels || []}\n",
+            "          handleLoginWithChannel={handleLoginWithChannel}\n",
+            "          t={t}\n",
+            "          disablePasswordLogin={!!config?.disablePasswordLogin}\n",
+            "        />\n",
+            "      </FlipCard3D>\n",
+            "    </BrandLoginShell>\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/user-setting/setting-model/provider-schema/field-config/provider-config-map.ts": {
+      "source_sha256": "bacc197e065737cf4619c47bf9001f1fb7740e78a25aefe25c4c6af9123e7f12",
+      "output_sha256": "b6fbf2ce122ae8f603dab40008cdacd7b4ff7f6ea925d25d0029871870eac30d",
+      "edits": [
+        {
+          "start": 546,
+          "end": 546,
+          "lines": [
+            "      {\n",
+            "        name: 'paddleocr_api_mode',\n",
+            "        label: 'paddleocrApiMode',\n",
+            "        type: FormFieldType.Select,\n",
+            "        required: false,\n",
+            "        defaultValue: 'auto',\n",
+            "        options: [\n",
+            "          { label: 'Auto', value: 'auto' },\n",
+            "          { label: 'RAGFlow Job API', value: 'job' },\n",
+            "          { label: 'PaddleX Image API', value: 'direct-image' },\n",
+            "            { label: '사내 이미지 OCR API', value: 'company-image' },\n",
+            "        ],\n",
+            "      },\n",
+            "      {\n",
+            "        name: 'paddleocr_direct_workers',\n",
+            "        label: 'paddleocrDirectWorkers',\n",
+            "        type: FormFieldType.Number,\n",
+            "        required: false,\n",
+            "          defaultValue: 2,\n",
+            "        validation: { min: 1, message: 'paddleocrDirectWorkersMessage' },\n",
+            "      },\n",
+            "      {\n",
+            "        name: 'paddleocr_direct_render_dpi',\n",
+            "        label: 'paddleocrDirectRenderDpi',\n",
+            "        type: FormFieldType.Number,\n",
+            "        required: false,\n",
+            "        defaultValue: 144,\n",
+            "        validation: { min: 1, message: 'paddleocrDirectRenderDpiMessage' },\n",
+            "      },\n"
+          ]
+        },
+        {
+          "start": 555,
+          "end": 555,
+          "lines": [
+            "      if (values.paddleocr_api_mode)\n",
+            "        cfg.paddleocr_api_mode = values.paddleocr_api_mode;\n",
+            "      if (values.paddleocr_direct_workers)\n",
+            "        cfg.paddleocr_direct_workers = Number(values.paddleocr_direct_workers);\n",
+            "      if (values.paddleocr_direct_render_dpi)\n",
+            "        cfg.paddleocr_direct_render_dpi = Number(values.paddleocr_direct_render_dpi);\n"
+          ]
+        },
+        {
+          "start": 569,
+          "end": 569,
+          "lines": [
+            "      if (values.paddleocr_api_mode)\n",
+            "        cfg.paddleocr_api_mode = values.paddleocr_api_mode;\n",
+            "      if (values.paddleocr_direct_workers)\n",
+            "        cfg.paddleocr_direct_workers = Number(values.paddleocr_direct_workers);\n",
+            "      if (values.paddleocr_direct_render_dpi)\n",
+            "        cfg.paddleocr_direct_render_dpi = Number(values.paddleocr_direct_render_dpi);\n"
+          ]
+        },
+        {
+          "start": 583,
+          "end": 583,
+          "lines": [
+            "          paddleocr_api_mode: obj.paddleocr_api_mode ?? 'auto',\n",
+            "          paddleocr_direct_workers: obj.paddleocr_direct_workers ?? 2,\n",
+            "          paddleocr_direct_render_dpi: obj.paddleocr_direct_render_dpi ?? 144,\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/user-setting/setting-team/add-user-modal.tsx": {
+      "source_sha256": "d206a1c14efa8db4fafabe7e8aa5c5eb1a59c2065e1a4f3c39883938193c5057",
+      "output_sha256": "19be5729aad712af464b2117cf6ea1a9984d57f7bd0e20b0481aacdec7a72010",
+      "edits": [
+        {
+          "start": 63,
+          "end": 64,
+          "lines": [
+            "      title={t('setting.addMember')}\n"
+          ]
+        },
+        {
+          "start": 83,
+          "end": 84,
+          "lines": [
+            "                  {t('setting.addMemberTip')}\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/user-setting/setting-team/index.tsx": {
+      "source_sha256": "2e573b82272844743b54c798decb0e8a7b55fa182075666af7de7f35e9da55cb",
+      "output_sha256": "e521b1bf26457c5906d35be6053aaf64d54550b5d5f5234fad23505d42a60043",
+      "edits": [
+        {
+          "start": 17,
+          "end": 17,
+          "lines": [
+            "import { TeamAccessGuide } from '@/brand/dataset-access';\n"
+          ]
+        },
+        {
+          "start": 65,
+          "end": 65,
+          "lines": [
+            "        <TeamAccessGuide />\n"
+          ]
+        },
+        {
+          "start": 81,
+          "end": 82,
+          "lines": [
+            "                {t('setting.addMember')}\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/dataset/index.tsx": {
+      "source_sha256": "09647a54670669a18402c63b9a5c1a1835ade0ae90323e8b6982519a46ee816e",
+      "output_sha256": "ca7db9bf56d927301695b71b655a7d8af9505975c693d657db7c3d9d6b47e247",
+      "edits": [
+        {
+          "start": 11,
+          "end": 12,
+          "lines": [
+            "      <article className=\"lig-dataset-layout pt-3 size-full min-w-0 grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-1\">\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/dataset/sidebar/index.tsx": {
+      "source_sha256": "7bd82342ef8ef1db22745d5e7c6b453870fc6df2fa59c09ba0af0333e537e02c",
+      "output_sha256": "431396179d984a9b40acab749dcd65efd26d1cb2f9cd27939bb00f956148381f",
+      "edits": [
+        {
+          "start": 64,
+          "end": 65,
+          "lines": [
+            "    <aside className=\"flex flex-col w-full md:w-64 min-w-0 relative\">\n"
+          ]
+        },
+        {
+          "start": 102,
+          "end": 104,
+          "lines": [
+            "      <nav className=\"px-5 pt-1 pb-3 md:pb-5 overflow-x-auto md:overflow-y-auto\">\n",
+            "        <ul className=\"flex gap-2 md:block md:space-y-5\">\n"
+          ]
+        },
+        {
+          "start": 108,
+          "end": 109,
+          "lines": [
+            "              <li key={item.key} className=\"shrink-0\">\n"
+          ]
+        }
+      ]
+    },
+    "src/pages/dataset/setting/python/index.tsx": {
+      "source_sha256": "43f22bbee9fa59c150e47a2c9f5d6fc9cc05bbf71ab210dcde21157a2c952922",
+      "output_sha256": "e87ce75d9ea2ed525f364c934444ae962d5776c8040259e010645e0e49183936",
+      "edits": [
+        {
+          "start": 213,
+          "end": 214,
+          "lines": [
+            "    <div className=\"min-w-0 min-h-0 px-3 pb-3 md:pl-0 md:pr-5 md:pb-5\">\n"
+          ]
+        },
+        {
+          "start": 227,
+          "end": 228,
+          "lines": [
+            "        <CardContent className=\"p-0 flex-1 min-w-0 h-0 flex divide-x-0.5\">\n"
+          ]
+        },
+        {
+          "start": 237,
+          "end": 238,
+          "lines": [
+            "                className=\"lig-dataset-settings-form flex min-w-0 w-full max-w-[768px] flex-col\"\n"
+          ]
+        },
+        {
+          "start": 239,
+          "end": 240,
+          "lines": [
+            "                <div className=\"flex-1 min-w-0 h-0 w-full px-5 pt-5 overflow-y-auto scrollbar-auto\">\n"
+          ]
+        },
+        {
+          "start": 282,
+          "end": 283,
+          "lines": [
+            "                <div className=\"p-5 text-right items-center flex justify-end gap-3 w-full\">\n"
+          ]
+        },
+        {
+          "start": 299,
+          "end": 300,
+          "lines": [
+            "          <div className=\"hidden xl:block min-w-0 flex-1 p-5 overflow-auto\">\n"
+          ]
+        }
+      ]
+    }
+  }
+}

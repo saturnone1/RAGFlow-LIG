@@ -1,0 +1,124 @@
+RAGFlow 1.0 실제 브라우저 장애·복합 사용 검토
+작성일: 2026-11-24
+상태: 최초 검토 당시의 재현 기록. 이후 수정 결과는 BROWSER-FIX-20261124.txt 참조.
+
+1. 시험 환경 및 한계
+
+운영 회사 Kubernetes, 다른 namespace, 기존 0.27 데이터 볼륨에는 접근하거나 변경하지 않았다.
+격리 Compose 프로젝트 lig-v1-recovery-20261123의 실제 MySQL/API/검색/Worker를 사용했다.
+현재 로컬 소스로 Go 서버를 다시 빌드한 검토 전용 이미지:
+lig/ragflow-ui:browser-review-20261124
+sha256:d2014d6dacbbf0f86e95b1d63d1cdd02e9da2a291a9148b98990d7f180832e8f
+
+API: CPU 1개 / RAM 1GiB, Worker: CPU 1개 / RAM 2GiB,
+Web: CPU 0.5개 / RAM 256MiB. 이 제한은 회사 배포 설정이 아닌 검토 전용이다.
+프록시를 통해 기본 1.5초 지연, 저장 5/8/20초 지연, 업로드 7초 지연,
+목록 조회 8/12초 지연 및 HTTP 503을 주입했다.
+Worker를 실제 중지하고 대기 작업 취소를 시험한 뒤 다시 시작했다.
+390px 모바일 viewport도 사용했다. 마지막에는 viewport를 원복하고 장애 규칙을 비웠다.
+
+모델 fixture는 결정론적 8차원 벡터/고정 채팅 응답만 반환한다.
+실제 LLM/OCR 모델 및 회사 AIS API를 실행하지 않았다.
+따라서 추론 품질, 실제 OCR CPU/RAM 사용량, 회사 TLS/Ingress 동작,
+대규모 장기 부하 안정성까지 통과했다고 해석해서는 안 된다.
+고정 응답 fixture의 GET 모델 목록 미지원(501)은 제품 결함으로 세지 않았다.
+
+2. 확인된 결함과 수정 소유 위치
+
+[P1] 느린 데이터셋 저장 도중 추가 입력이 유실됨
+재현: 설명 UX-SENT-ONE으로 저장 -> PUT 응답을 20초 지연 -> Save 버튼은
+비활성화되지만 설명 입력란은 편집 가능 -> UX-UNSAVED-TWO-편집중인내용 입력.
+응답이 돌아오면 설명이 UX-SENT-ONE으로 되돌아간다. 추가 입력은 보존되지 않는다.
+파서 설정 동시 변경 시 기존 문서에 적용 확인창도 정상 표시되므로 요청 실패가 아니다.
+소유: web/src/pages/dataset/setting/index.tsx:241~261 handleSubmit,
+await handleSave(data) 이후 form.reset(data)가 제출 당시 snapshot으로 덮어쓴다.
+방향: 저장 중 전체 편집을 명확히 막거나 제출 후 변경된 값은 보존해야 한다.
+회귀 시험: 지연 promise를 사용해 저장 중 추가 입력이 유지/차단되는지 검증.
+
+[P2] 임베딩 전환 작업이 없는 정상 데이터셋에 상태 확인 오류가 표시됨
+새 데이터셋 설정에서 '임베딩 전환 상태를 확인하지 못했습니다'가 반복된다.
+실제 API는 HTTP 200, code 0, message success, data의 키 0개였다.
+UI는 빈 객체를 전환 작업으로 보고 dataset_id가 없어서 scope mismatch로 처리한다.
+소유: internal/handler/embedding_migration.go:8~18,
+internal/service/dataset/embedding_migration.go:17,
+internal/indexstate/build.go:181,
+web/src/hooks/use-embedding-migration.ts:38~58,
+web/src/brand/embedding-migration.tsx.
+작업 없음은 명시적인 null 등 하나의 계약으로 통일하고 실제 HTTP 직렬화 결과를
+시험해야 한다. 다른 dataset_id의 작업을 차단하는 scope 검사는 제거하면 안 된다.
+서비스에서 nil이 반환된 뒤 빈 객체가 되는 전체 응답 경로는 수정 시 함께 추적할 것.
+프런트 mock에서 data:null만 주는 검사는 이 실제 응답 차이를 잡지 못했다.
+
+[P2] 모델 목록의 로딩/통신 실패가 'No data'로 표시됨
+GET /api/v1/providers에 8초 지연+503 주입. 목록은 No data로 남고
+화면 내 지속적인 오류·재시도 구분이 없다. 이미 등록된 embedding 기본값은 남아 있다.
+정상 지연 중에도 동일한 빈 목록 문구가 먼저 표시되었다.
+소유: web/src/hooks/use-llm-request.tsx:92,203,
+web/src/pages/user-setting/setting-model/layout/sidebar.tsx:55,143,
+web/src/pages/user-setting/setting-model/index.tsx:176.
+initialData:[]와 로딩/오류를 구분하지 않는 빈 상태 렌더링이 결합한다.
+방향: loading/empty/error를 분리하고 기존 목록 유지, 명시적 재시도를 제공.
+실패를 빈 배열 성공으로 정규화하지 말 것.
+
+[P2] 문서 업로드 시각이 화면마다 9시간 차이남
+동일 문서의 파일 목록: 24/11/2026 21:44:41.
+청크 결과 헤더: 24/11/2026 12:44:41.
+소유: web/src/pages/dataset/dataset/use-dataset-table-columns.tsx:125~148
+(create_time 숫자), web/src/components/document-preview/document-header.tsx:39
+(create_date 문자열), web/src/utils/date.ts:parseDate.
+timezone suffix 문자열은 utc(), 숫자는 로컬 시각으로 포맷하는 정책 차이가 있다.
+방향: 사용자에게 표시하는 시각 정책을 통일하고 숫자/ISO 문자열 동등성 검증.
+
+[P2, UX] 접근 불가 데이터셋이 빈 데이터셋처럼 보임
+A의 개인 데이터셋 URL을 B가 직접 열면 원문/청크/이름은 노출되지 않았다.
+하지만 제목 없는 데이터셋과 총 0개 표, 활성화된 파일 추가 버튼이 표시되었다.
+권한 차단과 실제 빈 데이터셋을 구분할 지속 안내가 없다. 접근제어 우회 발견은 아니다.
+소유: web/src/hooks/use-knowledge-request.ts:407~448의 상세 조회와
+web/src/pages/dataset/sidebar, dataset 화면의 오류/empty 상태 처리.
+방향: not-found/권한 차단을 빈 성공 객체와 구분하고 편집 버튼을 노출하지 않을 것.
+
+[P3] 추가 UI 품질 항목
+- 업로드 안내에 클라우드 10MB/128파일 등 배포 환경과 무관한 문구가 표시된다.
+  web/src/locales/ko.ts:557,1863. 실제 대용량 업로드 제한을 시험한 것은 아니다.
+- document-parse-toggle 버튼에 aria-label/title이 없어서 접근성 트리에 이름이 없다.
+  web/src/pages/dataset/dataset/parsing-status-cell.tsx에서 명시적 동작 이름 필요.
+
+3. 정상 동작이 확인된 흐름
+
+- 공급자 저장에 5초+503: 입력 유지, 중복 저장 비활성화, 재시도 성공.
+- 공급자 저장 중 데이터셋/검색/에이전트/파일로 이동 후 재방문: 등록 내용 유지.
+- 특수문자 <>& 포함 데이터셋 생성: 화면 깨짐/HTML 실행 없이 표시.
+- 파일 업로드 7초+503: 선택 파일/파싱 선택 유지, 성공으로 표시하지 않음.
+- 재업로드 후 Worker 정지 상태: 청크 0, 대기 상태로 구분.
+- 대기 파싱 취소: 원본 파일 유지, 작업 취소 완료 후 Worker 재시작.
+- 합성 한글 markdown 재파싱: 4개 청크 생성, 한글 원문 정상 표시.
+- 검색 테스트: 해당 문서의 권한 분리 청크를 실제 검색 결과에 표시.
+  모델은 fixture이므로 검색의 의미 품질 평가 결과는 아님.
+- 브라우저 A 로그아웃 -> B 로그인: B 개인 자료와 허용된 팀 공유 자료만 표시.
+  A의 개인 UX 데이터셋/개인 모델은 B 목록에 나타나지 않음.
+- A 개인 데이터셋 URL을 B가 직접 열어도 원문/이름/청크는 노출되지 않음.
+- 별도 API 회귀 시험: 3계정, 12동시 호출, 개인/팀/모델 scope,
+  공식 MCP handshake 및 커스텀 MCP 요약 조회 검사 PASS.
+- 390px 설정 확인창: 문서 가로 폭 넘침 없이 확인 동작 가능.
+- API/Worker OOM=false, restart=0 확인. 장시간/실제 OCR 부하 증명은 아님.
+
+주의: 지연된 A 목록 응답이 B 로그인 이후 도착하는 경합은 이번 브라우저 실행에서
+정확한 요청 겹침을 입증하지 못했다. 일반 계정 전환과 동시 API 검증 결과와 구분한다.
+채팅/에이전트는 화면 이동을 확인했으나 모든 워크플로 조합을 실행한 것은 아니다.
+
+4. 재현 자산 및 종료 상태
+
+검토 전용 Compose: compose.browser-review.yaml
+검토 전용 NGINX: nginx.browser-review.conf
+장애 프록시: tests/ui_fault_proxy.py (요청 body/인증정보는 로그에 쓰지 않음)
+합성 자료: tests/브라우저_검토_한글_업로드.md
+브라우저 증거: F:/LIG-RAGFlow-Migration/v1.0.0/work/.cache/browser-review-screens/
+동시 검증 로그: F:/LIG-RAGFlow-Migration/v1.0.0/work/.cache/browser-review-concurrent.log
+빌드 로그: 같은 .cache/browser-review-build.log, browser-review-image.log
+
+시험용 사용자 A에 fixture chat 기본 모델과 BROWSER-REVIEW-NO-REAL-LLM 인스턴스,
+UX-20261124-A-지연저장 <>& 데이터셋 및 합성 문서가 남아 있다.
+이들은 격리 시험 환경 자료이며 회사 운영 계정/데이터를 바꾸지 않았다.
+Worker는 실행 상태로 복구했고 장애 규칙은 []로 해제했다.
+CPU/RAM 제한은 검토 전용 Compose에만 남아 있으며 제품 배포 기본값이 아니다.
+제품 코드 수정, 릴리스 seal 갱신, 번들 갱신, 커밋/푸시는 이번 검토에서 하지 않았다.

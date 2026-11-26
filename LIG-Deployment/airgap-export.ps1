@@ -1,7 +1,8 @@
-param(
+﻿param(
     [Parameter(Mandatory)]
     [string]$Destination,
     [string]$ExistingImageArchive,
+    [switch]$Company,
     [switch]$IncludeGpu,
     [switch]$IncludeEmbedding,
     [switch]$IncludePaddleOcr,
@@ -9,6 +10,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot 'image-identity.ps1')
 
 function Get-Sha256Hex([string]$Path) {
     $stream = $null
@@ -48,6 +50,9 @@ function Invoke-DockerCapture([string[]]$Arguments, [switch]$AllowFailure) {
     return [pscustomobject]@{ ExitCode = $exitCode; Lines = $output }
 }
 $destinationPath = [IO.Path]::GetFullPath($Destination)
+if ($Company -and ($IncludeEmbedding -or $IncludePaddleOcr -or $IncludePaddleOcrVl)) {
+    throw '회사 서버 번들은 회사 원격 모델과 개인 OCR을 사용합니다. OCR 추가 패키지는 LIG-OCR-Client/Export.ps1로 별도 반입하십시오.'
+}
 if ($IncludePaddleOcrVl -and -not $IncludeGpu) {
     throw "PaddleOCR-VL-1.6 공식 오프라인 구성은 NVIDIA GPU용입니다. -IncludeGpu도 함께 지정하십시오."
 }
@@ -94,7 +99,29 @@ $bundleFiles = @(
     @{ Source = (Join-Path $bundleTemplateDirectory "README.ko.md"); Target = "README.ko.md" },
     @{ Source = (Join-Path $bundleTemplateDirectory "INSTALL-AND-CONFIGURATION.ko.md"); Target = "INSTALL-AND-CONFIGURATION.ko.md" },
     @{ Source = (Join-Path $deploymentDirectory "DOCUMENT-COMPATIBILITY.ko.md"); Target = "DOCUMENT-COMPATIBILITY.ko.md" },
+    @{ Source = (Join-Path $deploymentDirectory "COMPANY-DEPLOYMENT.ko.md"); Target = "COMPANY-DEPLOYMENT.ko.md" },
+    @{ Source = (Join-Path $deploymentDirectory "COMPANY-VALIDATION-20261015.ko.md"); Target = "COMPANY-VALIDATION-20261015.ko.md" },
+    @{ Source = (Join-Path $deploymentDirectory "Configure-Company.ps1"); Target = "LIG-Deployment\Configure-Company.ps1" },
+    @{ Source = (Join-Path $deploymentDirectory "Register-CompanyModels.ps1"); Target = "LIG-Deployment\Register-CompanyModels.ps1" },
+    @{ Source = (Join-Path $deploymentDirectory "company-models.json"); Target = "LIG-Deployment\company-models.json" },
+    @{ Source = (Join-Path $deploymentDirectory "Client-Access\Set-RagflowHosts.ps1"); Target = "Client-Access\Set-RagflowHosts.ps1" },
+    @{ Source = (Join-Path $deploymentDirectory "Client-Access\Install-RagflowCertificate.ps1"); Target = "Client-Access\Install-RagflowCertificate.ps1" },
+    @{ Source = (Join-Path $deploymentDirectory "New-ServerCertificate.ps1"); Target = "LIG-Deployment\New-ServerCertificate.ps1" },
+    @{ Source = (Join-Path $deploymentDirectory "CLIENT-OCR-VALIDATION-20261017.ko.md"); Target = "CLIENT-OCR-VALIDATION-20261017.ko.md" },
+    @{ Source = (Join-Path $deploymentDirectory "CLIENT-OCR-COMPANY-POLICY-20261018.ko.md"); Target = "CLIENT-OCR-COMPANY-POLICY-20261018.ko.md" },
+    @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\README.ko.md"); Target = "LIG-OCR-Client\README.ko.md" },
+    @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\certificates.py"); Target = "LIG-OCR-Client\certificates.py" },
+    @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\Install.ps1"); Target = "LIG-OCR-Client\Install.ps1" },
+    @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\Register.ps1"); Target = "LIG-OCR-Client\Register.ps1" },
+    @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\Stop.ps1"); Target = "LIG-OCR-Client\Stop.ps1" },
+    @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\Start.ps1"); Target = "LIG-OCR-Client\Start.ps1" },
+    @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\compose.yml"); Target = "LIG-OCR-Client\compose.yml" },
+    @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\compose.gpu.yml"); Target = "LIG-OCR-Client\compose.gpu.yml" },
+    @{ Source = (Join-Path $deploymentDirectory "STABILIZATION-RESULT.ko.md"); Target = "STABILIZATION-RESULT.ko.md" },
+    @{ Source = (Join-Path $deploymentDirectory "UPGRADE-v0.27.2-RESULT.ko.md"); Target = "UPGRADE-v0.27.2-RESULT.ko.md" },
+    @{ Source = (Join-Path $deploymentDirectory "performance-report.ps1"); Target = "performance-report.ps1" },
     @{ Source = (Join-Path $deploymentDirectory "airgap-import.ps1"); Target = "LIG-Deployment\airgap-import.ps1" },
+    @{ Source = (Join-Path $deploymentDirectory "image-identity.ps1"); Target = "LIG-Deployment\image-identity.ps1" },
     @{ Source = (Join-Path $deploymentDirectory "embedding-import.ps1"); Target = "LIG-Deployment\embedding-import.ps1" },
     @{ Source = (Join-Path $deploymentDirectory "paddleocr-import.ps1"); Target = "LIG-Deployment\paddleocr-import.ps1" },
     @{ Source = (Join-Path $deploymentDirectory "paddleocr-vl-import.ps1"); Target = "LIG-Deployment\paddleocr-vl-import.ps1" },
@@ -104,6 +131,7 @@ $bundleFiles = @(
     @{ Source = (Join-Path $deploymentDirectory "restore-ragflow.ps1"); Target = "LIG-Deployment\restore-ragflow.ps1" },
     @{ Source = (Join-Path $deploymentDirectory "docker-compose.lig.yml"); Target = "LIG-Deployment\docker-compose.lig.yml" },
     @{ Source = (Join-Path $deploymentDirectory ".env.lig"); Target = "LIG-Deployment\.env.lig" },
+    @{ Source = (Join-Path $deploymentDirectory "upstream-version.json"); Target = "LIG-Deployment\upstream-version.json" },
     @{ Source = (Join-Path $deploymentDirectory ".env.secret.example"); Target = "LIG-Deployment\.env.secret.example" },
     @{ Source = (Join-Path $upstreamDockerDirectory ".env"); Target = "RAGFlow\docker\.env" },
     @{ Source = (Join-Path $upstreamDockerDirectory "docker-compose.yml"); Target = "RAGFlow\docker\docker-compose.yml" },
@@ -124,31 +152,54 @@ foreach ($bundleFile in $bundleFiles) {
     Copy-Item -LiteralPath $bundleFile.Source -Destination $target -Force
 }
 
+# Chart와 공개 예제만 포함합니다. 실제 Secret/인증서/로컬 values는 반입하지 않습니다.
+$chartDirectory = Join-Path $workspaceDirectory 'LIG-Kubernetes'
+$chartFiles = @('Chart.yaml','values.yaml','values-company.yaml','values-airgap.example.yaml','secret.example.yaml','README.ko.md','Install-LigRagFlow.ps1','New-LigRagFlowSecret.ps1','Push-LigImages.ps1','Test-LigKubernetes.ps1',
+    'templates/_helpers.tpl','templates/stateful.yaml','templates/ragflow.yaml','templates/optional-services.yaml','templates/NOTES.txt','templates/mcp.yaml','templates/config.yaml')
+foreach ($relative in $chartFiles) {
+    $target = Join-Path $destinationPath ('LIG-Kubernetes/' + $relative)
+    New-Item -ItemType Directory -Path (Split-Path $target -Parent) -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $chartDirectory $relative) -Destination $target
+}
+
+if ($Company) {
+    # 원본 개발 환경은 바꾸지 않고 회사 반입 파일의 기본값만 지정합니다.
+    $companyEnv = Join-Path $destinationPath 'LIG-Deployment\.env.lig'
+    [IO.File]::AppendAllText($companyEnv, "`n# 회사 서버: 원격 모델 및 업로더 본인 PC OCR 전용`nLIG_REMOTE_MODELS_ONLY=true`nLIG_CLIENT_OCR_ONLY=true`n", [Text.UTF8Encoding]::new($false))
+    $companyChart = Join-Path $destinationPath 'LIG-Kubernetes\values.yaml'
+    $chartText = [IO.File]::ReadAllText($companyChart).Replace("`r`n", "`n")
+    if ([regex]::Matches($chartText, '(?m)^config:$').Count -ne 1) { throw '회사 Chart 기본값 위치를 확인할 수 없습니다.' }
+    $chartText = $chartText.Replace("config:`n", "config:`n  remoteModelsOnly: true`n  clientOcrOnly: true`n")
+    [IO.File]::WriteAllText($companyChart, $chartText, [Text.UTF8Encoding]::new($false))
+}
+
 $images = @(
-    "lig/ragflow-ui:v0.26.4-4",
-    "lig/ragflow-mcp:v0.26.4-3",
-    "infiniflow/ragflow:v0.26.4",
-    "infiniflow/infinity:v0.7.0",
-    "mysql:8.0.39",
+    "lig/ragflow-ui:v0.27.2-4",
+    "lig/ragflow-mcp:v0.27.2-1",
+    "infiniflow/ragflow:v0.27.2",
+    "infiniflow/infinity:v0.7.3-x64-v3",
+    "mysql:8.0.40",
     "pgsty/minio:RELEASE.2026-03-25T00-00-00Z",
     "valkey/valkey:8"
 )
 if ($IncludeGpu) {
-    $images += "lig/ragflow-ui-gpu:v0.26.4-4"
+    $images += "lig/ragflow-ui-gpu:v0.27.2-3"
 }
 foreach ($image in $images) {
     $inspect = Invoke-DockerCapture -Arguments @("image", "inspect", "--format", "{{.Id}}", $image) -AllowFailure
     if ($inspect.ExitCode -ne 0) { throw "Required image is missing: $image" }
 }
 $imageIds = [ordered]@{}
+$imageContents = [ordered]@{}
 foreach ($image in $images) {
+    $imageContents[$image] = Get-LigImageContent $image
     $inspect = Invoke-DockerCapture -Arguments @("image", "inspect", "--format", "{{.Id}}", $image) -AllowFailure
     $imageIds[$image] = ([string]($inspect.Lines | Where-Object { $_ -match '^sha256:[0-9a-fA-F]{64}$' } | Select-Object -Last 1)).Trim()
     if ($inspect.ExitCode -ne 0 -or -not $imageIds[$image]) { throw "Could not resolve image ID: $image" }
 }
 
-$uncompressedArchive = Join-Path $destinationPath "lig-ragflow-images-v0.26.4.tar"
-$imageArchive = Join-Path $destinationPath "lig-ragflow-images-v0.26.4.tar.gz"
+$uncompressedArchive = Join-Path $destinationPath "lig-ragflow-images-v0.27.2.tar"
+$imageArchive = Join-Path $destinationPath "lig-ragflow-images-v0.27.2.tar.gz"
 if ($ExistingImageArchive) {
     $existingArchivePath = [IO.Path]::GetFullPath($ExistingImageArchive)
     if (-not (Test-Path -LiteralPath $existingArchivePath -PathType Leaf)) {
@@ -179,7 +230,7 @@ if ($ExistingImageArchive) {
             throw "Existing archive image ID does not match the current image: $image"
         }
     }
-    $archiveRecord = $existingManifest.files | Where-Object { $_.file -eq "lig-ragflow-images-v0.26.4.tar.gz" } | Select-Object -First 1
+    $archiveRecord = $existingManifest.files | Where-Object { $_.file -eq "lig-ragflow-images-v0.27.2.tar.gz" } | Select-Object -First 1
     if (-not $archiveRecord) { throw "Existing manifest has no Docker image archive record." }
     $archiveItem = Get-Item -LiteralPath $existingArchivePath
     if ($archiveItem.Length -ne [long]$archiveRecord.bytes) { throw "Existing image archive size does not match its manifest." }
@@ -225,16 +276,18 @@ else {
 
 $paddleOcrImages = @()
 $paddleOcrImageIds = [ordered]@{}
+$paddleOcrImageContents = [ordered]@{}
 if ($IncludePaddleOcr) {
-    $paddleOcrImages = @("lig/paddleocr-ko:v0.26.4-4")
+    $paddleOcrImages = @("lig/paddleocr-ko:v0.27.2-1")
     foreach ($image in $paddleOcrImages) {
+        $paddleOcrImageContents[$image] = Get-LigImageContent $image
         $inspect = Invoke-DockerCapture -Arguments @("image", "inspect", "--format", "{{.Id}}", $image) -AllowFailure
         if ($inspect.ExitCode -ne 0) { throw "Requested optional PaddleOCR image is missing: $image" }
         $paddleOcrImageIds[$image] = ([string]($inspect.Lines | Where-Object { $_ -match '^sha256:[0-9a-fA-F]{64}$' } | Select-Object -Last 1)).Trim()
         if (-not $paddleOcrImageIds[$image]) { throw "Could not resolve optional PaddleOCR image ID: $image" }
     }
-    $ocrTar = Join-Path $destinationPath "lig-paddleocr-images-v0.26.4.tar"
-    $ocrArchive = Join-Path $destinationPath "lig-paddleocr-images-v0.26.4.tar.gz"
+    $ocrTar = Join-Path $destinationPath "lig-paddleocr-images-v0.27.2.tar"
+    $ocrArchive = Join-Path $destinationPath "lig-paddleocr-images-v0.27.2.tar.gz"
     Invoke-Docker (@("save", "--output", $ocrTar) + $paddleOcrImages)
     Write-Host "Compressing optional PaddleOCR image archive with gzip..."
     $ocrInput = $null
@@ -256,12 +309,14 @@ if ($IncludePaddleOcr) {
 
 $embeddingImages = @()
 $embeddingImageIds = [ordered]@{}
+$embeddingImageContents = [ordered]@{}
 if ($IncludeEmbedding) {
     $embeddingImages = @(
     "lig/qwen3-embedding-tei:0.6b-1",
     "lig/qwen3-embedding-adapter:0.6b-1"
     )
     foreach ($image in $embeddingImages) {
+        $embeddingImageContents[$image] = Get-LigImageContent $image
         $inspect = Invoke-DockerCapture -Arguments @("image", "inspect", "--format", "{{.Id}}", $image) -AllowFailure
         if ($inspect.ExitCode -ne 0) { throw "Requested optional embedding image is missing: $image" }
         $embeddingImageIds[$image] = ([string]($inspect.Lines | Where-Object { $_ -match '^sha256:[0-9a-fA-F]{64}$' } | Select-Object -Last 1)).Trim()
@@ -290,6 +345,7 @@ if ($IncludeEmbedding) {
 
 $paddleOcrVlImages = @()
 $paddleOcrVlImageIds = [ordered]@{}
+$paddleOcrVlImageContents = [ordered]@{}
 if ($IncludePaddleOcrVl) {
     $configuration = @{}
     foreach ($line in Get-Content -LiteralPath (Join-Path $deploymentDirectory ".env.lig") -Encoding UTF8) {
@@ -301,6 +357,7 @@ if ($IncludePaddleOcrVl) {
         $configuration["PADDLEOCR_VL_GATEWAY_IMAGE"]
     )
     foreach ($image in $paddleOcrVlImages) {
+        $paddleOcrVlImageContents[$image] = Get-LigImageContent $image
         if ([string]::IsNullOrWhiteSpace($image)) { throw "PaddleOCR-VL 이미지 설정이 비어 있습니다." }
         $inspect = Invoke-DockerCapture -Arguments @("image", "inspect", "--format", "{{.Id}}", $image) -AllowFailure
         if ($inspect.ExitCode -ne 0) { throw "선택한 PaddleOCR-VL 이미지가 없습니다: $image" }
@@ -337,19 +394,23 @@ $records = Get-ChildItem -LiteralPath $destinationPath -File -Recurse | Where-Ob
 }
 $manifest = [pscustomobject]@{
     bundleFormat = 13
-    ragflowVersion = "v0.26.4"
-    uiImage = "lig/ragflow-ui:v0.26.4-4"
+    ragflowVersion = "v0.27.2"
+    companyDeployment = [bool]$Company
+    uiImage = "lig/ragflow-ui:v0.27.2-4"
     gpuIncluded = [bool]$IncludeGpu
-    gpuUiImage = if ($IncludeGpu) { "lig/ragflow-ui-gpu:v0.26.4-4" } else { $null }
-    mcpImage = "lig/ragflow-mcp:v0.26.4-3"
-    ocrImage = if ($IncludePaddleOcr) { "lig/paddleocr-ko:v0.26.4-4" } else { $null }
+    gpuUiImage = if ($IncludeGpu) { "lig/ragflow-ui-gpu:v0.27.2-3" } else { $null }
+    mcpImage = "lig/ragflow-mcp:v0.27.2-1"
+    ocrImage = if ($IncludePaddleOcr) { "lig/paddleocr-ko:v0.27.2-1" } else { $null }
     images = @($images)
     imageIds = $imageIds
+    imageContents = $imageContents
     paddleOcrIncluded = [bool]$IncludePaddleOcr
     paddleOcrImages = @($paddleOcrImages)
     paddleOcrImageIds = $paddleOcrImageIds
+    paddleOcrImageContents = $paddleOcrImageContents
     embeddingImages = @($embeddingImages)
     embeddingImageIds = $embeddingImageIds
+    embeddingImageContents = $embeddingImageContents
     embeddingIncluded = [bool]$IncludeEmbedding
     embeddingModel = if ($IncludeEmbedding) { "Qwen/Qwen3-Embedding-0.6B" } else { $null }
     embeddingModelRevision = if ($IncludeEmbedding) { "97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3" } else { $null }
@@ -360,6 +421,7 @@ $manifest = [pscustomobject]@{
     paddleOcrVlPipelineDevice = if ($IncludePaddleOcrVl) { "cpu" } else { $null }
     paddleOcrVlImages = @($paddleOcrVlImages)
     paddleOcrVlImageIds = $paddleOcrVlImageIds
+    paddleOcrVlImageContents = $paddleOcrVlImageContents
     createdAt = (Get-Date).ToString("o")
     files = @($records)
 }

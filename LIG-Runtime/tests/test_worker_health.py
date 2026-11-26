@@ -13,6 +13,8 @@ class WorkerHealthTests(unittest.TestCase):
     def test_process_counts_python_and_go_workers(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             proc_root = Path(directory)
+            heartbeat_root = proc_root / "heartbeats"
+            heartbeat_root.mkdir()
             commands = [
                 b"python\0rag/svr/task_executor.py\0-i\0worker_0\0",
                 b"python\0rag/svr/task_executor.py\0-i\0worker_1\0",
@@ -22,8 +24,17 @@ class WorkerHealthTests(unittest.TestCase):
                 process_directory = proc_root / str(process_id)
                 process_directory.mkdir()
                 (process_directory / "cmdline").write_bytes(command)
+                (process_directory / "environ").write_bytes(b"LIG_WORKER_BOOT_ID=test-generation\0")
+                (heartbeat_root / str(process_id)).write_text("test-generation", encoding="ascii")
 
-            self.assertEqual(worker_health.process_counts(proc_root), (2, 1))
+            self.assertEqual(worker_health.process_counts(proc_root, heartbeat_root), (2, 1))
+            (heartbeat_root / "100").write_text("previous-container-generation", encoding="ascii")
+            self.assertEqual(worker_health.process_counts(proc_root, heartbeat_root), (1, 1))
+            (heartbeat_root / "100").write_text("test-generation", encoding="ascii")
+            os.utime(heartbeat_root / "100", (0, 0))
+            self.assertEqual(worker_health.process_counts(proc_root, heartbeat_root), (1, 1))
+            (heartbeat_root / "101").unlink()
+            self.assertEqual(worker_health.process_counts(proc_root, heartbeat_root), (0, 1))
 
     @patch("lig_runtime.worker_health.process_counts", return_value=(2, 0))
     def test_python_mode_requires_configured_worker_count(self, _counts) -> None:

@@ -4,3 +4,9 @@ LIG-Deployment/ragflow-logs/
 LIG-Deployment/mcp-files/
 __pycache__/
 *.py[cod]
+# 서버별 설정·인증서는 소스나 반입 번들에 포함하지 않습니다.
+LIG-Deployment/.env.operator
+LIG-Deployment/tls/
+LIG-OCR-Client/state/
+LIG-OCR-Client/.env
+LIG-Deployment/tls-new/

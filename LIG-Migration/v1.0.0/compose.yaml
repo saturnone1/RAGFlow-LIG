@@ -1,0 +1,109 @@
+name: lig-v1-migration
+
+# 개발 PC의 격리 검증 전용입니다. 운영 볼륨과 네트워크를 사용하지 않습니다.
+# 외부 모델로 요청이 나가지 않도록 네트워크를 internal로 제한합니다.
+services:
+  mysql:
+    restart: unless-stopped
+    image: mysql:8.0.40
+    environment:
+      MYSQL_ROOT_PASSWORD: isolated-v1-test-only
+      MYSQL_DATABASE: rag_flow
+    command: [--character-set-server=utf8mb4, --collation-server=utf8mb4_0900_ai_ci]
+    volumes: [mysql:/var/lib/mysql]
+    healthcheck:
+      test: [CMD, mysqladmin, ping, -h, localhost, -pisolated-v1-test-only]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+  kvrocks:
+    restart: unless-stopped
+    image: apache/kvrocks:2.16.0
+    user: "0:0"
+    entrypoint: [kvrocks]
+    command: [-c, /etc/kvrocks/lig.conf]
+    volumes:
+      - ./kvrocks.conf:/etc/kvrocks/lig.conf:ro
+      - kvrocks:/var/lib/kvrocks
+    healthcheck:
+      test: [CMD, redis-cli, -a, isolated-v1-test-only, ping]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  nats:
+    restart: unless-stopped
+    image: nats:2.14.2
+    command: [-js, -sd, /data, --http_port, "8222"]
+    volumes: [nats:/data]
+  minio:
+    restart: unless-stopped
+    image: pgsty/minio:RELEASE.2026-03-25T00-00-00Z
+    command: [server, /data]
+    environment:
+      MINIO_ROOT_USER: isolated-v1
+      MINIO_ROOT_PASSWORD: isolated-v1-test-only
+    volumes: [minio:/data]
+  infinity:
+    restart: unless-stopped
+    image: infiniflow/infinity:v0.7.5-x64-v3
+    volumes: [infinity:/var/infinity]
+  migrate:
+    image: infiniflow/ragflow:v1.0.0@sha256:ed8dff41a7530ed8fb037fe7479a7c535429d42fa8d00aec28b54bcbc056934d
+    profiles: [migration]
+    entrypoint: [/ragflow/bin/ragflow_server]
+    command: [--migrate, --config, /ragflow/conf/service_conf.yaml, --log-level, info]
+    environment: &runtime
+      DOC_ENGINE: infinity
+      DB_TYPE: mysql
+      KVROCKS_HOST: kvrocks
+      KVROCKS_PORT: "6379"
+      ENABLE_REGISTER: "true"
+      LIG_CLIENT_OCR_ONLY: "true"
+      MAX_DOCUMENT_UPLOAD_SIZE: "0"
+      MAX_MULTIPART_CONTENT_LENGTH: "0"
+      RAGFLOW_MCP_ENABLED: "true"
+      RAGFLOW_MCP_LAUNCH_MODE: host
+    volumes: &config
+      - ./service_conf.yaml:/ragflow/conf/service_conf.yaml:ro
+    depends_on:
+      mysql: {condition: service_healthy}
+      kvrocks: {condition: service_started}
+      nats: {condition: service_started}
+      minio: {condition: service_started}
+      infinity: {condition: service_started}
+  api:
+    restart: unless-stopped
+    image: infiniflow/ragflow:v1.0.0@sha256:ed8dff41a7530ed8fb037fe7479a7c535429d42fa8d00aec28b54bcbc056934d
+    profiles: [api]
+    entrypoint: [/ragflow/bin/ragflow_server]
+    command: [--api, --config, /ragflow/conf/service_conf.yaml, --log-level, info]
+    environment: *runtime
+    volumes: *config
+    ports: [127.0.0.1:42480:9380]
+    depends_on:
+      mysql: {condition: service_healthy}
+      kvrocks: {condition: service_started}
+      nats: {condition: service_started}
+      minio: {condition: service_started}
+      infinity: {condition: service_started}
+  admin:
+    restart: unless-stopped
+    image: infiniflow/ragflow:v1.0.0@sha256:ed8dff41a7530ed8fb037fe7479a7c535429d42fa8d00aec28b54bcbc056934d
+    profiles: [api]
+    entrypoint: [/ragflow/bin/ragflow_server]
+    command: [--admin, --config, /ragflow/conf/service_conf.yaml, --log-level, info]
+    environment: *runtime
+    volumes: *config
+    depends_on:
+      mysql: {condition: service_healthy}
+      kvrocks: {condition: service_started}
+      nats: {condition: service_started}
+networks:
+  default:
+    internal: true
+volumes:
+  mysql: {}
+  kvrocks: {}
+  nats: {}
+  minio: {}
+  infinity: {}

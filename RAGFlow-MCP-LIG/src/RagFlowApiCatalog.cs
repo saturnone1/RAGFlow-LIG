@@ -3,7 +3,7 @@ public static class RagFlowApiCatalog
     public static object Describe() => new
     {
         scope = "/api/v1",
-        version = "RAGFlow v0.26.4",
+        version = "RAGFlow v0.27.2",
         coverage = "All /api/v1 routes are callable through the generic tools; the catalog groups the complete public route families and their principal operations.",
         guidance = new[]
         {

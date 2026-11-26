@@ -1,0 +1,41 @@
+개인 OCR 런타임 확인 — 2026-11-23
+
+서버 RAGFlow와 개인 OCR은 배포 위치가 다르다. 회사 AI 게이트웨이의
+PaddleOCR 3.7.0/PaddlePaddle 3.3.1/vLLM 0.29.0 정보는 회사 서버의 정보이며,
+이 개인 PC 반입 이미지의 패키지 버전으로 혼동하지 않는다.
+
+개인 DeepDOC
+  RAGFlow 1.0.0 Go 네이티브 CPU 실행기.
+  서버와 같은 현재 Go 바이너리, CPU 가중치 det/rec/layout/tsr.ort 및 ocr.res.
+  구형 Python GPU DeepDOC 묶음은 새 배포에 포함하지 않는다.
+  가중치 파일 약 104MB. LLM/임베딩 모델이 아니다.
+
+개인 PaddleOCR-VL
+  모델: PaddleOCR-VL-1.6-0.9B, 레이아웃: PP-DocLayoutV3.
+  현재 확보한 VLM 이미지:
+    lig/paddleocr-vl-vlm:1.6-2
+    sha256:4f3750d00fbf9a16598ea3cbe9a370c09aba99877a7599b8bf575efb2ced6889
+    PaddleOCR 3.6.0 / PaddleX 3.6.1 / vLLM 0.10.2 / torch 2.8.0
+    xformers 0.0.32.post1 / flash-attn 2.8.2
+  현재 확보한 CPU 전처리 이미지:
+    lig/paddleocr-vl-pipeline-cpu:1.6-1
+    sha256:d7c0ef8488e967fbac0618a60aa507c1dbfec12b15c419c204bb5fa7e309db0e
+    PaddleOCR 3.6.0 / PaddleX 3.6.1 / PaddlePaddle 3.2.1 CPU
+  각 이미지의 설치 메타데이터와 로컬 모델 파일을 실제로 읽어 확인했다.
+  모델 로드/추론은 실행하지 않았다. 대상 NVIDIA GPU/드라이버의 실제 기동과 품질은 별도 확인한다.
+
+vLLM 버전 해석
+  공식 vLLM의 PaddleOCR-VL-1.6 내장 지원 예제는 vLLM >=0.11.1을 요구한다.
+  https://recipes.vllm.ai/PaddlePaddle/PaddleOCR-VL-1.6
+  그러나 현재 PaddleX 3.6.1은 genai-vllm-server extra에 vllm==0.10.2를 명시한다.
+  내장 지원이 없는 경우 자체 PaddleOCRVLForConditionalGeneration을 ModelRegistry에
+  등록하는 플러그인 경로가 있다. 따라서 0.11.1이라는 내장 지원 기준만 보고
+  이 이미지의 0.10.2를 미지원/기동 오류로 단정하거나 무조건 업그레이드하지 않는다.
+  공식 PaddleOCR의 genai_server 방식과 직접 vllm serve 방식을 섞지 않는다.
+  https://github.com/PaddlePaddle/PaddleOCR/blob/main/docs/version3.x/pipeline_usage/PaddleOCR-VL.en.md
+
+오프라인/재현성
+  개발용 VLM/CPU 전처리 Dockerfile의 기본 이미지는 위에 확인한 공식 이미지 digest로 고정했다.
+  Compose는 pull_policy: never이며 VLM만 GPU, 전처리와 Go 실행기는 CPU다.
+  HTTP 서버와 모델 캐시는 이미지 내부에 있으며 PC 수신 포트를 게시하지 않는다.
+  최종 반입 manifest의 실제 이미지 ID/가중치 해시와 검증 로그를 기준으로 확인한다.

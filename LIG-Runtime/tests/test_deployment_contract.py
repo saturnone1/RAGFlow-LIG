@@ -36,8 +36,10 @@ class DeploymentContractTests(unittest.TestCase):
         self.assertIn("LIG_LEGACY_MCP_API_KEY:", self.compose)
 
     def test_airgapped_team_membership_patch_is_packaged(self) -> None:
-        self.assertIn("/ragflow/api/apps/restful_apis/tenant_api.py", self.ui_dockerfile)
-        self.assertIn("offline_team_membership.py", (self.repository / "LIG-Runtime/runtime_patches/README.md").read_text(encoding="utf-8"))
+        import json
+        manifest = json.loads((self.repository / "LIG-Runtime/patches/manifest.json").read_text(encoding="utf-8"))
+        self.assertIn("api/apps/restful_apis/tenant_api.py", manifest["files"])
+        self.assertIn("COPY LIG-Runtime/patches/", self.ui_dockerfile)
 
     def test_recovery_test_is_explicit(self) -> None:
         self.assertIn('"recovery-test" { Invoke-RecoveryTest }', self.launcher)
@@ -52,7 +54,16 @@ class DeploymentContractTests(unittest.TestCase):
         self.assertIn("[switch]$IncludeEmbedding", self.airgap_export)
         self.assertIn("[switch]$IncludePaddleOcr", self.airgap_export)
         self.assertIn("[switch]$IncludePaddleOcrVl", self.airgap_export)
-        self.assertIn('"lig-paddleocr-images-v0.26.4.tar.gz"', self.airgap_export)
+        self.assertIn('"lig-paddleocr-images-v0.27.2.tar.gz"', self.airgap_export)
+
+    def test_company_bundle_defaults_are_explicit_and_do_not_change_source_env(self) -> None:
+        self.assertIn("[switch]$Company", self.airgap_export)
+        self.assertIn("companyDeployment = [bool]$Company", self.airgap_export)
+        self.assertIn("LIG_CLIENT_OCR_ONLY=true", self.airgap_export)
+        self.assertIn("clientOcrOnly: true", self.airgap_export)
+        self.assertIn("LIG_REMOTE_MODELS_ONLY=true", self.airgap_export)
+        source_env = (self.repository / "LIG-Deployment/.env.lig").read_text(encoding="utf-8")
+        self.assertNotIn("LIG_CLIENT_OCR_ONLY=true", source_env)
 
     def test_airgap_import_uses_current_format_without_requiring_ocr(self) -> None:
         self.assertIn("bundleFormat = 13", self.airgap_export)

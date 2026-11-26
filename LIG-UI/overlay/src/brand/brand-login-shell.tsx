@@ -24,7 +24,11 @@ export function BrandLoginShell({ children }: PropsWithChildren) {
 
       <section className="lig-login-form-panel">
         <div className="lig-login-mobile-brand">
-          <BrandSignature className="lig-login-mobile-signature" />
+          <BrandSignature className="lig-login-mobile-signature lig-logo-light" />
+          <BrandSignature
+            inverse
+            className="lig-login-mobile-signature lig-logo-dark"
+          />
           <strong>{LIG_BRAND.productName}</strong>
         </div>
         <div className="lig-login-form-wrap">{children}</div>

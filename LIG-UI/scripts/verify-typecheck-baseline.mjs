@@ -11,13 +11,20 @@ const result = spawnSync('npm', ['run', 'type-check'], {
   maxBuffer: 32 * 1024 * 1024,
 });
 const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
+if (result.error || result.signal || result.status === null) {
+  throw new Error(`TypeScript checker did not execute: ${result.error?.message ?? result.signal}`);
+}
 const errors = [...output.matchAll(/^(src\/[^(\r\n]+)(?:\(\d+,\d+\))?: error (TS\d+): (.+)$/gm)]
   .map((match) => `${match[1]}|${match[2]}|${match[3]}`)
   .sort();
+if (result.status !== 0 && errors.length === 0) {
+  console.error(output);
+  throw new Error(`TypeScript checker failed without recognized diagnostics (exit ${result.status}).`);
+}
 
 if (mode === 'snapshot') {
   writeFileSync(baselinePath, `${JSON.stringify(errors, null, 2)}\n`);
-  console.log(`Recorded ${errors.length} upstream TypeScript errors as the v0.26.4 baseline.`);
+  console.log(`Recorded ${errors.length} upstream TypeScript errors as the v0.27.2 baseline.`);
   process.exit(0);
 }
 

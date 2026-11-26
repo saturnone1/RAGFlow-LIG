@@ -1,9 +1,10 @@
-param(
+﻿param(
     [Parameter(Mandatory)]
     [string]$Source
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot 'image-identity.ps1')
 
 function Get-Sha256Hex([string]$Path) {
     $stream = $null
@@ -48,7 +49,8 @@ foreach ($image in @($manifest.paddleOcrVlImages)) {
     $expected = $manifest.paddleOcrVlImageIds.PSObject.Properties[[string]$image]
     if (-not $expected) { throw "PaddleOCR-VL 이미지 ID가 manifest에 없습니다: $image" }
     $actual = (& docker image inspect --format "{{.Id}}" $image).Trim()
-    if ($LASTEXITCODE -ne 0 -or $actual -ne [string]$expected.Value) {
+    $expectedContent = if($manifest.paddleOcrVlImageContents){$manifest.paddleOcrVlImageContents.PSObject.Properties[[string]$image]}else{$null}
+    if ($LASTEXITCODE -ne 0 -or -not $expectedContent -or (Get-LigImageContent $image) -ne [string]$expectedContent.Value) {
         throw "불러온 PaddleOCR-VL 이미지 ID가 manifest와 다릅니다: $image"
     }
 }

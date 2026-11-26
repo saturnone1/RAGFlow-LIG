@@ -1,0 +1,101 @@
+{
+  "reviewed_at": "2026-11-15T11:10:16.294Z",
+  "scope": "isolated-v1.0.0-not-promoted",
+  "previous_report": "validation-result.json",
+  "image": "lig/ragflow-ui:v1.0.0-migration.20261115",
+  "image_id": "sha256:930c5235f37a15d0ccbd77e0bce2329f64a62b7982de7f5df0555100cf9d1510",
+  "real_model_test_requests": false,
+  "fixed": [
+    "cancellation cleanup after an accepted PUT with a lost response",
+    "retry interrupted OCR JSON/HTTP reads instead of permanently failing documents",
+    "distinguish transient registry SQL failures from device revocation",
+    "preserve active generation on identical parallel device enrollment",
+    "reject malformed OCR text/position data instead of silently truncating page references",
+    "discard stale UI health responses and preserve request-account authentication"
+  ],
+  "checks": {
+    "go_packages": [
+      "ragflow/internal/clientocr",
+      "ragflow/internal/ingestion/component"
+    ],
+    "go_pass_events": 33,
+    "frontend": {
+      "passed": 33,
+      "suites": 4,
+      "failed": 0,
+      "production_build": true,
+      "changed_file_lint_errors": 0
+    },
+    "typescript": {
+      "baseline_errors": 63,
+      "current_errors": 63,
+      "new_errors": 0,
+      "whole_project_passed": false
+    },
+    "interrupted_response_recovery": {
+      "gateway_job_loss_recovered": false,
+      "truncated_response_recovered": true,
+      "delayed_redelivery_ms": 301891,
+      "real_model_inference": false
+    },
+    "identical_enrollment": {
+      "concurrent_identical_enrollments": 2,
+      "active_device_generation_preserved": true,
+      "cross_account_takeover_blocked": true
+    },
+    "account_scope_and_mcp": {
+      "version": "v1.0.0",
+      "accounts": 3,
+      "parallel_requests": 12,
+      "private_dataset_isolation": true,
+      "team_read_only": true,
+      "model_owner_scope": true,
+      "official_mcp_handshake": true,
+      "custom_mcp_private_team_scope": true,
+      "real_model_inference": false
+    },
+    "mcp_account_switch": {
+      "shared_session_parallel_requests": 4,
+      "outcomes": [
+        "request-account-only",
+        "request-account-only",
+        "request-account-only",
+        "request-account-only"
+      ],
+      "cross_account_leak": false
+    },
+    "mcp_crud": {
+      "tools": [
+        "create_rag_flow_dataset",
+        "update_rag_flow_dataset",
+        "list_rag_flow_documents",
+        "get_rag_flow_dataset_processing_status",
+        "list_recent_failed_rag_flow_documents",
+        "update_rag_flow_document",
+        "get_rag_flow_document_stage_timing",
+        "start_rag_flow_parsing",
+        "list_rag_flow_chunks",
+        "delete_rag_flow_documents",
+        "delete_rag_flow_dataset"
+      ],
+      "real_model_inference": false
+    },
+    "existing_data": {
+      "datasets": 4,
+      "documents": 5,
+      "indexed_documents_read": 4,
+      "real_model_inference": false
+    }
+  },
+  "environment": {
+    "wsl_service": "Running / Manual",
+    "docker": "running",
+    "url": "http://127.0.0.1:42481"
+  },
+  "limits": [
+    "Production was not upgraded and no distribution bundle was rebuilt.",
+    "Real OCR quality/VRAM/company model endpoints were not exercised.",
+    "The official-source 63 TypeScript diagnostics remain.",
+    "Remote cleanup is best-effort when a personal PC is unreachable."
+  ]
+}

@@ -11,6 +11,7 @@ services:
     env_file:
       - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
       - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
+      - ${LIG_OPERATOR_ENV_FILE:?Set LIG_OPERATOR_ENV_FILE}
     environment:
       LIG_LEGACY_MCP_API_KEY: ${RAGFLOW_MCP_API_KEY:-}
     volumes:
@@ -32,6 +33,7 @@ services:
     env_file:
       - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
       - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
+      - ${LIG_OPERATOR_ENV_FILE:?Set LIG_OPERATOR_ENV_FILE}
     environment:
       LIG_DOCUMENT_PASSWORD_KEY: ${LIG_DOCUMENT_PASSWORD_KEY:?Set LIG_DOCUMENT_PASSWORD_KEY in LIG-Deployment/.env.secret}
       LIG_DOCUMENT_PASSWORD_KEY_ID: ${LIG_DOCUMENT_PASSWORD_KEY_ID:-primary}
@@ -44,6 +46,7 @@ services:
       TASK_EXECUTOR_WORKERS: ${TASK_EXECUTOR_WORKERS:-3}
     volumes: !override
       - ${LIG_LOG_DIRECTORY:?Set LIG_LOG_DIRECTORY}:/ragflow/logs
+      - ${LIG_TLS_DIRECTORY:?Set LIG_TLS_DIRECTORY}:/ragflow/tls:ro
       - ./service_conf.yaml.template:/ragflow/conf/service_conf.yaml.template:ro
     logging: *lig-logging
     networks:
@@ -77,6 +80,7 @@ services:
     env_file:
       - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
       - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
+      - ${LIG_OPERATOR_ENV_FILE:?Set LIG_OPERATOR_ENV_FILE}
     environment:
       LIG_DOCUMENT_PASSWORD_KEY: ${LIG_DOCUMENT_PASSWORD_KEY:?Set LIG_DOCUMENT_PASSWORD_KEY in LIG-Deployment/.env.secret}
       LIG_DOCUMENT_PASSWORD_KEY_ID: ${LIG_DOCUMENT_PASSWORD_KEY_ID:-primary}
@@ -89,6 +93,7 @@ services:
       TASK_EXECUTOR_WORKERS: ${TASK_EXECUTOR_WORKERS:-3}
     volumes: !override
       - ${LIG_LOG_DIRECTORY:?Set LIG_LOG_DIRECTORY}:/ragflow/logs
+      - ${LIG_TLS_DIRECTORY:?Set LIG_TLS_DIRECTORY}:/ragflow/tls:ro
       - ./service_conf.yaml.template:/ragflow/conf/service_conf.yaml.template:ro
     logging: *lig-logging
     networks:
@@ -127,6 +132,7 @@ services:
     env_file:
       - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
       - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
+      - ${LIG_OPERATOR_ENV_FILE:?Set LIG_OPERATOR_ENV_FILE}
     environment:
       LIG_DOCUMENT_PASSWORD_KEY: ${LIG_DOCUMENT_PASSWORD_KEY:?Set LIG_DOCUMENT_PASSWORD_KEY in LIG-Deployment/.env.secret}
       LIG_DOCUMENT_PASSWORD_KEY_ID: ${LIG_DOCUMENT_PASSWORD_KEY_ID:-primary}
@@ -182,6 +188,7 @@ services:
     env_file:
       - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
       - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
+      - ${LIG_OPERATOR_ENV_FILE:?Set LIG_OPERATOR_ENV_FILE}
     environment:
       LIG_DOCUMENT_PASSWORD_KEY: ${LIG_DOCUMENT_PASSWORD_KEY:?Set LIG_DOCUMENT_PASSWORD_KEY in LIG-Deployment/.env.secret}
       LIG_DOCUMENT_PASSWORD_KEY_ID: ${LIG_DOCUMENT_PASSWORD_KEY_ID:-primary}
@@ -241,6 +248,7 @@ services:
     env_file:
       - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
       - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
+      - ${LIG_OPERATOR_ENV_FILE:?Set LIG_OPERATOR_ENV_FILE}
     environment:
       PADDLEOCR_DEVICE: cpu
       PADDLEOCR_INTERNAL_TOKEN: ${PADDLEOCR_INTERNAL_TOKEN:?Set PADDLEOCR_INTERNAL_TOKEN in LIG-Deployment/.env.secret}
@@ -346,6 +354,7 @@ services:
       RAGFLOW_BASE_URL: http://ragflow-runtime:9380
       RAGFLOW_WRITES_ENABLED: "true"
       RAGFLOW_FILE_WRITES_ENABLED: "false"
+      RAGFLOW_FILES_ROOT: /data
       RAGFLOW_MAX_TEXT_RESPONSE_MB: "4"
       ASPNETCORE_URLS: http://0.0.0.0:8080
     ports:
@@ -361,6 +370,7 @@ services:
     env_file:
       - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
       - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
+      - ${LIG_OPERATOR_ENV_FILE:?Set LIG_OPERATOR_ENV_FILE}
     # upstream Compose의 Infinity MEM_LIMIT 상한을 적용하지 않습니다.
     # 자원 크기는 호스트와 Docker 실행 환경에서 관리합니다.
     mem_limit: !reset null
@@ -377,18 +387,22 @@ services:
     env_file:
       - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
       - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
+      - ${LIG_OPERATOR_ENV_FILE:?Set LIG_OPERATOR_ENV_FILE}
     logging: *lig-logging
 
   minio:
+    image: pgsty/minio:RELEASE.2026-03-25T00-00-00Z
     env_file:
       - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
       - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
+      - ${LIG_OPERATOR_ENV_FILE:?Set LIG_OPERATOR_ENV_FILE}
     logging: *lig-logging
 
   redis:
     env_file:
       - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
       - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
+      - ${LIG_OPERATOR_ENV_FILE:?Set LIG_OPERATOR_ENV_FILE}
     # Redis는 캐시가 아니라 문서 작업 큐로 사용됩니다. allkeys-lru를 쓰면
     # 메모리 부족 시 대기 작업이 삭제되고 문서 진행이 멈출 수 있으므로
     # noeviction을 사용합니다. 기본 maxmemory=0은 상한 없음이며, 운영자가

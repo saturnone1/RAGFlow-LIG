@@ -327,7 +327,7 @@ pwsh LIG-Deployment\lig-ragflow.ps1 paddleocr-vl-status
 CPU 커스텀 UI 문제 시 `LIG-Deployment\.env.lig`의 `RAGFLOW_IMAGE`를 다음 공식 이미지로 바꾸고 재시작하면 UI를 롤백할 수 있습니다. GPU 프로필에는 CUDA 라이브러리를 포함한 `RAGFLOW_GPU_IMAGE`를 유지해야 합니다.
 
 ```dotenv
-RAGFLOW_IMAGE=infiniflow/ragflow:v0.26.4
+RAGFLOW_IMAGE=infiniflow/ragflow:v0.27.2
 ```
 
 백엔드 버전을 올리는 작업은 단순 이미지 교체로 처리하지 말고 DB 마이그레이션과 릴리스 노트를 별도로 검토해야 합니다.

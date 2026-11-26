@@ -5,8 +5,8 @@ global:
     - name: lig-registry-credentials
 
 ragflow:
-  image: registry.internal/lig/ragflow-ui:v0.26.4-4
-  gpuImage: registry.internal/lig/ragflow-ui-gpu:v0.26.4-4
+  image: registry.internal/lig/ragflow-ui:v0.27.2-4
+  gpuImage: registry.internal/lig/ragflow-ui-gpu:v0.27.2-3
   worker:
     replicas: 1
     executorsPerPod: 3
@@ -14,21 +14,21 @@ ragflow:
       enabled: false
 
 mcp:
-  image: registry.internal/lig/ragflow-mcp:v0.26.4-3
+  image: registry.internal/lig/ragflow-mcp:v0.27.2-1
 
 mysql:
-  image: registry.internal/mysql:8.0.39
+  image: registry.internal/mysql:8.0.40
 redis:
   image: registry.internal/valkey/valkey:8
 minio:
   image: registry.internal/pgsty/minio:RELEASE.2026-03-25T00-00-00Z
 infinity:
-  image: registry.internal/infiniflow/infinity:v0.7.0
+  image: registry.internal/infiniflow/infinity:v0.7.3-x64-v3
 
 # 필요할 때만 true로 바꿉니다.
 paddleocr:
   enabled: false
-  image: registry.internal/lig/paddleocr-ko:v0.26.4-4
+  image: registry.internal/lig/paddleocr-ko:v0.27.2-1
 embedding:
   enabled: false
   teiImage: registry.internal/lig/qwen3-embedding-tei:0.6b-1

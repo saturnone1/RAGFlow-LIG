@@ -5,11 +5,15 @@
 !LIG-UI/Dockerfile.gpu
 !LIG-UI/scripts/
 !LIG-UI/scripts/**
+!LIG-UI/patches/
+!LIG-UI/patches/**
 !LIG-UI/overlay/
 !LIG-UI/overlay/**
 
 !LIG-Runtime/
 !LIG-Runtime/apply-runtime-patches.py
+!LIG-Runtime/patches/
+!LIG-Runtime/patches/**
 !LIG-Runtime/lig_runtime/
 !LIG-Runtime/lig_runtime/**
 

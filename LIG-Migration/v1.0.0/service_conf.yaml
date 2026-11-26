@@ -1,0 +1,46 @@
+# 격리 검증용 고정 설정입니다. 아래 비밀번호는 운영용이 아닙니다.
+general:
+  heartbeat_interval: 3s
+api:
+  host: 0.0.0.0
+  http_port: 9380
+admin:
+  host: admin
+  http_port: 9381
+mysql:
+  name: rag_flow
+  user: root
+  password: isolated-v1-test-only
+  host: mysql
+  port: 3306
+  max_connections: 20
+  stale_timeout: 300
+minio:
+  user: isolated-v1
+  password: isolated-v1-test-only
+  host: minio:9000
+infinity:
+  uri: infinity:23817
+  postgres_port: 5432
+  db_name: default_db
+kvrocks:
+  db: 1
+  password: isolated-v1-test-only
+  host: kvrocks:6379
+nats:
+  host: nats
+  port: 4222
+ingestor:
+  mq_type: nats
+  concurrent_workers: 1
+  page_concurrency: 1
+mcp:
+  enabled: true
+  host: 0.0.0.0
+  port: 9382
+  launch_mode: host
+  transport_sse_enabled: true
+  transport_streamable_enabled: true
+  json_response: true
+otel:
+  enable: false

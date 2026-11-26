@@ -1,5 +1,6 @@
-param(
+﻿param(
     [string]$Destination,
+    [string]$ArchiveImage = "",
     [switch]$LeaveStopped
 )
 
@@ -36,6 +37,7 @@ if (Test-Path -LiteralPath $destinationPath) {
 
 $image = Get-EnvValue $envFile "RAGFLOW_IMAGE"
 if (-not $image) { throw "RAGFLOW_IMAGE 설정을 찾을 수 없습니다." }
+if (-not $ArchiveImage) { $ArchiveImage = $image }
 $volumes = @("mysql_data", "minio_data", "infinity_data", "redis_data")
 $wasRunning = @(& $dockerExecutable ps --filter "label=com.docker.compose.project=lig-ragflow" --format "{{.Names}}")
 if ($LASTEXITCODE -ne 0) { throw "Docker 상태를 확인할 수 없습니다." }
@@ -51,12 +53,18 @@ try {
             "run", "--rm", "--entrypoint", "/ragflow/.venv/bin/python",
             "--mount", "type=volume,source=$volume,target=/source,readonly",
             "--mount", "type=bind,source=$destinationPath,target=/backup",
-            $image, "-m", "lig_runtime.volume_archive", "pack", "/source", "/backup/$suffix.tar.gz"
+            $ArchiveImage, "-m", "lig_runtime.volume_archive", "pack", "/source", "/backup/$suffix.tar.gz"
         )
     }
     Copy-Item -LiteralPath $envFile -Destination (Join-Path $destinationPath ".env.lig")
     if (Test-Path -LiteralPath $secretFile -PathType Leaf) {
         Copy-Item -LiteralPath $secretFile -Destination (Join-Path $destinationPath ".env.secret")
+    }
+    foreach ($configurationFile in @('.env.operator','tls/tls.crt','tls/tls.key')) {
+        $configurationPath=Join-Path $deploymentDirectory $configurationFile
+        if (Test-Path -LiteralPath $configurationPath -PathType Leaf) {
+            Copy-Item -LiteralPath $configurationPath -Destination (Join-Path $destinationPath ([IO.Path]::GetFileName($configurationFile)))
+        }
     }
     $files = @(Get-ChildItem -LiteralPath $destinationPath -File | Sort-Object Name | ForEach-Object {
         [pscustomobject]@{ Name = $_.Name; Bytes = $_.Length; Sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
@@ -69,7 +77,7 @@ try {
         Files = $files
     } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $destinationPath "manifest.json") -Encoding UTF8
     Write-Host "무결성 해시를 포함한 일관된 백업을 만들었습니다: $destinationPath"
-    Write-Warning "이 폴더에는 .env.secret이 포함될 수 있으므로 접근 권한을 제한하십시오."
+    Write-Warning "이 폴더에는 .env.secret·TLS 개인키·모델 자격증명이 들어 있는 DB가 포함될 수 있으므로 접근 권한을 제한하십시오."
 }
 finally {
     if (-not $LeaveStopped -and $wasRunning.Count) {

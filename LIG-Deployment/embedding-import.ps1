@@ -1,9 +1,10 @@
-param(
+﻿param(
     [Parameter(Mandatory)]
     [string]$Source
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot 'image-identity.ps1')
 
 function Get-Sha256Hex([string]$Path) {
     $stream = $null
@@ -76,7 +77,8 @@ foreach ($image in $expectedImages) {
     if (-not $expectedIdProperty) { throw "Embedding image ID is absent from the manifest: $image" }
     $inspect = Invoke-DockerCapture -Arguments @("image", "inspect", "--format", "{{.Id}}", $image) -AllowFailure
     $actualId = ([string]($inspect.Lines | Where-Object { $_ -match '^sha256:[0-9a-fA-F]{64}$' } | Select-Object -Last 1)).Trim()
-    if ($inspect.ExitCode -ne 0 -or $actualId -ne [string]$expectedIdProperty.Value) {
+    $expectedContent = if($manifest.embeddingImageContents){$manifest.embeddingImageContents.PSObject.Properties[$image]}else{$null}
+    if ($inspect.ExitCode -ne 0 -or -not $expectedContent -or (Get-LigImageContent $image) -ne [string]$expectedContent.Value) {
         throw "Loaded embedding image ID does not match the manifest: $image"
     }
 }

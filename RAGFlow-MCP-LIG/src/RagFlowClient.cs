@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -8,6 +9,8 @@ public sealed class RagFlowClient
     private readonly RagFlowSettings _settings;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private CancellationToken RequestCancellation => _httpContextAccessor.HttpContext?.RequestAborted ?? CancellationToken.None;
+    private static readonly object FilesRootContextKey = new();
 
     public RagFlowClient(HttpClient http, RagFlowSettings settings, IHttpContextAccessor httpContextAccessor)
     {
@@ -25,7 +28,7 @@ public sealed class RagFlowClient
             // bootstrap placeholder. The unauthenticated dependency health
             // endpoint covers the database, queue, document engine and storage.
             using var request = new HttpRequestMessage(HttpMethod.Get, "api/v1/system/healthz");
-            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, RequestCancellation);
             var bytes = await ReadLimitedBytesAsync(response.Content, _settings.MaxTextResponseBytes);
             var available = false;
             if (response.IsSuccessStatusCode)
@@ -72,7 +75,8 @@ public sealed class RagFlowClient
         if (payload.ValueKind == JsonValueKind.Array)
         {
             data = payload;
-            response.TryGetProperty("total", out totalValue);
+            if (!response.TryGetProperty("total", out totalValue))
+                response.TryGetProperty("total_datasets", out totalValue);
         }
         else if (payload.ValueKind == JsonValueKind.Object
                  && payload.TryGetProperty("docs", out data)
@@ -154,7 +158,7 @@ public sealed class RagFlowClient
 
     public async Task<JsonElement> UploadAsync(string datasetId, string filePath)
     {
-        var fullPath = Path.GetFullPath(filePath);
+        var fullPath = await ResolveFilePathAsync(filePath);
         if (!File.Exists(fullPath)) throw new FileNotFoundException("Upload file not found.", fullPath);
         using var request = CreateRequest(HttpMethod.Post, $"api/v1/datasets/{Uri.EscapeDataString(datasetId)}/documents");
         using var form = new MultipartFormDataContent();
@@ -163,7 +167,7 @@ public sealed class RagFlowClient
         file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         form.Add(file, "file", Path.GetFileName(fullPath));
         request.Content = form;
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, RequestCancellation);
         return await ReadResultAsync(response);
     }
 
@@ -177,7 +181,7 @@ public sealed class RagFlowClient
         using var form = new MultipartFormDataContent();
         foreach (var filePath in filePaths)
         {
-            var fullPath = Path.GetFullPath(filePath);
+            var fullPath = await ResolveFilePathAsync(filePath);
             if (!File.Exists(fullPath)) throw new FileNotFoundException("Upload file not found.", fullPath);
             var file = new StreamContent(File.OpenRead(fullPath));
             file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
@@ -196,7 +200,7 @@ public sealed class RagFlowClient
         }
 
         request.Content = form;
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, RequestCancellation);
         return await ReadResultAsync(response);
     }
 
@@ -205,14 +209,14 @@ public sealed class RagFlowClient
         _settings.RequireFileWrites();
         var httpMethod = ParseMethod(method);
         if (httpMethod != HttpMethod.Get && httpMethod != HttpMethod.Head) _settings.RequireWrites();
-        var fullPath = Path.GetFullPath(destinationPath);
+        var fullPath = await ResolveFilePathAsync(destinationPath);
         if (File.Exists(fullPath) && !overwrite) throw new IOException($"Destination already exists: {fullPath}");
         var parent = Path.GetDirectoryName(fullPath);
         if (string.IsNullOrWhiteSpace(parent) || !Directory.Exists(parent)) throw new DirectoryNotFoundException($"Destination directory not found: {parent}");
 
         using var request = CreateRequest(httpMethod, ValidateApiPath(relativePath));
         if (!string.IsNullOrWhiteSpace(bodyJson)) request.Content = CreateJsonContent(bodyJson);
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, RequestCancellation);
         if (!response.IsSuccessStatusCode)
         {
             var error = Encoding.UTF8.GetString(await ReadLimitedBytesAsync(response.Content, _settings.MaxTextResponseBytes));
@@ -235,12 +239,12 @@ public sealed class RagFlowClient
             {
                 if (bufferedJson is not null)
                 {
-                    await destination.WriteAsync(bufferedJson);
+                    await destination.WriteAsync(bufferedJson, RequestCancellation);
                 }
                 else
                 {
-                    await using var source = await response.Content.ReadAsStreamAsync();
-                    await source.CopyToAsync(destination);
+                    await using var source = await response.Content.ReadAsStreamAsync(RequestCancellation);
+                    await source.CopyToAsync(destination, RequestCancellation);
                 }
                 bytes = destination.Length;
             }
@@ -262,15 +266,55 @@ public sealed class RagFlowClient
     {
         using var request = CreateRequest(method, path);
         if (body is not null) request.Content = new StringContent(JsonSerializer.Serialize(body, JsonOptions), Encoding.UTF8, "application/json");
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, RequestCancellation);
         return await ReadResultAsync(response);
+    }
+
+    public async Task<object> FileWorkspaceAsync()
+    {
+        var path = await UserFilesRootAsync();
+        Directory.CreateDirectory(path);
+        return new { path, uploadsEnabled = _settings.WritesEnabled, downloadsEnabled = _settings.FileWritesEnabled };
+    }
+
+    private async Task<string> UserFilesRootAsync()
+    {
+        var context = _httpContextAccessor.HttpContext;
+        if (context?.Items[FilesRootContextKey] is string cachedRoot) return cachedRoot;
+        var response = await GetAsync("api/v1/users/me");
+        if (!response.TryGetProperty("data", out var user) || !user.TryGetProperty("id", out var id)
+            || id.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(id.GetString()))
+            throw new InvalidOperationException("RAGFlow did not return the authenticated user identity.");
+        var directory = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id.GetString()!))).ToLowerInvariant();
+        var root = Path.Combine(_settings.FilesRoot, directory);
+        if (context is not null) context.Items[FilesRootContextKey] = root;
+        return root;
+    }
+
+    private async Task<string> ResolveFilePathAsync(string suppliedPath)
+    {
+        var root = await UserFilesRootAsync();
+        var path = Path.GetFullPath(suppliedPath, root);
+        var relative = Path.GetRelativePath(root, path);
+        if (Path.IsPathRooted(relative) || relative == "." || relative == ".."
+            || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            throw new UnauthorizedAccessException("File paths must be inside the authenticated user's MCP file workspace.");
+        for (var current = path; ; current = Path.GetDirectoryName(current)!)
+        {
+            if ((File.Exists(current) || Directory.Exists(current))
+                && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                throw new UnauthorizedAccessException("Symbolic links and junctions are not allowed in MCP file workspaces.");
+            if (string.Equals(current, root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                break;
+        }
+        return path;
     }
 
     private async Task<JsonElement> SendJsonAsync(HttpMethod method, string path, string? bodyJson)
     {
         using var request = CreateRequest(method, path);
         if (!string.IsNullOrWhiteSpace(bodyJson)) request.Content = CreateJsonContent(bodyJson);
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, RequestCancellation);
         return await ReadResultAsync(response);
     }
 
@@ -312,6 +356,9 @@ public sealed class RagFlowClient
             throw new ArgumentException("Only relative RAGFlow /api/v1 paths are allowed.", nameof(relativePath));
         if (path.Contains("..", StringComparison.Ordinal) || path.Contains('\\') || path.Contains('\r') || path.Contains('\n') || path.Contains('#'))
             throw new ArgumentException("relativePath contains a prohibited sequence.", nameof(relativePath));
+        var route = Uri.UnescapeDataString(path.Split('?', 2)[0]);
+        if (route.Contains("..", StringComparison.Ordinal) || route.Contains('\\') || route.Contains('\r') || route.Contains('\n') || route.Contains('#'))
+            throw new ArgumentException("relativePath contains an encoded prohibited sequence.", nameof(relativePath));
         return path;
     }
 
@@ -343,9 +390,13 @@ public sealed class RagFlowClient
         var root = document.RootElement;
         if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("code", out var code))
         {
-            var parsed = code.ValueKind == JsonValueKind.Number && code.TryGetInt32(out var numericCode)
-                ? numericCode
-                : code.ValueKind == JsonValueKind.String && int.TryParse(code.GetString(), out numericCode) ? numericCode : 0;
+            int parsed;
+            if (code.ValueKind == JsonValueKind.Number && code.TryGetInt32(out var numericCode))
+                parsed = numericCode;
+            else if (code.ValueKind == JsonValueKind.String && int.TryParse(code.GetString(), out numericCode))
+                parsed = numericCode;
+            else
+                throw new JsonException("RAGFlow response contains an invalid error code.");
             if (parsed != 0)
             {
                 var message = root.TryGetProperty("message", out var value) ? value.GetString() : "Unknown RAGFlow error";
@@ -355,21 +406,21 @@ public sealed class RagFlowClient
         return root.Clone();
     }
 
-    private static async Task<byte[]> ReadLimitedBytesAsync(HttpContent content, long maxBytes)
+    private async Task<byte[]> ReadLimitedBytesAsync(HttpContent content, long maxBytes)
     {
         if (content.Headers.ContentLength > maxBytes)
             throw new InvalidOperationException($"RAGFlow response exceeds the configured {maxBytes} byte text limit.");
 
-        await using var source = await content.ReadAsStreamAsync();
+        await using var source = await content.ReadAsStreamAsync(RequestCancellation);
         using var destination = new MemoryStream();
         var buffer = new byte[81920];
         while (true)
         {
-            var read = await source.ReadAsync(buffer);
+            var read = await source.ReadAsync(buffer, RequestCancellation);
             if (read == 0) break;
             if (destination.Length + read > maxBytes)
                 throw new InvalidOperationException($"RAGFlow response exceeds the configured {maxBytes} byte text limit.");
-            await destination.WriteAsync(buffer.AsMemory(0, read));
+            await destination.WriteAsync(buffer.AsMemory(0, read), RequestCancellation);
         }
         return destination.ToArray();
     }

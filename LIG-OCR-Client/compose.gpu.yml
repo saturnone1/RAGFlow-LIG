@@ -1,0 +1,4 @@
+services:
+  ocr:
+    # DeepDOC GPU 선택 시에만 사용합니다. PaddleOCR-VL의 GPU 설정과는 별개입니다.
+    gpus: all

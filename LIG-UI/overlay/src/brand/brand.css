@@ -242,6 +242,19 @@ textarea {
   max-width: 560px;
 }
 
+.dark .lig-login-form-panel {
+  background: #0b1725;
+  color: #f8f9fa;
+}
+
+.dark .lig-login-form-panel .lig-login-mobile-brand {
+  color: #f8f9fa;
+}
+
+.dark .lig-login-copyright {
+  color: #b7c1cc;
+}
+
 .lig-login-mobile-brand {
   display: none;
 }
@@ -379,6 +392,22 @@ textarea {
 }
 
 @media (max-width: 560px) {
+  .lig-dataset-settings-form label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .lig-dataset-settings-form input,
+  .lig-dataset-settings-form textarea,
+  .lig-dataset-settings-form button {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .lig-dataset-settings-form p {
+    overflow-wrap: anywhere;
+  }
+
   .lig-login-mobile-brand {
     flex-direction: column;
     align-items: flex-start;

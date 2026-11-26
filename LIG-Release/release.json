@@ -1,0 +1,20 @@
+{
+  "version": "v1.0.0-lig.20261124-4",
+  "ragflow": "v1.0.0",
+  "platform": "linux/amd64",
+  "server": {
+    "ragflow": "lig/ragflow-ui:v1.0.0-lig.20261124-4",
+    "mcp": "lig/ragflow-mcp:v1.0.0-lig.20261124-3",
+    "mysql": "mysql:8.0.40",
+    "kvrocks": "apache/kvrocks:2.16.0",
+    "nats": "nats:2.14.2",
+    "minio": "pgsty/minio:RELEASE.2026-03-25T00-00-00Z",
+    "infinity": "infiniflow/infinity:v0.7.5-x64-v3"
+  },
+  "client": {
+    "runner": "lig/ocr-client-runner:v1.0.0-lig.20261124-4",
+    "deepdoc": "lig/ocr-client-deepdoc:v1.0.0-lig.20261124-4",
+    "vlm": "lig/paddleocr-vl-vlm:1.6-2",
+    "pipeline": "lig/paddleocr-vl-pipeline-cpu:1.6-1"
+  }
+}
