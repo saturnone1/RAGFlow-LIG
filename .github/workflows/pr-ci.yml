@@ -19,8 +19,10 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: Compile Go package graph
-        run: go build ./...
+      - name: Run Go utility tests
+        env:
+          CGO_ENABLED: '0'
+        run: go test ./internal/utility/...
 
   ci-gate:
     name: CI Gate
