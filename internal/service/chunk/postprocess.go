@@ -252,7 +252,7 @@ func ProjectEngineRowToChunk(row map[string]any) map[string]any {
 func componentInputField(key string) bool {
 	switch key {
 	case "id", "docnm_kwd", "doc_type_kwd", "img_id",
-		"summary", "important_tks", "question_tks", "content_ltks", "content_sm_ltks",
+		"summary", "extra", "important_tks", "question_tks", "content_ltks", "content_sm_ltks",
 		"title_tks", "title_sm_tks":
 		return true
 	}
@@ -612,7 +612,7 @@ func isDerivedColumn(key string) bool {
 	switch key {
 	case "content_ltks", "content_sm_ltks", "title_tks", "title_sm_tks",
 		"important_tks", "question_tks", "summary", "important_kwd", "question_kwd",
-		common.TAG_FLD:
+		"extra", common.TAG_FLD:
 		return true
 	}
 	return common.IsVectorColumn(key)
