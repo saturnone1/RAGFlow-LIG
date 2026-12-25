@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"ragflow/internal/common"
 )
@@ -22,6 +23,7 @@ type paddleHTTPOptions struct {
 	endpoint        string
 	token           string
 	algorithm       string
+	timeout         time.Duration
 	inputMode       string
 	format          string
 	dpi             float64
@@ -218,6 +220,9 @@ func (p *PaddleOCRLocalModel) httpOptions(api *APIConfig, ocr *OCRConfig, model 
 	if ocr != nil && strings.TrimSpace(ocr.Algorithm) != "" {
 		options.algorithm = strings.TrimSpace(ocr.Algorithm)
 	}
+	if ocr != nil && ocr.Timeout > 0 {
+		options.timeout = ocr.Timeout
+	}
 	if options.algorithm == "" {
 		options.algorithm = "PaddleOCR"
 		if model != nil {
@@ -289,7 +294,7 @@ func paddleHTTPTransportError(ctx context.Context, endpoint string, err error) e
 }
 
 func (p *PaddleOCRLocalModel) postHTTP(ctx context.Context, data []byte, fileType int, options paddleHTTPOptions) (*OCRFileResponse, error) {
-	ctx, cancel := context.WithTimeout(ctx, longOpCallTimeout)
+	ctx, cancel := context.WithTimeout(ctx, paddleOCRCallTimeout(&OCRConfig{Timeout: options.timeout}))
 	defer cancel()
 	ctx = common.WithProviderMetadataOnly(ctx)
 	var body bytes.Buffer
@@ -342,7 +347,12 @@ func (p *PaddleOCRLocalModel) postHTTP(ctx context.Context, data []byte, fileTyp
 	if options.token != "" {
 		request.Header.Set("Authorization", "Bearer "+options.token)
 	}
+	// The service answers only when OCR is done, so a configured timeout must
+	// not be cut short by the shared client's response-header timeout.
 	client := *p.baseModel.httpClient
+	if options.timeout > 0 {
+		client = *common.GetSchemeSafeLongCallHTTPClient()
+	}
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	response, err := client.Do(request)
 	label := paddleEndpointLabel(options.endpoint)

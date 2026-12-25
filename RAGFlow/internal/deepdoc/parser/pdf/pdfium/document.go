@@ -23,9 +23,9 @@ import (
 	"ragflow/internal/deepdoc/parser/pdf/pdfsync"
 )
 
-// Document owns one open PDF for page selection and rendering. Close releases
+// Source owns one open PDF for page selection and rendering. Close releases
 // its native document and input buffer. Operations share the pdfsync lock.
-type Document struct {
+type Source struct {
 	document C.FPDF_DOCUMENT
 	input    unsafe.Pointer
 	count    int
@@ -33,7 +33,7 @@ type Document struct {
 
 // Open loads unencrypted PDF bytes once. The caller must Close the document.
 // PreparePDF handles standard password protection before this boundary.
-func Open(ctx context.Context, data []byte) (document *Document, err error) {
+func Open(ctx context.Context, data []byte) (document *Source, err error) {
 	if len(data) == 0 {
 		return nil, ErrInvalidPDF
 	}
@@ -61,16 +61,16 @@ func Open(ctx context.Context, data []byte) (document *Document, err error) {
 			}
 			return
 		}
-		document = &Document{document: handle, input: input, count: count}
+		document = &Source{document: handle, input: input, count: count}
 	})
 	return document, err
 }
 
-func (s *Document) PageCount() int { return s.count }
+func (s *Source) PageCount() int { return s.count }
 
 // Extract takes zero-based page indexes and preserves their order, including
 // repeated pages. The returned PDF is independent of the source lifetime.
-func (s *Document) Extract(ctx context.Context, pages []int) (data []byte, err error) {
+func (s *Source) Extract(ctx context.Context, pages []int) (data []byte, err error) {
 	if len(pages) == 0 {
 		return nil, errors.New("PDF page selection is empty")
 	}
@@ -118,7 +118,7 @@ func (s *Document) Extract(ctx context.Context, pages []int) (data []byte, err e
 	return data, err
 }
 
-func (s *Document) Close() {
+func (s *Source) Close() {
 	if s == nil {
 		return
 	}

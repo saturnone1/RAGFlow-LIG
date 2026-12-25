@@ -16,12 +16,11 @@
 
 import dayjs, { type ConfigType } from 'dayjs';
 
-export function formatDate(date: ConfigType, format?: string) {
-  const thisFormat = format || 'DD/MM/YYYY HH:mm:ss';
+export function formatDate(date: ConfigType) {
   if (!date) {
     return '';
   }
-  return dayjs(date).format(thisFormat);
+  return dayjs(date).format('YYYY-MM-DD HH:mm:ss');
 }
 
 export function formatTime(date: ConfigType) {
@@ -47,7 +46,7 @@ export function formatPureDate(date: ConfigType) {
   if (!date) {
     return '';
   }
-  return dayjs(date).format('DD/MM/YYYY');
+  return dayjs(date).format('YYYY-MM-DD');
 }
 
 export function formatStandardDate(date: ConfigType) {
@@ -66,13 +65,6 @@ export function formatIsoDateTime(timestamp_ms: number): string {
     return '';
   }
   return dayjs(timestamp_ms).format('YYYY-MM-DDTHH:mm:ssZ');
-}
-
-export function formatDateToLocal(date: ConfigType) {
-  if (!date) {
-    return '';
-  }
-  return dayjs(date).format('DD/MM/YYYY HH:mm:ss');
 }
 
 export function formatSecondsToHumanReadable(seconds: number): string {

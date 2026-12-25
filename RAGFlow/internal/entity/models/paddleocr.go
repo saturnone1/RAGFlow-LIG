@@ -112,6 +112,14 @@ func (p *PaddleOCRModel) OCRFile(ctx context.Context, modelName *string, content
 		return nil, err
 	}
 
+	model := ""
+	if modelName != nil {
+		model = strings.TrimSpace(*modelName)
+	}
+	if model == "" {
+		return nil, fmt.Errorf("PaddleOCR requires a non-empty model name")
+	}
+
 	apiConfig = paddleOCRResolvedAPIConfig(apiConfig)
 
 	if (content == nil || len(content) == 0) && (fileURL == nil || *fileURL == "") {
@@ -132,7 +140,7 @@ func (p *PaddleOCRModel) OCRFile(ctx context.Context, modelName *string, content
 
 	// One generous deadline bounds the whole OCR operation (submit + poll +
 	// result download), so the poll loop below can no longer spin forever.
-	ctx, cancel := context.WithTimeout(ctx, longOpCallTimeout)
+	ctx, cancel := context.WithTimeout(ctx, paddleOCRCallTimeout(ocrConfig))
 	defer cancel()
 	httpClient := *p.baseModel.httpClient
 	httpClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
@@ -142,7 +150,7 @@ func (p *PaddleOCRModel) OCRFile(ctx context.Context, modelName *string, content
 	if fileURL != nil && strings.HasPrefix(*fileURL, "http") {
 		reqData := map[string]interface{}{
 			"fileUrl":         *fileURL,
-			"model":           *modelName,
+			"model":           model,
 			"optionalPayload": optionalPayload,
 		}
 		jsonData, err := json.Marshal(reqData)
@@ -158,7 +166,7 @@ func (p *PaddleOCRModel) OCRFile(ctx context.Context, modelName *string, content
 		body := &bytes.Buffer{}
 		writer := multipart.NewWriter(body)
 
-		_ = writer.WriteField("model", *modelName)
+		_ = writer.WriteField("model", model)
 		_ = writer.WriteField("optionalPayload", string(optBytes))
 
 		part, err := writer.CreateFormFile("file", ocrUploadFilename(content))
@@ -183,7 +191,7 @@ func (p *PaddleOCRModel) OCRFile(ctx context.Context, modelName *string, content
 	common.Info("paddleocr submit: sending job",
 		zap.String("driver", p.Name()),
 		zap.String("url", paddleEndpointLabel(url)),
-		zap.String("model", *modelName),
+		zap.String("model", model),
 		zap.Int("content_bytes", len(content)),
 		zap.Bool("by_url", fileURL != nil && strings.HasPrefix(*fileURL, "http")))
 
@@ -393,90 +401,6 @@ func (p *PaddleOCRModel) ListTasks(ctx context.Context, apiConfig *APIConfig) ([
 
 func (p *PaddleOCRModel) ShowTask(ctx context.Context, taskID string, apiConfig *APIConfig) (*TaskResponse, error) {
 	return nil, fmt.Errorf("%s: no such method: ShowTask", p.Name())
-}
-
-// paddleOCRConfigFromAPIKey reads endpoint, token and algorithm from stored
-// provider settings. Both OCR protocols share the same settings decoder.
-func paddleOCRConfigFromAPIKey(apiKey string) (baseURL, accessToken, algorithm string) {
-	if strings.TrimSpace(apiKey) == "" {
-		return "", "", ""
-	}
-	raw, err := paddleOCRConfigValues(apiKey)
-	if err != nil {
-		return "", "", ""
-	}
-	get := func(key string) string {
-		var value string
-		_ = json.Unmarshal(raw[key], &value)
-		return strings.TrimSpace(value)
-	}
-	baseURL = get("paddleocr_base_url")
-	if baseURL == "" {
-		baseURL = get("paddleocr_api_url")
-	}
-	return baseURL, get("paddleocr_access_token"), get("paddleocr_algorithm")
-}
-
-// paddleOCRResolvedAPIConfig resolves the wire config for the PaddleOCR
-// drivers: the bearer token comes from the api_key JSON payload when present,
-// and the base url falls back from the instance field through the payload to
-// the PADDLEOCR_BASE_URL / PADDLEOCR_API_URL env vars. A plain-text api_key
-// passes through untouched; an empty base url is left for the driver's catalog
-// default.
-func paddleOCRResolvedAPIConfig(apiConfig *APIConfig) *APIConfig {
-	if apiConfig == nil {
-		return nil
-	}
-	apiKey := ""
-	if apiConfig.ApiKey != nil {
-		apiKey = *apiConfig.ApiKey
-	}
-	baseURL := ""
-	if apiConfig.BaseURL != nil {
-		baseURL = strings.TrimSpace(*apiConfig.BaseURL)
-	}
-	keyBaseURL, keyAccessToken, _ := paddleOCRConfigFromAPIKey(apiKey)
-	if keyAccessToken != "" {
-		apiKey = keyAccessToken
-	} else if values, err := paddleOCRConfigValues(apiKey); err == nil {
-		apiKey = ""
-		_ = json.Unmarshal(values["api_key"], &apiKey)
-	}
-	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(apiKey)), "bearer ") {
-		apiKey = strings.TrimSpace(strings.TrimSpace(apiKey)[7:])
-	}
-	if baseURL == "" {
-		baseURL = keyBaseURL
-	}
-	if baseURL == "" {
-		baseURL = strings.TrimSpace(common.GetEnv(common.EnvPaddleOCRBaseUrl))
-	}
-	if baseURL == "" {
-		baseURL = strings.TrimSpace(common.GetEnv(common.EnvPaddleOCRAPIURL))
-	}
-	return &APIConfig{ApiKey: &apiKey, Region: apiConfig.Region, BaseURL: &baseURL}
-}
-
-// paddleOCRAlgorithm resolves the OCR algorithm the drivers advertise: an
-// explicit OCRConfig override (parser setup) wins, then the api_key payload,
-// then the PADDLEOCR_ALGORITHM env var, then the PaddleOCR-VL default.
-func paddleOCRAlgorithm(ocrConfig *OCRConfig, apiConfig *APIConfig) string {
-	if ocrConfig != nil {
-		if algorithm := strings.TrimSpace(ocrConfig.Algorithm); algorithm != "" {
-			return algorithm
-		}
-	}
-	apiKey := ""
-	if apiConfig != nil && apiConfig.ApiKey != nil {
-		apiKey = *apiConfig.ApiKey
-	}
-	if _, _, algorithm := paddleOCRConfigFromAPIKey(apiKey); strings.TrimSpace(algorithm) != "" {
-		return strings.TrimSpace(algorithm)
-	}
-	if algorithm := strings.TrimSpace(common.GetEnv(common.EnvPaddleOCRAlgorithm)); algorithm != "" {
-		return algorithm
-	}
-	return "PaddleOCR-VL"
 }
 
 func (p *PaddleOCRModel) Decide(ctx context.Context, modelName *string, request *DecideRequest, apiConfig *APIConfig, modelUsage *common.ModelUsage) (*DecideResponse, error) {

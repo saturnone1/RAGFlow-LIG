@@ -32,7 +32,6 @@ export const SavedProviderConfigFields = [
   'mineru_output_dir',
   'mineru_server_url',
   'opendataloader_apiserver',
-  'paddleocr_algorithm',
   'paddleocr_api_url',
   'paddleocr_endpoint_mode',
   'paddleocr_input_mode',
@@ -43,6 +42,8 @@ export const SavedProviderConfigFields = [
   'paddleocr_response_format',
   'paddleocr_file_field',
   'provider_order',
+  'unlimited_ocr_apiserver',
+  'unlimited_ocr_server_url',
 ] as const;
 
 export const SavedProviderConfigFieldSet = new Set<string>(

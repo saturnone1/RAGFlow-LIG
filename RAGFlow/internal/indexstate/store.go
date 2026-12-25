@@ -101,6 +101,30 @@ func lockDataset(ctx context.Context, tx *gorm.DB, id string) (*entity.Knowledge
 	return &kb, nil
 }
 
+// lockDatasets locks every dataset in ids with one read, in id order, so a
+// batch mutation costs a single dataset query instead of one per dataset.
+func lockDatasets(ctx context.Context, tx *gorm.DB, ids []string) (map[string]*entity.Knowledgebase, error) {
+	if err := tx.WithContext(ctx).Model(&entity.Knowledgebase{}).Where("id IN ?", ids).
+		UpdateColumn("index_generation", gorm.Expr("index_generation")).Error; err != nil {
+		return nil, err
+	}
+	var rows []entity.Knowledgebase
+	if err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("id IN ? AND status = ?", ids, string(entity.StatusValid)).Order("id").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	locked := make(map[string]*entity.Knowledgebase, len(rows))
+	for i := range rows {
+		locked[rows[i].ID] = &rows[i]
+	}
+	for _, id := range ids {
+		if locked[id] == nil {
+			return nil, gorm.ErrRecordNotFound
+		}
+	}
+	return locked, nil
+}
+
 func active(ctx context.Context, db *gorm.DB, datasetID string) (*entity.EmbeddingMigration, error) {
 	var job entity.EmbeddingMigration
 	err := db.WithContext(ctx).Where("active_dataset_id = ?", datasetID).Take(&job).Error

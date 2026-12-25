@@ -35,8 +35,6 @@ const {
   patchInstanceModel,
   deleteInstanceModels,
   updateProviderInstance,
-  aimlapiAuthorizeStart,
-  aimlapiAuthorizePoll,
 } = api;
 
 const methods = {
@@ -117,14 +115,6 @@ const methods = {
     url: updateProviderInstance,
     method: 'put',
     timeout: 0,
-  },
-  aimlapiAuthorizeStart: {
-    url: aimlapiAuthorizeStart,
-    method: 'post',
-  },
-  aimlapiAuthorizePoll: {
-    url: aimlapiAuthorizePoll,
-    method: 'post',
   },
 } as const;
 

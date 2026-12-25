@@ -1,8 +1,9 @@
 import { supportsSourceLocate } from '../source-locate';
 
 describe('supportsSourceLocate', () => {
-  it('accepts pdf, docx and excel extensions case-insensitively', () => {
+  it('accepts supported document extensions case-insensitively', () => {
     expect(supportsSourceLocate('pdf')).toBe(true);
+    expect(supportsSourceLocate('docx')).toBe(true);
     expect(supportsSourceLocate('XLSX')).toBe(true);
     expect(supportsSourceLocate('xls')).toBe(true);
     expect(supportsSourceLocate('DOCX')).toBe(true);

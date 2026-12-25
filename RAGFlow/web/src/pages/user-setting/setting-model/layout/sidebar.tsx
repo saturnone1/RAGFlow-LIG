@@ -20,6 +20,12 @@ import {
   useFetchAddedProviders,
   useFetchAvailableProviders,
 } from '@/hooks/use-llm-request';
+import { useShowModelGroupsEntry } from '@/ee/hooks/use-show-model-groups-entry';
+import { useVisibleRoleIntegrationItems } from '@/ee/hooks/use-visible-role-integration-items';
+import {
+  MODEL_TYPE_ALL,
+  ModelTypeFilter,
+} from '@/pages/user-setting/setting-model/model-type-filter';
 import { cn } from '@/lib/utils';
 import { ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -28,9 +34,10 @@ import { useTranslation } from 'react-i18next';
 /**
  * Sidebar selection type for the right pane.
  * - 'default': show the system default models view.
+ * - 'model-groups': enterprise only; show the model groups view.
  * - any string: a provider (LLM factory) name; show its instance list.
  */
-export type SidebarSelection = 'default' | string;
+export type SidebarSelection = 'default' | 'model-groups' | string;
 
 interface SidebarProps {
   selection: SidebarSelection;
@@ -52,12 +59,19 @@ interface SidebarProps {
  */
 export function Sidebar({ selection, onSelect }: SidebarProps) {
   const { t } = useTranslation();
+  const showModelGroups = useShowModelGroupsEntry();
+  const [modelType, setModelType] = useState<string>(MODEL_TYPE_ALL);
   const {
-    data: providers,
+    data: availableProviders,
     loading,
     isError,
     refetch,
   } = useFetchAvailableProviders();
+  const providers = useVisibleRoleIntegrationItems(
+    'model_provider',
+    availableProviders,
+    (provider) => [provider.name],
+  );
   const {
     data: addedProviders,
     isError: addedError,
@@ -77,21 +91,24 @@ export function Sidebar({ selection, onSelect }: SidebarProps) {
 
   const filteredProviders = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = q
+    let list = q
       ? providers.filter((p) => p.name.toLowerCase().includes(q))
       : providers;
+    if (modelType !== MODEL_TYPE_ALL) {
+      list = list.filter((p) => p.model_types?.includes(modelType));
+    }
     // Stable partition: added providers first, then unadded.
     const added = list.filter((p) => addedSet.has(p.name));
     const others = list.filter((p) => !addedSet.has(p.name));
     return [...added, ...others];
-  }, [providers, search, addedSet]);
+  }, [providers, search, addedSet, modelType]);
 
   return (
     <div className="flex flex-col gap-3 py-4 text-text-primary">
       <button
         type="button"
         className={cn(
-          'flex items-center justify-between px-3 py-2 rounded-md text-sm transition-colors border border-border-button',
+          'flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-colors border border-border-button',
           selection === 'default'
             ? 'bg-bg-input text-text-primary'
             : 'text-text-secondary hover:bg-bg-input hover:text-text-primary',
@@ -103,8 +120,34 @@ export function Sidebar({ selection, onSelect }: SidebarProps) {
         <ChevronRight className="size-4" />
       </button>
 
-      <div className="text-base font-medium text-text-primary px-1">
-        {t('setting.availableModels')}
+      {showModelGroups && (
+        <button
+          type="button"
+          className={cn(
+            'flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-colors border border-border-button',
+            selection === 'model-groups'
+              ? 'bg-bg-input text-text-primary'
+              : 'text-text-secondary hover:bg-bg-input hover:text-text-primary',
+          )}
+          onClick={() => onSelect('model-groups')}
+          data-testid="sidebar-model-groups"
+        >
+          <span className="font-medium">
+            {t('setting.modelGroupPage.title')}
+          </span>
+          <ChevronRight className="size-4" />
+        </button>
+      )}
+
+      <div className="flex items-center justify-between gap-2 px-1 mt-5">
+        <span className="truncate whitespace-nowrap text-base font-medium text-text-primary">
+          {t('setting.availableModels')}
+        </span>
+        <ModelTypeFilter
+          providers={providers}
+          value={modelType}
+          onChange={setModelType}
+        />
       </div>
 
       <SearchInput
@@ -141,7 +184,7 @@ export function Sidebar({ selection, onSelect }: SidebarProps) {
               onClick={() => onSelect(provider.name)}
               data-testid={`sidebar-provider-${provider.name}`}
               className={cn(
-                'flex items-center gap-3 px-3 py-2 rounded-md text-left transition-colors',
+                'flex items-center gap-3 px-3 py-2 rounded-xl text-left transition-colors',
                 isActive
                   ? 'bg-bg-input text-text-primary'
                   : 'text-text-secondary hover:bg-bg-input hover:text-text-primary',
@@ -175,3 +218,11 @@ export function Sidebar({ selection, onSelect }: SidebarProps) {
 }
 
 export default Sidebar;
+
+/*
+ * ENTERPRISE OVERLAY (kept upstream-merge friendly):
+ * - `SidebarSelection` gained the 'model-groups' value.
+ * - A "Model Group" entry (gated by `useShowModelGroupsEntry`, a stub that
+ *   returns false in open source) is rendered between "Default models" and
+ *   "Available models" per the model-group design.
+ */

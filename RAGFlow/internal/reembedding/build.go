@@ -6,12 +6,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"hash"
 	"math"
 	"regexp"
 	"strings"
 
+	"ragflow/internal/common"
 	"ragflow/internal/engine/types"
 	"ragflow/internal/entity"
 	"ragflow/internal/indexstate"
@@ -170,7 +170,7 @@ func validateVectors(rows []map[string]any, dimension int) error {
 				continue
 			}
 			fields++
-			if key != fmt.Sprintf("q_%d_vec", dimension) {
+			if key != common.VectorColumnName(dimension) {
 				return errors.New("vector field dimension mismatch")
 			}
 			values, ok := value.([]float64)

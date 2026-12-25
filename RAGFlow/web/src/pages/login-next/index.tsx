@@ -1,10 +1,10 @@
 import { useAuth } from '@/hooks/auth-hooks';
+import { useNavigatePage } from '@/hooks/logic-hooks/navigate-hooks';
 import { useLogin, useRegister } from '@/hooks/use-login-request';
 import { useSystemConfig } from '@/hooks/use-system-request';
 import { rsaPsw } from '@/utils';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
 
 import { BrandLoginShell } from '@/brand/brand-login-shell';
 import { Button, ButtonLoading } from '@/components/ui/button';
@@ -23,6 +23,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 import { NICKNAME_PATTERN } from '../user-setting/profile/constants';
+import { LanguageSwitch } from './language-switch';
 
 type LoginFormContentProps = {
   title: string;
@@ -164,36 +165,26 @@ function LoginFormContent({
           </form>
         </Form>
 
-        {title === 'login' && registerEnabled && (
-          <div className="mt-10 text-right">
-            <p className="text-text-disabled text-sm">
-              {t('signInTip')}
+        <div className="mt-10 flex items-center justify-between gap-4">
+          <LanguageSwitch />
+          {(title === 'register' || (title === 'login' && registerEnabled)) && (
+            <p className="min-w-0 text-right text-text-disabled text-sm">
+              {title === 'login' ? t('signInTip') : t('signUpTip')}
               <Button
-                data-testid="auth-toggle-register"
+                data-testid={
+                  title === 'login'
+                    ? 'auth-toggle-register'
+                    : 'auth-toggle-login'
+                }
                 variant={'transparent'}
                 onClick={changeTitle}
                 className="text-accent-primary/90 hover:text-accent-primary hover:bg-transparent font-medium border-none transition-colors duration-200"
               >
-                {t('signUp')}
+                {title === 'login' ? t('signUp') : t('login')}
               </Button>
             </p>
-          </div>
-        )}
-        {title === 'register' && (
-          <div className="mt-10 text-right">
-            <p className="text-text-disabled text-sm">
-              {t('signUpTip')}
-              <Button
-                data-testid="auth-toggle-login"
-                variant={'transparent'}
-                onClick={changeTitle}
-                className="text-accent-primary/90 hover:text-accent-primary hover:bg-transparent font-medium border-none transition-colors duration-200"
-              >
-                {t('login')}
-              </Button>
-            </p>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
@@ -201,7 +192,7 @@ function LoginFormContent({
 
 const Login = () => {
   const [title, setTitle] = useState('login');
-  const navigate = useNavigate();
+  const { navigateToHome } = useNavigatePage();
   const { login, loading: signLoading } = useLogin();
   const { register, loading: registerLoading } = useRegister();
   const { t } = useTranslation('translation', { keyPrefix: 'login' });
@@ -217,13 +208,13 @@ const Login = () => {
   const { isLogin } = useAuth();
   useEffect(() => {
     if (isLogin) {
-      navigate('/');
+      navigateToHome();
     }
-  }, [isLogin, navigate]);
+  }, [isLogin, navigateToHome]);
 
   const FormSchema = z
     .object({
-      nickname: z.string().optional(),
+      nickname: z.string(),
       email: z
         .string()
         .email()
@@ -277,7 +268,7 @@ const Login = () => {
           password: rsaPassWord,
         });
         if (code === 0) {
-          navigate('/');
+          navigateToHome();
         }
       } else {
         const code = await register({

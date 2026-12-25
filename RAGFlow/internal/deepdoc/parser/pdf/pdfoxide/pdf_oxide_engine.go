@@ -34,7 +34,7 @@ type Engine struct {
 	rawData []byte
 
 	mu         sync.Mutex
-	renderer   *pdfium.Document
+	renderer   *pdfium.Source
 	closed     bool
 	directives map[int]pageDirectives
 	// pageDims caches the page sizes pdfium has reported so far; dimsAttempted
