@@ -10,3 +10,6 @@ LIG-Deployment/tls/
 LIG-OCR-Client/state/
 LIG-OCR-Client/.env
 LIG-Deployment/tls-new/
+
+# Bundles and build outputs
+/dist/
