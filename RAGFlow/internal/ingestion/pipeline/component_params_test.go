@@ -83,22 +83,23 @@ func TestExtractAllComponentParams(t *testing.T) {
 	if parser.ComponentName != "Parser" {
 		t.Errorf("Parser.ComponentName = %q, want %q", parser.ComponentName, "Parser")
 	}
-	// ParamsDefaults must contain "setups", must NOT contain "outputs".
-	if _, ok := parser.ParamsDefaults["setups"]; !ok {
-		t.Errorf("Parser.ParamsDefaults missing key %q", "setups")
+	// ParamsDefaults must be flat: file families at the top level, with the
+	// legacy nested "setups" group lifted and "outputs" excluded.
+	if _, ok := parser.ParamsDefaults["setups"]; ok {
+		t.Errorf("Parser.ParamsDefaults should NOT contain %q (flattened)", "setups")
 	}
 	if _, ok := parser.ParamsDefaults["outputs"]; ok {
 		t.Errorf("Parser.ParamsDefaults should NOT contain %q (excluded)", "outputs")
 	}
-	if setups, ok := parser.ParamsDefaults["setups"].(map[string]any); !ok {
-		t.Errorf("Parser.ParamsDefaults[\"setups\"] is not a map: %T", parser.ParamsDefaults["setups"])
-	} else {
-		if _, ok := setups["pdf"]; !ok {
-			t.Errorf("Parser setups missing key %q", "pdf")
-		}
-		if _, ok := setups["spreadsheet"]; !ok {
-			t.Errorf("Parser setups missing key %q", "spreadsheet")
-		}
+	pdf, ok := parser.ParamsDefaults["pdf"].(map[string]any)
+	if !ok {
+		t.Fatalf("Parser.ParamsDefaults[\"pdf\"] is not a map: %T", parser.ParamsDefaults["pdf"])
+	}
+	if pdf["parse_method"] != "deepdoc" {
+		t.Errorf("Parser pdf parse_method = %v, want deepdoc", pdf["parse_method"])
+	}
+	if _, ok := parser.ParamsDefaults["spreadsheet"]; !ok {
+		t.Errorf("Parser ParamsDefaults missing key %q", "spreadsheet")
 	}
 
 	// --- Tokenizer ---
@@ -129,6 +130,42 @@ func TestExtractAllComponentParams(t *testing.T) {
 	}
 }
 
+func TestExtractAllComponentParams_ParserFlatSetupsPassThrough(t *testing.T) {
+	// A canvas saved by the Go frontend already stores the Parser params in
+	// the flat shape; extraction must pass them through unchanged.
+	dsl := map[string]any{
+		"components": map[string]any{
+			"Parser:Flat": map[string]any{
+				"obj": map[string]any{
+					"component_name": "Parser",
+					"params": map[string]any{
+						"outputs": map[string]any{},
+						"pdf":     map[string]any{"parse_method": "deepdoc"},
+					},
+				},
+			},
+		},
+	}
+	dslJSON, err := json.Marshal(dsl)
+	if err != nil {
+		t.Fatalf("marshal fixture: %v", err)
+	}
+	schemas, err := ExtractAllComponentParams(dslJSON)
+	if err != nil {
+		t.Fatalf("ExtractAllComponentParams: %v", err)
+	}
+	if len(schemas) != 1 {
+		t.Fatalf("expected 1 component, got %d", len(schemas))
+	}
+	params := schemas[0].ParamsDefaults
+	if _, ok := params["pdf"]; !ok {
+		t.Error("flat pdf family missing from ParamsDefaults")
+	}
+	if _, ok := params["setups"]; ok {
+		t.Error("flat params must not gain a \"setups\" key")
+	}
+}
+
 func TestExtractAllComponentParams_EmptyDSL(t *testing.T) {
 	dsl := map[string]any{
 		"components": map[string]any{},
@@ -156,6 +193,20 @@ func TestExtractAllComponentParams_MissingComponents(t *testing.T) {
 	_, err := ExtractAllComponentParams(dslJSON)
 	if err == nil {
 		t.Error("expected error for DSL missing components")
+	}
+}
+
+func TestExtractAllComponentParams_RejectsUnscopedComponentIDs(t *testing.T) {
+	for _, id := range []string{"Extractor", "extractor_0", "parser_0"} {
+		dslJSON := []byte(`{"components":{"` + id + `":{"obj":{"component_name":"Extractor","params":{}}}}}`)
+		if _, err := ExtractAllComponentParams(dslJSON); err == nil {
+			t.Errorf("ExtractAllComponentParams(%q) expected error for unscoped component ID", id)
+		}
+	}
+	// File is the one bare component ID used by built-in ingestion templates.
+	dslJSON := []byte(`{"components":{"File":{"obj":{"component_name":"File","params":{}}}}}`)
+	if _, err := ExtractAllComponentParams(dslJSON); err != nil {
+		t.Fatalf("ExtractAllComponentParams(File): %v", err)
 	}
 }
 

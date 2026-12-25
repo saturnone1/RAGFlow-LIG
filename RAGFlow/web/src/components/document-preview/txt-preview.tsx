@@ -16,71 +16,79 @@
 
 import message from '@/components/ui/message';
 import { Spin } from '@/components/ui/spin';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 import { decodeBlobText } from '@/utils/file-util';
 import classNames from 'classnames';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+
+// Business errors come back as HTTP 200 JSON bodies (e.g.
+// {"code":102,"message":"document not found"}). Detect that shape and
+// surface the message instead of painting raw JSON as file content.
+const extractBusinessError = (text: string): string | null => {
+  try {
+    const parsed = JSON.parse(text) as {
+      code?: unknown;
+      message?: unknown;
+    };
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      typeof parsed.code === 'number' &&
+      parsed.code !== 0 &&
+      typeof parsed.message === 'string'
+    ) {
+      return parsed.message;
+    }
+  } catch {
+    // Plain text document content.
+  }
+  return null;
+};
 
 type TxtPreviewerProps = { className?: string; url: string };
 export const TxtPreviewer = ({ className, url }: TxtPreviewerProps) => {
-  // const url = useGetDocumentUrl();
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<string>('');
 
-  // Business errors come back as HTTP 200 JSON bodies (e.g.
-  // {"code":102,"message":"document not found"}). Detect that shape and
-  // surface the message instead of painting raw JSON as file content.
-  const extractBusinessError = (text: string): string | null => {
-    try {
-      const parsed = JSON.parse(text) as {
-        code?: unknown;
-        message?: unknown;
-      };
-      if (
-        parsed &&
-        typeof parsed === 'object' &&
-        typeof parsed.code === 'number' &&
-        parsed.code !== 0 &&
-        typeof parsed.message === 'string'
-      ) {
-        return parsed.message;
-      }
-    } catch {
-      // Plain text document content.
-    }
-    return null;
-  };
-
-  const fetchTxt = async () => {
-    setLoading(true);
-    const res = await request(url, {
-      method: 'GET',
-      responseType: 'blob',
-      onError: (err: any) => {
-        message.error('Failed to load file');
-        console.error('Error loading file:', err);
-      },
-    });
-    // Handles UTF-8/UTF-16 (BOM) as well as GB2312/GBK files
-    const text = await decodeBlobText(res.data);
-    const businessError = extractBusinessError(text);
-    if (businessError) {
-      message.error(businessError);
+  const fetchTxt = useCallback(
+    async (signal: AbortSignal) => {
+      setLoading(true);
       setData('');
-      setLoading(false);
-      return;
-    }
-    setData(text);
-    setLoading(false);
-  };
+      try {
+        const res = await request(url, {
+          method: 'GET',
+          responseType: 'blob',
+          signal,
+        });
+        // Handles UTF-8/UTF-16 (BOM) as well as GB2312/GBK files
+        const text = await decodeBlobText(res.data);
+        if (signal.aborted) return;
+        const businessError = extractBusinessError(text);
+        if (businessError) {
+          message.error(businessError);
+          setData('');
+          setLoading(false);
+          return;
+        }
+        setData(text);
+      } catch {
+        if (!signal.aborted) message.error('Failed to load file');
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    },
+    [url],
+  );
   useEffect(() => {
+    const controller = new AbortController();
     if (url) {
-      fetchTxt();
+      void fetchTxt(controller.signal);
     } else {
       setLoading(false);
       setData('');
     }
-  }, [url]);
+    return () => controller.abort();
+  }, [url, fetchTxt]);
   return (
     <div
       className={classNames(

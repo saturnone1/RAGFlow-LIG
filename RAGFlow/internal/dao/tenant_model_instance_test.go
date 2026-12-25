@@ -2,13 +2,51 @@ package dao
 
 import (
 	"slices"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
+	"gorm.io/gorm/schema"
 
 	"ragflow/internal/entity"
 )
+
+func TestTenantModelInstanceLongAPIKey(t *testing.T) {
+	parsed, err := schema.Parse(&entity.TenantModelInstance{}, &sync.Map{}, schema.NamingStrategy{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	field := parsed.LookUpField("api_key")
+	if field == nil || field.DataType != "text" || field.Size != 0 {
+		t.Fatal("API credentials must use text storage, not a bounded varchar")
+	}
+	db := setupTenantModelInstanceDAOTestDB(t)
+	dao := NewTenantModelInstanceDAO()
+	key := "public-test-only." + strings.Repeat("long-jwt-segment", 2048)
+	instance := &entity.TenantModelInstance{ID: "long-key", InstanceName: "long-key", ProviderID: "fixture", APIKey: key}
+	if err := dao.Create(t.Context(), db, instance); err != nil {
+		t.Fatal("long API key creation failed")
+	}
+	var stored entity.TenantModelInstance
+	if err := db.First(&stored, "id = ?", instance.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if stored.APIKey != key {
+		t.Fatal("API key was truncated during creation")
+	}
+	updated := key + ".updated"
+	if err := dao.UpdateByID(t.Context(), db, instance.ID, map[string]interface{}{"api_key": updated}); err != nil {
+		t.Fatal("long API key update failed")
+	}
+	if err := db.First(&stored, "id = ?", instance.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if stored.APIKey != updated {
+		t.Fatal("API key was truncated during update")
+	}
+}
 
 func setupTenantModelInstanceDAOTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
@@ -16,7 +54,7 @@ func setupTenantModelInstanceDAOTestDB(t *testing.T) *gorm.DB {
 	if err != nil {
 		t.Fatalf("failed to open sqlite: %v", err)
 	}
-	if err = db.AutoMigrate(&entity.TenantModelInstance{}); err != nil {
+	if err = db.AutoMigrate(&entity.TenantModelInstance{}, &entity.TenantModel{}, &entity.Knowledgebase{}, &entity.EmbeddingMigration{}); err != nil {
 		t.Fatalf("failed to migrate tenant_model_instance: %v", err)
 	}
 	return db
@@ -63,5 +101,42 @@ func TestTenantModelInstanceDAOGetAllInstancesByProviderIDOrdersByCreateTimeDesc
 		if names[i] != want[i] {
 			t.Fatalf("expected instance order %v, got %v", want, names)
 		}
+	}
+}
+
+func TestTenantModelInstanceDAOCreateUsesCallerTransaction(t *testing.T) {
+	db := setupTenantModelInstanceDAOTestDB(t)
+	dao := NewTenantModelInstanceDAO()
+	instance := &entity.TenantModelInstance{
+		ID: "transactional-instance", InstanceName: "transactional", ProviderID: "provider-1",
+		APIKey: "key", Status: "active", Extra: "{}",
+	}
+
+	tx := db.Begin()
+	if tx.Error != nil {
+		t.Fatalf("begin transaction: %v", tx.Error)
+	}
+	if err := dao.Create(t.Context(), tx, instance); err != nil {
+		t.Fatalf("create instance inside caller transaction: %v", err)
+	}
+	if err := tx.Rollback().Error; err != nil {
+		t.Fatalf("rollback caller transaction: %v", err)
+	}
+	var count int64
+	if err := db.Model(&entity.TenantModelInstance{}).Where("id = ?", instance.ID).Count(&count).Error; err != nil {
+		t.Fatalf("count created instances: %v", err)
+	}
+	if count != 0 {
+		t.Fatalf("instance count after rollback = %d, want 0", count)
+	}
+
+	if err := dao.Create(t.Context(), db, instance); err != nil {
+		t.Fatalf("create instance with DAO-managed transaction: %v", err)
+	}
+	if err := db.Model(&entity.TenantModelInstance{}).Where("id = ?", instance.ID).Count(&count).Error; err != nil {
+		t.Fatalf("count committed instances: %v", err)
+	}
+	if count != 1 {
+		t.Fatalf("instance count after DAO transaction = %d, want 1", count)
 	}
 }

@@ -26,31 +26,16 @@
             },
             "Parser:HipSignsRhyme": {
                 "downstream": [
-                    "TokenChunker:SixApplesFall"
+                    "GeneralChunker:SixApplesFall"
                 ],
                 "obj": {
                     "component_name": "Parser",
                     "params": {
-                        "outputs": {
-                            "html": {
-                                "type": "string",
-                                "value": ""
-                            },
-                            "json": {
-                                "type": "Array<object>",
-                                "value": []
-                            },
-                            "markdown": {
-                                "type": "string",
-                                "value": ""
-                            },
-                            "text": {
-                                "type": "string",
-                                "value": ""
-                            }
+                        "enable_vision_enhancement": false,
+                        "vlm": {
+                            "llm_id": ""
                         },
                         "doc": {
-                            "output_format": "json",
                             "preprocess": [
                                 "main_content"
                             ],
@@ -60,7 +45,6 @@
                         },
                         "docx": {
                             "flatten_media_to_text": false,
-                            "output_format": "json",
                             "preprocess": [
                                 "main_content"
                             ],
@@ -70,7 +54,6 @@
                             "vlm": {}
                         },
                         "html": {
-                            "output_format": "json",
                             "preprocess": [
                                 "main_content"
                             ],
@@ -81,7 +64,6 @@
                         },
                         "markdown": {
                             "flatten_media_to_text": false,
-                            "output_format": "json",
                             "preprocess": [
                                 "main_content"
                             ],
@@ -94,7 +76,6 @@
                         },
                         "pdf": {
                             "flatten_media_to_text": false,
-                            "output_format": "json",
                             "parse_method": "DeepDOC",
                             "preprocess": [
                                 "main_content"
@@ -112,7 +93,6 @@
                         },
                         "spreadsheet": {
                             "flatten_media_to_text": false,
-                            "output_format": "html",
                             "parse_method": "DeepDOC",
                             "preprocess": [
                                 "main_content"
@@ -125,7 +105,6 @@
                             "vlm": {}
                         },
                         "text&code": {
-                            "output_format": "json",
                             "preprocess": [
                                 "main_content"
                             ],
@@ -145,6 +124,42 @@
                                 "kt",
                                 "sql"
                             ]
+                        },
+                        "image": {
+                            "ocr_enabled": true,
+                            "preprocess": [
+                                "main_content"
+                            ],
+                            "suffix": [
+                                "bmp",
+                                "gif",
+                                "jpeg",
+                                "jpg",
+                                "png",
+                                "svg",
+                                "tif",
+                                "tiff",
+                                "webp"
+                            ]
+                        },
+                        "email": {
+                            "fields": [
+                                "from",
+                                "to",
+                                "cc",
+                                "bcc",
+                                "date",
+                                "subject",
+                                "body",
+                                "attachments"
+                            ],
+                            "preprocess": [
+                                "main_content"
+                            ],
+                            "suffix": [
+                                "eml",
+                                "msg"
+                            ]
                         }
                     }
                 },
@@ -152,20 +167,20 @@
                     "File"
                 ]
             },
-            "TokenChunker:SixApplesFall": {
+            "GeneralChunker:SixApplesFall": {
                 "downstream": [
                     "Extractor:AutoExtractDefault"
                 ],
                 "obj": {
-                    "component_name": "TokenChunker",
+                    "component_name": "GeneralChunker",
                     "params": {
                         "children_delimiters": [],
                         "chunk_token_size": 512,
-                        "delimiter_mode": "delimiter",
                         "delimiters": [
                             "\n",
                             "!",
                             "?",
+                            ";",
                             "。",
                             "；",
                             "！",
@@ -206,7 +221,7 @@
             },
             "Extractor:AutoExtractDefault": {
                 "upstream": [
-                    "TokenChunker:SixApplesFall"
+                    "GeneralChunker:SixApplesFall"
                 ],
                 "downstream": [
                     "Tokenizer:LegalReadersDecide"
@@ -250,15 +265,15 @@
                     "targetHandle": "end"
                 },
                 {
-                    "id": "xy-edge__Parser:HipSignsRhymestart-TokenChunker:SixApplesFallend",
+                    "id": "xy-edge__Parser:HipSignsRhymestart-GeneralChunker:SixApplesFallend",
                     "source": "Parser:HipSignsRhyme",
                     "sourceHandle": "start",
-                    "target": "TokenChunker:SixApplesFall",
+                    "target": "GeneralChunker:SixApplesFall",
                     "targetHandle": "end"
                 },
                 {
-                    "id": "xy-edge__TokenChunker:SixApplesFallstart-Extractor:AutoExtractDefaultend",
-                    "source": "TokenChunker:SixApplesFall",
+                    "id": "xy-edge__GeneralChunker:SixApplesFallstart-Extractor:AutoExtractDefaultend",
+                    "source": "GeneralChunker:SixApplesFall",
                     "sourceHandle": "start",
                     "target": "Extractor:AutoExtractDefault",
                     "targetHandle": "end"
@@ -279,7 +294,7 @@
                     },
                     "id": "File",
                     "measured": {
-                        "height": 50,
+                        "height": 49,
                         "width": 200
                     },
                     "position": {
@@ -293,29 +308,14 @@
                 {
                     "data": {
                         "form": {
-                            "outputs": {
-                                "html": {
-                                    "type": "string",
-                                    "value": ""
-                                },
-                                "json": {
-                                    "type": "Array<object>",
-                                    "value": []
-                                },
-                                "markdown": {
-                                    "type": "string",
-                                    "value": ""
-                                },
-                                "text": {
-                                    "type": "string",
-                                    "value": ""
-                                }
+                            "enable_vision_enhancement": false,
+                            "vlm": {
+                                "llm_id": ""
                             },
                             "setups": [
                                 {
                                     "fileFormat": "pdf",
                                     "flatten_media_to_text": false,
-                                    "output_format": "json",
                                     "parse_method": "DeepDOC",
                                     "preprocess": [
                                         "main_content"
@@ -325,7 +325,6 @@
                                 {
                                     "fileFormat": "spreadsheet",
                                     "flatten_media_to_text": false,
-                                    "output_format": "html",
                                     "parse_method": "DeepDOC",
                                     "preprocess": [
                                         "main_content"
@@ -335,7 +334,6 @@
                                 {
                                     "fileFormat": "markdown",
                                     "flatten_media_to_text": false,
-                                    "output_format": "json",
                                     "preprocess": [
                                         "main_content"
                                     ],
@@ -343,21 +341,18 @@
                                 },
                                 {
                                     "fileFormat": "text&code",
-                                    "output_format": "json",
                                     "preprocess": [
                                         "main_content"
                                     ]
                                 },
                                 {
                                     "fileFormat": "html",
-                                    "output_format": "json",
                                     "preprocess": [
                                         "main_content"
                                     ]
                                 },
                                 {
                                     "fileFormat": "doc",
-                                    "output_format": "json",
                                     "preprocess": [
                                         "main_content"
                                     ]
@@ -365,11 +360,33 @@
                                 {
                                     "fileFormat": "docx",
                                     "flatten_media_to_text": false,
-                                    "output_format": "json",
                                     "preprocess": [
                                         "main_content"
                                     ],
                                     "vlm": {}
+                                },
+                                {
+                                    "fileFormat": "image",
+                                    "ocr_enabled": true,
+                                    "preprocess": [
+                                        "main_content"
+                                    ]
+                                },
+                                {
+                                    "fileFormat": "email",
+                                    "fields": [
+                                        "from",
+                                        "to",
+                                        "cc",
+                                        "bcc",
+                                        "date",
+                                        "subject",
+                                        "body",
+                                        "attachments"
+                                    ],
+                                    "preprocess": [
+                                        "main_content"
+                                    ]
                                 }
                             ]
                         },
@@ -379,12 +396,12 @@
                     "dragging": false,
                     "id": "Parser:HipSignsRhyme",
                     "measured": {
-                        "height": 57,
+                        "height": 121,
                         "width": 200
                     },
                     "position": {
                         "x": 316.99524094206413,
-                        "y": 195.39629819663406
+                        "y": 164
                     },
                     "selected": true,
                     "sourcePosition": "right",
@@ -396,7 +413,6 @@
                         "form": {
                             "children_delimiters": [],
                             "chunk_token_size": 512,
-                            "delimiter_mode": "delimiter",
                             "delimiters": [
                                 {
                                     "value": "\n"
@@ -406,6 +422,9 @@
                                 },
                                 {
                                     "value": "?"
+                                },
+                                {
+                                    "value": ";"
                                 },
                                 {
                                     "value": "。"
@@ -429,17 +448,17 @@
                             },
                             "overlapped_percent": 0
                         },
-                        "label": "TokenChunker",
-                        "name": "Token Chunker"
+                        "label": "GeneralChunker",
+                        "name": "General Chunker"
                     },
-                    "id": "TokenChunker:SixApplesFall",
+                    "id": "GeneralChunker:SixApplesFall",
                     "measured": {
-                        "height": 74,
+                        "height": 73,
                         "width": 200
                     },
                     "position": {
                         "x": 616.9952409420641,
-                        "y": 195.39629819663406
+                        "y": 188
                     },
                     "selected": false,
                     "sourcePosition": "right",
@@ -462,12 +481,12 @@
                     },
                     "id": "Tokenizer:LegalReadersDecide",
                     "measured": {
-                        "height": 114,
+                        "height": 113,
                         "width": 200
                     },
                     "position": {
-                        "x": 916.9952409420641,
-                        "y": 195.39629819663406
+                        "x": 1216.9952409420641,
+                        "y": 168
                     },
                     "sourcePosition": "right",
                     "targetPosition": "left",
@@ -476,9 +495,13 @@
                 {
                     "id": "Extractor:AutoExtractDefault",
                     "type": "contextNode",
+                    "measured": {
+                        "height": 59,
+                        "width": 200
+                    },
                     "position": {
-                        "x": 796.9952409420641,
-                        "y": 195.39629819663406
+                        "x": 916.9952409420641,
+                        "y": 195
                     },
                     "data": {
                         "label": "Extractor",

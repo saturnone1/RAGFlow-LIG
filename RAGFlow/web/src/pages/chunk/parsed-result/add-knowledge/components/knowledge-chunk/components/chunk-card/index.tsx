@@ -7,6 +7,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { useDatasetEditButtonDisabled } from '@/ee/hooks/logic-hooks/use-permission';
 import type { ChunkDocType, IChunk } from '@/interfaces/database/dataset';
 import { cn } from '@/lib/utils';
 import { sanitizeHtmlWithImagesAsText } from '@/utils/dom-util';
@@ -41,6 +42,8 @@ const ChunkCard = ({
   t: imageCacheKey,
 }: IProps) => {
   const { t } = useTranslation();
+  const datasetEditButtonDisabled = useDatasetEditButtonDisabled();
+
   const available = Number(item.available_int);
   const [enabled, setEnabled] = useState(false);
 
@@ -101,6 +104,7 @@ const ChunkCard = ({
               <Image
                 t={imageCacheKey}
                 id={item.image_id}
+                documentId={item.doc_id}
                 className="mt-1 rounded !w-28 object-contain"
               />
             </TooltipTrigger>
@@ -115,6 +119,7 @@ const ChunkCard = ({
               <Image
                 t={imageCacheKey}
                 id={item.image_id}
+                documentId={item.doc_id}
                 className="size-full max-w-[50vw] max-h-[50vh] object-contain"
               />
             </TooltipContent>
@@ -143,6 +148,7 @@ const ChunkCard = ({
             onCheckedChange={onChange}
             aria-readonly
             className="!m-0"
+            disabled={datasetEditButtonDisabled}
           />
         </div>
       </div>

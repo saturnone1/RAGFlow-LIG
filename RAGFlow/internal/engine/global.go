@@ -27,6 +27,8 @@ import (
 	"ragflow/internal/engine/nats"
 	"ragflow/internal/engine/oceanbase"
 	"ragflow/internal/engine/serenedb"
+	"ragflow/internal/engine/vastbase"
+	"ragflow/internal/indexstate"
 	"ragflow/internal/server"
 	"ragflow/internal/tokenizer"
 
@@ -41,7 +43,7 @@ var (
 )
 
 // InitDocEngine initializes document engine
-func InitDocEngine(ctx context.Context) error {
+func InitDocEngine(ctx context.Context, indexes *indexstate.Store) error {
 
 	var initErr error
 	once.Do(func() {
@@ -53,7 +55,12 @@ func InitDocEngine(ctx context.Context) error {
 		case "elasticsearch":
 			globalEngine, err = elasticsearch.NewEngine(ctx, globalConfig.GetElasticsearchConfig())
 		case "infinity":
-			globalEngine, err = infinity.NewEngine(ctx, globalConfig.GetInfinityConfig())
+			var backend *infinity.Engine
+			backend, err = infinity.NewEngine(ctx, globalConfig.GetInfinityConfig())
+			if err == nil && indexes != nil {
+				err = backend.ConfigureDatasetIndexes(ctx, indexes)
+			}
+			globalEngine = backend
 		case "oceanbase", "seekdb":
 			connectionConfig, resolveErr := globalConfig.ResolveOceanBaseConnection(engineType)
 			if resolveErr != nil {
@@ -63,6 +70,8 @@ func InitDocEngine(ctx context.Context) error {
 			}
 		case "serenedb":
 			globalEngine, err = serenedb.NewEngine(globalConfig.GetSereneDBConfig())
+		case "vastbase":
+			globalEngine, err = vastbase.NewEngine(globalConfig.GetVastbaseConfig())
 		default:
 			err = fmt.Errorf("unsupported doc engine type: %s", engineType)
 		}

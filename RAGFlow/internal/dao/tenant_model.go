@@ -18,6 +18,7 @@ package dao
 
 import (
 	"context"
+	"fmt"
 	"ragflow/internal/entity"
 
 	"gorm.io/gorm"
@@ -35,54 +36,62 @@ func (dao *TenantModelDAO) Create(ctx context.Context, db *gorm.DB, instance *en
 	return db.WithContext(ctx).Create(instance).Error
 }
 
-func (dao *TenantModelDAO) CreateBatch(ctx context.Context, db *gorm.DB, models []*entity.TenantModel) error {
-	if len(models) == 0 {
-		return nil
-	}
-
-	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		for _, model := range models {
-			if err := tx.WithContext(ctx).Create(model).Error; err != nil {
-				return err
-			}
-		}
-		return nil
+func (dao *TenantModelDAO) DeleteByModelIDAndProviderIDAndInstanceID(ctx context.Context, db *gorm.DB, modelID, providerID, instanceID string) (int64, error) {
+	where, args := "id = ? AND provider_id = ? AND instance_id = ?", []any{modelID, providerID, instanceID}
+	return writeModels(ctx, db, where, args, nil, true, func(tx *gorm.DB) (int64, error) {
+		result := tx.Unscoped().Where(where, args...).Delete(&entity.TenantModel{})
+		return result.RowsAffected, result.Error
 	})
 }
 
-func (dao *TenantModelDAO) DeleteByModelID(ctx context.Context, db *gorm.DB, modelID string) (int64, error) {
-	result := db.WithContext(ctx).Unscoped().Where("id = ?", modelID).Delete(&entity.TenantModel{})
-	return result.RowsAffected, result.Error
-}
-
-func (dao *TenantModelDAO) DeleteByModelIDAndProviderIDAndInstanceID(ctx context.Context, db *gorm.DB, modelID, providerID, instanceID string) (int64, error) {
-	result := db.WithContext(ctx).Unscoped().Where("id = ? AND provider_id = ? AND instance_id = ?", modelID, providerID, instanceID).Delete(&entity.TenantModel{})
-	return result.RowsAffected, result.Error
-}
-
-func (dao *TenantModelDAO) DeleteByProviderIDAndInstanceID(ctx context.Context, db *gorm.DB, provideID, instanceID string) (int64, error) {
-	result := db.WithContext(ctx).Unscoped().Where("provider_id = ? AND instance_id = ?", provideID, instanceID).Delete(&entity.TenantModel{})
-	return result.RowsAffected, result.Error
-}
-
-func (dao *TenantModelDAO) DeleteByProviderIDAndInstanceIDAndModelName(ctx context.Context, db *gorm.DB, provideID, instanceID, modelName string) (int64, error) {
-	result := db.WithContext(ctx).Unscoped().Where("provider_id = ? AND instance_id = ? AND model_name = ?", provideID, instanceID, modelName).Delete(&entity.TenantModel{})
-	return result.RowsAffected, result.Error
-}
-
 func (dao *TenantModelDAO) UpdateStatusByIDAndScope(ctx context.Context, db *gorm.DB, modelID, providerID, instanceID, status string) (int64, error) {
-	result := db.WithContext(ctx).Model(&entity.TenantModel{}).Where("id = ? AND provider_id = ? AND instance_id = ?", modelID, providerID, instanceID).Update("status", status)
-	return result.RowsAffected, result.Error
+	where, args := "id = ? AND provider_id = ? AND instance_id = ?", []any{modelID, providerID, instanceID}
+	return writeModels(ctx, db, where, args, map[string]any{"status": status}, false, func(tx *gorm.DB) (int64, error) {
+		result := tx.Model(&entity.TenantModel{}).Where(where, args...).Update("status", status)
+		return result.RowsAffected, result.Error
+	})
 }
 
 // GetByID get tenant model by primary key (id)
 func (dao *TenantModelDAO) GetByID(ctx context.Context, db *gorm.DB, id string) (*entity.TenantModel, error) {
 	var model entity.TenantModel
-	err := db.WithContext(ctx).Where("id = ?", id).First(&model).Error
+	err := db.WithContext(ctx).Take(&model, "id = ?", id).Error
 	if err != nil {
 		return nil, err
 	}
 	return &model, nil
+}
+
+// GetByIDs get tenant models by primary keys (id), mirroring Python
+// TenantModelService.get_by_ids. Unknown ids are simply absent from the result.
+func (dao *TenantModelDAO) GetByIDs(ctx context.Context, db *gorm.DB, ids []string) ([]*entity.TenantModel, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var models []*entity.TenantModel
+	err := db.WithContext(ctx).Where("id IN ?", ids).Find(&models).Error
+	if err != nil {
+		return nil, err
+	}
+	return models, nil
+}
+
+// ListByTenantIDAndModelType returns a tenant's authorized model records.
+// Zero-type rows are retained when filtering so the caller can derive their
+// type from the provider catalog before producing the response.
+func (dao *TenantModelDAO) ListByTenantIDAndModelType(ctx context.Context, db *gorm.DB, tenantID string, modelType int, authorize func(*gorm.DB) *gorm.DB) ([]*entity.TenantModel, error) {
+	if authorize == nil {
+		return nil, fmt.Errorf("model list requires an authorization scope")
+	}
+	var models []*entity.TenantModel
+	query := db.WithContext(ctx).Model(&entity.TenantModel{}).
+		Joins("JOIN tenant_model_provider ON tenant_model_provider.id = tenant_model.provider_id").
+		Where("tenant_model_provider.tenant_id = ?", tenantID)
+	if modelType != 0 {
+		query = query.Where("(tenant_model.model_type = 0 OR (tenant_model.model_type & ?) > 0)", modelType)
+	}
+	err := authorize(query).Find(&models).Error
+	return models, err
 }
 
 func (dao *TenantModelDAO) GetModelByProviderIDAndInstanceIDAndModelName(ctx context.Context, db *gorm.DB, providerID, instanceID, modelName string) (*entity.TenantModel, error) {
@@ -130,14 +139,20 @@ func (dao *TenantModelDAO) DeleteByIDs(ctx context.Context, db *gorm.DB, ids []s
 	if len(ids) == 0 {
 		return 0, nil
 	}
-	result := db.WithContext(ctx).Unscoped().Where("id IN ?", ids).Delete(&entity.TenantModel{})
-	return result.RowsAffected, result.Error
+	return writeModels(ctx, db, "id IN ?", []any{ids}, nil, true, func(tx *gorm.DB) (int64, error) {
+		result := tx.Unscoped().Where("id IN ?", ids).Delete(&entity.TenantModel{})
+		return result.RowsAffected, result.Error
+	})
 }
 
 // UpdateByID updates a tenant model's model_type and extra by primary key.
 // Mirrors Python's TenantModelService.update_model.
 func (dao *TenantModelDAO) UpdateByID(ctx context.Context, db *gorm.DB, id string, updates map[string]interface{}) error {
-	return db.WithContext(ctx).Model(&entity.TenantModel{}).Where("id = ?", id).Updates(updates).Error
+	_, err := writeModels(ctx, db, "id = ?", []any{id}, updates, false, func(tx *gorm.DB) (int64, error) {
+		result := tx.Model(&entity.TenantModel{}).Where("id = ?", id).Updates(updates)
+		return result.RowsAffected, result.Error
+	})
+	return err
 }
 
 // DeleteByInstanceIDs deletes all models whose instance_id is in the given list.
@@ -145,8 +160,10 @@ func (dao *TenantModelDAO) DeleteByInstanceIDs(ctx context.Context, db *gorm.DB,
 	if len(instanceIDs) == 0 {
 		return 0, nil
 	}
-	result := db.WithContext(ctx).Unscoped().Where("instance_id IN ?", instanceIDs).Delete(&entity.TenantModel{})
-	return result.RowsAffected, result.Error
+	return writeModels(ctx, db, "instance_id IN ?", []any{instanceIDs}, nil, true, func(tx *gorm.DB) (int64, error) {
+		result := tx.Unscoped().Where("instance_id IN ?", instanceIDs).Delete(&entity.TenantModel{})
+		return result.RowsAffected, result.Error
+	})
 }
 
 // GetModelsByProviderIDsAndInstanceIDs returns TenantModel rows whose
@@ -156,7 +173,7 @@ func (dao *TenantModelDAO) DeleteByInstanceIDs(ctx context.Context, db *gorm.DB,
 // used to fetch per-tenant enable/disable overrides in bulk during
 // /api/v1/models response assembly. The Go port never WRITES to
 // tenant_model, so callers must treat an empty result as "use factory
-// defaults" — see ModelProviderService.ListTenantAddedModels.
+// defaults" - see ModelProviderService.ListModelsForUserInTenant.
 func (dao *TenantModelDAO) GetModelsByProviderIDsAndInstanceIDs(ctx context.Context, db *gorm.DB, providerIDs, instanceIDs []string) ([]*entity.TenantModel, error) {
 	models := make([]*entity.TenantModel, 0)
 	if len(providerIDs) == 0 || len(instanceIDs) == 0 {

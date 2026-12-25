@@ -89,6 +89,7 @@ export function ConfirmDeleteDialog({
             {title ?? t('common.deleteModalTitle')}
             <AlertDialogCancel
               onClick={onCancel}
+              aria-label={t('common.cancel')}
               className="border-none bg-transparent hover:border-none hover:bg-transparent absolute right-3 top-3 hover:text-text-primary"
             >
               <X size={16} />
@@ -97,8 +98,8 @@ export function ConfirmDeleteDialog({
           {content && (
             <>
               <Separator className="w-[calc(100%+48px)] -translate-x-6"></Separator>
-              <AlertDialogDescription className="mt-5">
-                <div className="flex flex-col gap-2 text-base mb-10 px-5 [overflow-wrap:anywhere]">
+              <AlertDialogDescription asChild>
+                <div className="flex flex-col gap-2 text-base mt-5 mb-10 px-5 [overflow-wrap:anywhere]">
                   <div className="text-text-primary">
                     {content.title || t('common.deleteModalTitle')}
                   </div>

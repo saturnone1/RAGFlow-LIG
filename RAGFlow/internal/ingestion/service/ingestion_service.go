@@ -18,21 +18,20 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"ragflow/internal/clientocr"
 	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"ragflow/internal/agent/canvas"
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
-	"ragflow/internal/engine"
-	redis2 "ragflow/internal/engine/redis"
 	"ragflow/internal/entity"
+	"ragflow/internal/indexstate"
+	"ragflow/internal/ingestion"
 	"ragflow/internal/ingestion/knowledge_compile"
 	pipelinepkg "ragflow/internal/ingestion/pipeline"
 	taskpkg "ragflow/internal/ingestion/task"
@@ -64,18 +63,22 @@ type Ingestor struct {
 	dispatchCancel context.CancelFunc
 
 	// Configuration
-	maxConcurrency    int32
-	supportedDocTypes []string
-	version           string
-	heartbeatInterval time.Duration
+	maxConcurrency           int32
+	supportedDocTypes        []string
+	version                  string
+	heartbeatInterval        time.Duration
+	memoryReconcileInterval  time.Duration
+	memoryReconcileBatchSize int
 
 	// Runtime state
-	currentTasks  map[string]struct{} // set of task IDs currently claimed by a worker
-	tasksMu       sync.RWMutex
-	activeWorkers atomic.Int32 // number of worker goroutines currently in workerLoop
-	activeLeases  map[*Heartbeat]*activeLease
-	leasesMu      sync.Mutex
-	stopLeases    atomic.Bool
+	currentTasks         map[string]struct{} // set of task IDs currently claimed by a worker
+	tasksMu              sync.RWMutex
+	pendingCompileEvents map[string]pendingDocumentCompileEvent
+	compileEventsMu      sync.Mutex
+	activeWorkers        atomic.Int32 // number of worker goroutines currently in workerLoop
+	activeLeases         map[*Heartbeat]*activeLease
+	leasesMu             sync.Mutex
+	stopLeases           atomic.Bool
 
 	// Shutdown channel - receive on this to trigger graceful shutdown
 	ShutdownCh chan struct{}
@@ -100,7 +103,7 @@ type Ingestor struct {
 	// Option E) owned by this ingestor. It is driven by kcConcurrency owned
 	// worker goroutines, each running the Consumer's Run loop (poll MySQL
 	// scheduling rows + NATS notify → claim closed batch → merge → ack). The
-	// MySQL knowledge_compile_docs table — not the broker — is the scheduling
+	// MySQL knowledge_compile_docs and its queue tables are the scheduling
 	// system of record and the source of same-KB serialization, so different
 	// datasets compile in parallel while the same dataset is serialized by its
 	// claim row. The workers are started/joined within the ingestor (via
@@ -111,7 +114,8 @@ type Ingestor struct {
 	kcEmbedding      string
 	kcConcurrency    int32 // number of parallel dataset-level compile workers
 
-	compileWg sync.WaitGroup
+	compileWg         sync.WaitGroup
+	memoryReconcileWg sync.WaitGroup
 
 	// runDocumentTask dispatches to the migrated task handler path.
 	// Tests may override this to verify branch routing without invoking
@@ -121,17 +125,29 @@ type Ingestor struct {
 	// runMemoryTask dispatches one async memory-extraction task. Tests may
 	// override this to inject a panicking/failing runner without a live DB or
 	// real MemoryMessageService. Defaults to defaultRunMemoryTask, which calls
-	// memorySvc.HandleSaveToMemoryTask with the envelope task id.
-	runMemoryTask func(ctx context.Context, taskID string, payload map[string]any) error
+	// memorySvc.HandleSaveToMemoryTask with the envelope task id and a unique
+	// database lease owner.
+	runMemoryTask func(ctx context.Context, taskID, leaseOwner string) (servicepkg.MemoryTaskDisposition, error)
 
-	// cancelCheck is polled periodically (every 3s) during task execution.
-	// When it returns true the task's context is cancelled, which causes the
-	// pipeline to stop at the next ctx.Err() check. Defaults to a Redis
-	// cancel-flag lookup that mirrors Python's has_canceled(). Tests may
-	// override this to simulate cancel without Redis.
+	// reconcileMemoryTasks republishes due durable memory task wake-ups. Tests
+	// may replace it to verify lifecycle behavior without a database or broker.
+	reconcileMemoryTasks func(ctx context.Context) error
+
+	// cancelCheck is polled periodically (pollCancelInterval) during task
+	// execution. When it returns true the task's context is cancelled, which
+	// causes the pipeline to stop at the next ctx.Err() check. Defaults to a
+	// Redis cancel-flag lookup that mirrors Python's has_canceled(), with a
+	// DB fallback when Redis is unavailable. Tests may override this to
+	// simulate cancel without Redis.
 	cancelCheck func(ctx context.Context, taskID string) bool
 
-	checkpointExists func(ctx context.Context, taskID string) (bool, error)
+	// deps bundles the process-wide singletons the ingestor depends on
+	// (document engine, relational handle, task broker, kvrocks). It is
+	// injected at construction (NewIngestor) rather than read from the
+	// package globals (arch_test.go guards that rule). A nil bundle is
+	// normalized to an empty Deps; a nil sub-value disables the matching
+	// capability (e.g. a nil DB skips startup task scheduling).
+	deps *ingestion.Deps
 }
 
 type worker struct {
@@ -143,35 +159,52 @@ type activeLease struct {
 	abandoned atomic.Bool
 }
 
-func NewIngestor(name string, maxConcurrency int32, supportedTypes []string) *Ingestor {
+type pendingDocumentCompileEvent struct {
+	tenantID  string
+	variants  []string
+	taskTypes []string
+}
+
+// NewIngestor constructs the ingestion consumer. db, mq, and kv are the
+// process-wide relational handle, message-queue engine, and kvrocks client;
+// they are resolved once at the server assembly point and injected here rather
+// than read from the package globals (arch_test.go guards that rule).
+func NewIngestor(name string, maxConcurrency int32, supportedTypes []string, deps *ingestion.Deps) *Ingestor {
 	if maxConcurrency <= 0 {
 		maxConcurrency = int32(runtime.NumCPU())
 	}
+	if deps == nil {
+		deps = &ingestion.Deps{}
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	dispatchCtx, dispatchCancel := context.WithCancel(context.Background())
-	id := utility.GenerateUUID()
+	id := common.GenerateUUID()
 	ingestor := &Ingestor{
-		id:                id,
-		name:              name,
-		ctx:               ctx,
-		cancel:            cancel,
-		dispatchCtx:       dispatchCtx,
-		dispatchCancel:    dispatchCancel,
-		maxConcurrency:    maxConcurrency,
-		supportedDocTypes: supportedTypes,
-		version:           "1.0.0",
-		currentTasks:      make(map[string]struct{}),
-		activeLeases:      make(map[*Heartbeat]*activeLease),
-		workerQueue:       make(chan *worker, maxConcurrency),
-		ShutdownCh:        make(chan struct{}, 1),
-		ingestionTaskSvc:  servicepkg.NewIngestionTaskService(),
-		docState:          newDocStateUpdater(),
-		heartbeatInterval: defaultHeartbeatInterval,
+		id:                       id,
+		name:                     name,
+		ctx:                      ctx,
+		cancel:                   cancel,
+		dispatchCtx:              dispatchCtx,
+		dispatchCancel:           dispatchCancel,
+		maxConcurrency:           maxConcurrency,
+		supportedDocTypes:        supportedTypes,
+		version:                  "1.0.0",
+		currentTasks:             make(map[string]struct{}),
+		pendingCompileEvents:     make(map[string]pendingDocumentCompileEvent),
+		activeLeases:             make(map[*Heartbeat]*activeLease),
+		workerQueue:              make(chan *worker, maxConcurrency),
+		ShutdownCh:               make(chan struct{}, 1),
+		ingestionTaskSvc:         servicepkg.NewIngestionTaskService(),
+		docState:                 newDocStateUpdater(),
+		heartbeatInterval:        defaultHeartbeatInterval,
+		memoryReconcileInterval:  defaultMemoryTaskReconcileInterval,
+		memoryReconcileBatchSize: defaultMemoryTaskReconcileBatchSize,
+		deps:                     deps,
 	}
 	ingestor.runDocumentTask = ingestor.defaultRunDocumentTask
 	ingestor.runMemoryTask = ingestor.defaultRunMemoryTask
+	ingestor.reconcileMemoryTasks = ingestor.defaultReconcileMemoryTasks
 	ingestor.cancelCheck = ingestor.defaultCancelCheck
-	ingestor.checkpointExists = canvas.RedisCheckpointExists
 	ingestor.kcConcurrency = maxConcurrency // parallel dataset-level compile workers default to the task width
 	return ingestor
 }
@@ -187,6 +220,11 @@ const consumeErrorBackoff = 1 * time.Second
 
 const taskPullRequestTimeout = 1 * time.Second
 
+const (
+	defaultMemoryTaskReconcileInterval  = 10 * time.Second
+	defaultMemoryTaskReconcileBatchSize = 100
+)
+
 func (e *Ingestor) Start() error {
 	common.Info(fmt.Sprintf("Ingestor %s initialized", e.id))
 	e.startOnce.Do(func() {
@@ -200,24 +238,25 @@ func (e *Ingestor) Start() error {
 // pools, compile consumers, or consume loops, and the first initialization
 // error is retained and returned to every later caller.
 func (e *Ingestor) start() error {
-	msgQueueEngine := engine.GetMessageQueueEngine()
+	msgQueueEngine := e.deps.MQ
 	if msgQueueEngine == nil {
 		return fmt.Errorf("message queue engine not initialized; run engine.InitMessageQueue first")
 	}
 	if err := msgQueueEngine.InitConsumer(common.TaskSubject); err != nil {
 		return err
 	}
-	if dao.DB != nil {
+	if e.deps.DB != nil {
 		if err := e.ingestionTaskSvc.ScheduleCreatedTasks(e.ctx); err != nil {
 			common.Warn(fmt.Sprintf("schedule CREATED ingestion tasks at startup: %v", err))
 		}
 	}
 
-	// Start the task worker pool and the dataset-level compile consumer as
-	// owned goroutines joined by Stop via workerWg/compileWg. Start follows
+	// Start the task workers, memory reconciler, and dataset compile consumer as
+	// owned goroutines joined by Stop. Start follows
 	// the standard lifecycle contract: it returns immediately after kicking
 	// these off rather than blocking on the consume loop itself.
 	e.startWorkerPool()
+	e.startMemoryTaskReconciler()
 	e.startDatasetKnowledgeCompile()
 
 	// Run the main tasks.RAGFLOW dispatcher off the caller's goroutine so Start
@@ -228,12 +267,58 @@ func (e *Ingestor) start() error {
 	return nil
 }
 
+// startMemoryTaskReconciler starts the owned loop that recovers durable memory
+// tasks whose initial wake-up was lost or whose retry became due.
+func (e *Ingestor) startMemoryTaskReconciler() {
+	if e.memorySvc == nil || e.deps.DB == nil || e.reconcileMemoryTasks == nil {
+		return
+	}
+	e.memoryReconcileWg.Add(1)
+	go e.memoryTaskReconcileLoop()
+}
+
+// memoryTaskReconcileLoop performs one startup pass and then polls until the
+// ingestor execution context is canceled.
+func (e *Ingestor) memoryTaskReconcileLoop() {
+	defer e.memoryReconcileWg.Done()
+	reconcile := func() {
+		if err := e.reconcileMemoryTasks(e.ctx); err != nil && !errors.Is(err, context.Canceled) {
+			common.Warn(fmt.Sprintf("reconcile durable memory tasks: %v", err))
+		}
+	}
+
+	reconcile()
+	interval := e.memoryReconcileInterval
+	if interval <= 0 {
+		interval = defaultMemoryTaskReconcileInterval
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-e.ctx.Done():
+			return
+		case <-ticker.C:
+			reconcile()
+		}
+	}
+}
+
+// defaultReconcileMemoryTasks publishes one bounded batch of due wake-ups.
+func (e *Ingestor) defaultReconcileMemoryTasks(ctx context.Context) error {
+	batchSize := e.memoryReconcileBatchSize
+	if batchSize <= 0 {
+		batchSize = defaultMemoryTaskReconcileBatchSize
+	}
+	return e.memorySvc.ReconcileMemoryTasks(ctx, batchSize)
+}
+
 // consumeLoop is the worker dispatcher for tasks.RAGFLOW. It waits for an
 // available worker before synchronously pulling one task, preventing prefetch
 // and limiting this ingestor to one outstanding broker request.
 func (e *Ingestor) consumeLoop() {
 	defer e.dispatcherWg.Done()
-	msgQueueEngine := engine.GetMessageQueueEngine()
+	msgQueueEngine := e.deps.MQ
 	for {
 		var w *worker
 		select {
@@ -276,7 +361,7 @@ func (e *Ingestor) consumeLoop() {
 				zap.Duration("handoff_duration", handoffDuration),
 			)
 		case <-e.dispatchCtx.Done():
-			if err := handle.Nack(); err != nil {
+			if err = handle.Nack(); err != nil {
 				common.Error("nack task after shutdown interrupted handoff", err)
 			}
 			return
@@ -330,7 +415,7 @@ func (e *Ingestor) SetKnowledgeCompileConcurrency(n int32) {
 }
 
 // startDatasetKnowledgeCompile provisions the dataset-level compile scheduling
-// store (MySQL knowledge_compile_docs + NATS notify subject), builds the
+// store (MySQL scheduling tables + NATS notify subject), builds the
 // Consumer, and starts the owned compile-worker pool. The consumer is driven by
 // the ingestor's own goroutine set — kcConcurrency compileLoop workers, each
 // running the Consumer's Run loop (see §11.7 of knowledge_compile_design.md) —
@@ -338,17 +423,17 @@ func (e *Ingestor) SetKnowledgeCompileConcurrency(n int32) {
 // is logged and the pipeline continues to write available_int=0 compiled
 // chunks; they just won't be merged until a scheduler is available.
 func (e *Ingestor) startDatasetKnowledgeCompile() {
-	mq := engine.GetMessageQueueEngine()
+	mq := e.deps.MQ
 	if mq == nil {
 		common.Warn("message queue not initialized; dataset-level compile consumer disabled")
 		return
 	}
 	knowledge_compile.SetModelConfig(e.kcLLMID, e.kcEmbedding)
-	if err := knowledge_compile.Provision(e.ctx, mq, dao.DB); err != nil {
+	if err := knowledge_compile.Provision(e.ctx, mq, e.deps.DB); err != nil {
 		common.Warn(fmt.Sprintf("dataset-level compile consumer unavailable; compiled chunks will not be merged: %v", err))
 		return
 	}
-	e.knowledgeCompile = knowledge_compile.NewConsumer(knowledge_compile.DefaultClaimer())
+	e.knowledgeCompile = e.newKnowledgeCompileConsumer()
 	n := e.kcConcurrency
 	if n <= 0 {
 		n = int32(runtime.NumCPU())
@@ -362,6 +447,19 @@ func (e *Ingestor) startDatasetKnowledgeCompile() {
 		e.compileWg.Add(1)
 		go e.compileLoop(i)
 	}
+}
+
+// newKnowledgeCompileConsumer builds the dataset-level knowledge-compile
+// consumer with its storage dependencies injected from the ingestor's Deps
+// bundle. The consumer fails fast on storage access when WithStorage is omitted
+// (see knowledge_compile.NewConsumer), so the doc engine + db MUST be threaded
+// through here — never construct it with a bare NewConsumer in production. The
+// assembly point can assert c.IsStorageConfigured() before relying on merges.
+func (e *Ingestor) newKnowledgeCompileConsumer() *knowledge_compile.Consumer {
+	return knowledge_compile.NewConsumer(
+		knowledge_compile.DefaultClaimer(),
+		knowledge_compile.WithStorage(e.deps.Engine, e.deps.DB),
+	)
 }
 
 // compileLoop is one of the owned dataset-level compile workers. It runs the
@@ -412,18 +510,7 @@ func (e *Ingestor) handleAndExecute(handle common.TaskHandle) {
 			e.ackHandle(hb, handle, taskMessage.TaskID)
 			return
 		}
-		var payload map[string]any
-		if len(taskMessage.Payload) == 0 || json.Unmarshal(taskMessage.Payload, &payload) != nil {
-			common.Warn(fmt.Sprintf("memory task %s has no parseable payload, ack", taskMessage.TaskID))
-			e.ackHandle(hb, handle, taskMessage.TaskID)
-			return
-		}
-		taskCtx := taskpkg.NewMemoryTaskContextForScheduling(e.ctx, taskMessage.TaskID, payload, handle)
-		if !e.claimTask(taskMessage.TaskID) {
-			common.Warn(fmt.Sprintf("memory task %s redelivered while worker still processing, renew lease", taskMessage.TaskID))
-			e.renewDuplicateHandle(hb, handle, taskMessage.TaskID)
-			return
-		}
+		taskCtx := taskpkg.NewMemoryTaskContextForScheduling(e.ctx, taskMessage.TaskID, handle)
 		e.executeMemoryTaskWithHeartbeat(e.ctx, taskCtx, hb)
 		return
 	}
@@ -434,8 +521,13 @@ func (e *Ingestor) handleAndExecute(handle common.TaskHandle) {
 		return
 	}
 
-	task, err := e.ingestionTaskSvc.StartRunning(e.ctx, taskMessage.TaskID)
+	task, err := e.ingestionTaskSvc.TransitionTaskToRunning(e.ctx, taskMessage.TaskID)
 	if err != nil {
+		if errors.Is(err, indexstate.ErrPaused) {
+			common.Info("Embedding migration pending; deferring queued ingestion", zap.String("task_id", taskMessage.TaskID))
+			e.nackHandle(hb, handle, taskMessage.TaskID)
+			return
+		}
 		if errors.Is(err, common.ErrTaskNotFound) {
 			common.Warn(fmt.Sprintf("task %s not found, skipping", taskMessage.TaskID))
 			e.ackHandle(hb, handle, taskMessage.TaskID)
@@ -457,12 +549,34 @@ func (e *Ingestor) handleAndExecute(handle common.TaskHandle) {
 		e.ackHandle(hb, handle, taskMessage.TaskID)
 		return
 	case common.RUNNING:
+		validatedTask, validateErr := e.ingestionTaskSvc.ReloadAndValidateRunIdentity(e.ctx, task.ID)
+		if validateErr != nil {
+			var identityErr *servicepkg.InvalidRunIdentityError
+			if errors.As(validateErr, &identityErr) {
+				common.Error(fmt.Sprintf("task %s has permanent run identity error: %s", task.ID, identityErr.Reason), validateErr)
+				if e.markFailed(e.ctx, task.ID, fmt.Sprintf("Task rejected: invalid run identity (%s).", identityErr.Reason)) {
+					e.recordTerminalPipelineLog(e.ctx, task, string(entity.TaskStatusFail), fmt.Sprintf("Task rejected: invalid run identity (%s).", identityErr.Reason))
+					e.ackHandle(hb, handle, taskMessage.TaskID)
+				} else {
+					e.nackHandle(hb, handle, taskMessage.TaskID)
+				}
+				return
+			}
+			common.Error(fmt.Sprintf("validate run identity for task %s", task.ID), validateErr)
+			e.nackHandle(hb, handle, taskMessage.TaskID)
+			return
+		}
+		task = validatedTask
 		if !e.claimTask(task.ID) {
 			common.Warn(fmt.Sprintf("task %s redelivered while worker still processing, renew lease (task_id=%s doc_id=%s kb_id=%s)",
 				taskMessage.TaskID, task.ID, task.DocumentID, task.DatasetID))
 			e.renewDuplicateHandle(hb, handle, taskMessage.TaskID)
 			return
 		}
+		// Claim the task before applying document/log side effects. A duplicate
+		// delivery must only renew its broker lease; resetting the document here
+		// would race the owning worker and erase its in-flight progress.
+		e.ingestionTaskSvc.PrepareValidatedRun(e.ctx, task)
 	default:
 		common.Warn(fmt.Sprintf("task %s in unexpected status %s, ack-skip", taskMessage.TaskID, task.Status))
 		e.ackHandle(hb, handle, taskMessage.TaskID)
@@ -589,30 +703,20 @@ func (e *Ingestor) executeMemoryTask(ctx context.Context, taskCtx *taskpkg.TaskC
 func (e *Ingestor) executeMemoryTaskWithHeartbeat(ctx context.Context, taskCtx *taskpkg.TaskContext, hb *Heartbeat) {
 	taskID := taskCtx.ID()
 
-	var (
-		settleAck  bool
-		settleNack bool
-	)
+	settleAck := false
 	defer func() {
 		hb.Stop()
 		if r := recover(); r != nil {
 			common.Error(fmt.Sprintf("memory task %s panicked: %v", taskID, r), fmt.Errorf("%v", r))
-			settleNack = true
 		}
 		if taskCtx.Handle == nil || e.leaseAbandoned(hb) {
-			e.releaseTask(taskID)
 			return
 		}
 		if settleAck {
 			if err := taskCtx.Handle.Ack(); err != nil {
 				common.Error(fmt.Sprintf("ack memory task %s", taskID), err)
 			}
-		} else if settleNack {
-			if err := taskCtx.Handle.Nack(); err != nil {
-				common.Error(fmt.Sprintf("nack memory task %s", taskID), err)
-			}
 		}
-		e.releaseTask(taskID)
 	}()
 
 	common.Info(fmt.Sprintf("Starting memory task %s", taskID))
@@ -625,29 +729,24 @@ func (e *Ingestor) executeMemoryTaskWithHeartbeat(ctx context.Context, taskCtx *
 		settleAck = true
 		return
 	}
-	if err := e.runMemoryTask(ctx, taskID, taskCtx.MemoryPayload); err != nil {
-		// defaultRunMemoryTask wraps terminal outcomes in ErrMemoryTaskTerminal
-		// (durable progress=-1 written, completed progress>=1.0, or no row to
-		// retry). Everything else is transient and must be redelivered rather
-		// than dropped.
-		if errors.Is(err, servicepkg.ErrMemoryTaskTerminal) {
-			common.Error(fmt.Sprintf("memory task %s failed terminally, ack", taskID), err)
-			settleAck = true
-			return
-		}
-		common.Error(fmt.Sprintf("memory task %s failed transiently, nack for redelivery", taskID), err)
-		settleNack = true
+	leaseOwner := fmt.Sprintf("%s:%s", e.id, common.GenerateUUID())
+	disposition, err := e.runMemoryTask(ctx, taskID, leaseOwner)
+	if err != nil {
+		common.Error(fmt.Sprintf("memory task %s execution failed", taskID), err)
+	}
+	if disposition == servicepkg.MemoryTaskAcknowledge {
+		settleAck = true
+		common.Info(fmt.Sprintf("Memory task %s delivery acknowledged", taskID))
 		return
 	}
-	common.Info(fmt.Sprintf("Memory task %s completed", taskID))
-	settleAck = true
+	common.Warn(fmt.Sprintf("memory task %s delivery left unsettled for durable recovery", taskID))
 }
 
 // defaultRunMemoryTask is the production memory-task runner. It is held behind
 // the runMemoryTask field so tests can substitute a panicking/failing runner
 // without a live DB or real MemoryMessageService.
-func (e *Ingestor) defaultRunMemoryTask(ctx context.Context, taskID string, payload map[string]any) error {
-	return e.memorySvc.HandleSaveToMemoryTask(ctx, taskID, payload)
+func (e *Ingestor) defaultRunMemoryTask(ctx context.Context, taskID, leaseOwner string) (servicepkg.MemoryTaskDisposition, error) {
+	return e.memorySvc.HandleSaveToMemoryTask(ctx, taskID, leaseOwner)
 }
 
 func (e *Ingestor) executeTask(ctx context.Context, taskCtx *taskpkg.TaskContext) {
@@ -669,7 +768,7 @@ func (e *Ingestor) executeTaskWithHeartbeat(ctx context.Context, taskCtx *taskpk
 	// Derive a per-task cancelable context so that an external cancel
 	// signal (Redis cancel flag, mirrored from Python's {task_id}-cancel)
 	// can stop only this task without affecting the whole Ingestor.
-	perTaskCtx, perTaskCancel := context.WithCancel(taskCtx.Ctx)
+	perTaskCtx, perTaskCancel := context.WithCancel(taskpkg.WithRetryState(taskCtx.Ctx))
 	taskCtx.Ctx = perTaskCtx
 	cancelDone := make(chan struct{})
 	pollExited := make(chan struct{})
@@ -695,31 +794,10 @@ func (e *Ingestor) executeTaskWithHeartbeat(ctx context.Context, taskCtx *taskpk
 	})
 }
 
-// ownsTaskRun reports whether the calling run still owns the task: a newer
-// run (created by a supersede/re-parse) bumps the run counter, so a mismatch
-// means this run's terminal write must be skipped. A run whose counter could
-// not be read (myRun <= 0) conservatively keeps ownership. Uses a detached
-// context: it is called from failure/cancel paths whose context is typically
-// already cancelled.
-func (e *Ingestor) ownsTaskRun(taskID string, myRun int) bool {
-	if myRun <= 0 {
-		return true
-	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(e.ctx), 2*time.Second)
-	defer cancel()
-	current, ok := e.ingestionTaskSvc.CurrentRunCount(ctx, taskID)
-	if !ok {
-		return true
-	}
-	return current == myRun
-}
-
-// markStopped transitions the task to STOPPED (terminal). A RUNNING task
-// first goes through RequestStop (RUNNING → STOPPING); a STOPPING task is
-// settled directly; any other status (terminal, or CREATED/SCHEDULED because
-// a supersede re-armed the task for a newer run) is treated as settled with
-// nothing to finalize. Finally it cleans up the Redis cancel flag so that a
-// future retry of the same task does not immediately re-cancel.
+// markStopped transitions the task to STOPPED (terminal). It first calls
+// RequestStop to handle RUNNING → STOPPING, then MarkStopped for the final
+// STOPPING → STOPPED transition. Finally it cleans up the Redis cancel flag
+// so that a future retry of the same task does not immediately re-cancel.
 // The caller's context is detached before touching the DB: markStopped runs
 // on failure/cancel/shutdown paths whose context is typically already
 // cancelled, and a contaminated context would make the terminal write fail
@@ -727,34 +805,15 @@ func (e *Ingestor) ownsTaskRun(taskID string, myRun int) bool {
 func (e *Ingestor) markStopped(ctx context.Context, taskID string) bool {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	// Only a RUNNING/STOPPING task still belongs to this run. A task in
-	// CREATED/SCHEDULED here was re-armed for a newer run by a supersede
-	// (re-parse of a canceled document); finalizing it would kill the
-	// replacement run before it starts, so treat it as already settled.
-	// Terminal statuses need no work either.
-	task, err := e.ingestionTaskSvc.GetTask(ctx, taskID)
-	if err != nil {
-		common.Error(fmt.Sprintf("markStopped: load task %s: %v", taskID, err), err)
+	if _, err := e.ingestionTaskSvc.RequestStop(ctx, taskID); err != nil {
+		common.Error(fmt.Sprintf("markStopped: RequestStop task %s: %v", taskID, err), err)
 		return false
-	}
-	switch task.Status {
-	case common.RUNNING:
-		if _, err := e.ingestionTaskSvc.RequestStop(ctx, taskID); err != nil {
-			common.Error(fmt.Sprintf("markStopped: RequestStop task %s: %v", taskID, err), err)
-			return false
-		}
-	case common.STOPPING:
-	default:
-		// COMPLETED/STOPPED/FAILED: already terminal. CREATED/SCHEDULED:
-		// re-armed by a newer run - nothing this run may finalize.
-		common.Info(fmt.Sprintf("markStopped: task %s is %s; nothing to finalize for this run", taskID, task.Status))
-		return true
 	}
 	if err := e.ingestionTaskSvc.MarkStopped(ctx, taskID); err != nil {
 		common.Error(fmt.Sprintf("markStopped: MarkStopped task %s: %v", taskID, err), err)
 		return false
 	}
-	if rc := redis2.Get(); rc != nil {
+	if rc := e.deps.KV; rc != nil {
 		utility.BestEffort(fmt.Sprintf("clear cancel flag for %s", taskID), func() error {
 			rc.Delete(ctx, fmt.Sprintf("%s-cancel", taskID))
 			return nil // Delete returns bool; the bool does not distinguish "not found" from "error"
@@ -768,19 +827,19 @@ func (e *Ingestor) markStopped(ctx context.Context, taskID string) bool {
 // The caller's context is detached before touching the DB (see markStopped):
 // failure paths usually carry an already-cancelled context, and losing the
 // FAILED write would turn a settled task into a redelivery loop.
-func (e *Ingestor) markFailed(ctx context.Context, taskID string) bool {
+func (e *Ingestor) markFailed(ctx context.Context, taskID, reason string) bool {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	if uErr := e.ingestionTaskSvc.MarkFailed(ctx, taskID); uErr != nil {
+	if uErr := e.ingestionTaskSvc.MarkFailed(ctx, taskID, reason); uErr != nil {
 		common.Error(fmt.Sprintf("Failed to set task %s to FAILED", taskID), uErr)
 		return false
 	}
 	return true
 }
 
-// runTask executes the task's business logic — run-count advance, document
-// pipeline, and completion — behind the heartbeat. It returns whether the
-// task reached a durably-persisted terminal status.
+// runTask executes the task's business logic — document pipeline and
+// completion — behind the heartbeat. It returns whether the task reached a
+// durably-persisted terminal status.
 func (e *Ingestor) runTask(ctx context.Context, task *entity.IngestionTask) bool {
 	select {
 	case <-ctx.Done():
@@ -789,67 +848,22 @@ func (e *Ingestor) runTask(ctx context.Context, task *entity.IngestionTask) bool
 			return false
 		}
 		common.Info(fmt.Sprintf("Task %s cancelled", task.ID))
-		e.markCancelProgress(task)
+		e.markTerminalProgress(task)
 		stopped := e.markStopped(context.Background(), task.ID)
 		if stopped {
-			e.recordTerminalPipelineLog(context.Background(), task, string(entity.TaskStatusCancel))
+			e.recordTerminalPipelineLog(context.Background(), task, string(entity.TaskStatusCancel), "Task stopped by user.")
 		}
 		return stopped
 	default:
 	}
 
-	// The three DB/Redis lookups below must survive a context cancelled
-	// between the pre-check and the call (cancel poll races the pipeline
-	// start): detach the caller's ctx with a short timeout so a cancelled
-	// run fails through markFailed with a real error, not a context error.
-	dbCtx, dbCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-	defer dbCancel()
-	if err := e.ingestionTaskSvc.IncrementRunCount(dbCtx, task.ID); err != nil {
-		common.Error(fmt.Sprintf("Failed to increment run count for task %s", task.ID), err)
-		ok := e.markFailed(ctx, task.ID)
-		if ok {
-			e.recordTerminalPipelineLog(ctx, task, string(entity.TaskStatusFail))
-		}
-		return ok
-	}
-	// Capture this run's counter: if a re-parse supersedes this run (the task
-	// is force-finalized and re-armed while this worker is still inside a
-	// non-cancellable section), a newer run bumps the counter and this run
-	// must not overwrite the newer run's terminal state or document progress.
-	myRun, _ := e.ingestionTaskSvc.CurrentRunCount(dbCtx, task.ID)
-	checkpointExists := e.checkpointExists
-	if checkpointExists == nil {
-		checkpointExists = canvas.RedisCheckpointExists
-	}
-	resumeCheckpoint, checkpointErr := checkpointExists(dbCtx, task.ID)
-	if checkpointErr != nil {
-		common.Error(fmt.Sprintf("Failed to check checkpoint for task %s", task.ID), checkpointErr)
-		ok := e.markFailed(ctx, task.ID)
-		if ok {
-			e.recordTerminalPipelineLog(ctx, task, string(entity.TaskStatusFail))
-		}
-		return ok
-	}
-	if !resumeCheckpoint {
-		if err := e.ingestionTaskSvc.ClearComponentProgress(dbCtx, task.ID); err != nil {
-			common.Error(fmt.Sprintf("Failed to clear previous component progress for task %s", task.ID), err)
-			ok := e.markFailed(ctx, task.ID)
-			if ok {
-				e.recordTerminalPipelineLog(ctx, task, string(entity.TaskStatusFail))
-			}
-			return ok
-		}
-	} else {
-		common.Info(fmt.Sprintf("Preserving component progress for checkpoint resume of task %s", task.ID))
-	}
-
-	// This is a new run (IncrementRunCount succeeded). Any Redis cancel flag
-	// that exists now is stale — a leftover from a previous run whose
+	// Any Redis cancel flag that exists now is stale — a leftover from a previous
+	// run whose
 	// markStopped failed to delete it. The current run's cancel is signalled
 	// by the DB status (STOPPING), which defaultCancelCheck falls back to
 	// when the Redis flag is absent. Clearing a stale flag here is safe:
 	// a genuine concurrent cancel sets the task to STOPPING in DB.
-	if rc := redis2.Get(); rc != nil {
+	if rc := e.deps.KV; rc != nil {
 		key := fmt.Sprintf("%s-cancel", task.ID)
 		utility.BestEffort(fmt.Sprintf("clear stale cancel flag for %s", task.ID), func() error {
 			rc.Delete(ctx, key)
@@ -858,59 +872,65 @@ func (e *Ingestor) runTask(ctx context.Context, task *entity.IngestionTask) bool
 	}
 
 	if err := e.runDocumentTask(ctx, task); err != nil {
+		e.clearPendingCompileEvent(task.ID)
+		if (errors.Is(err, clientocr.ErrPending) || errors.Is(err, indexstate.ErrPaused)) && ctx.Err() == nil {
+			taskpkg.RequestRetry(ctx, 5*time.Second)
+			common.Info("Document work pending; returning worker slot and deferring delivery", zap.String("task_id", task.ID), zap.String("reason", err.Error()))
+			return false
+		}
 		if errors.Is(err, context.Canceled) {
 			if e.ctx.Err() != nil || e.dispatchCtx.Err() != nil {
 				common.Info(fmt.Sprintf("Task %s pipeline interrupted by ingestor shutdown, leaving for redelivery", task.ID))
 				return false
 			}
 			common.Info(fmt.Sprintf("Task %s cancelled during pipeline", task.ID))
-			if !e.ownsTaskRun(task.ID, myRun) {
-				common.Info(fmt.Sprintf("Task %s run %d superseded by a newer run; skip cancel finalize", task.ID, myRun))
-				return true
-			}
-			e.markCancelProgress(task)
+			e.markTerminalProgress(task)
 			stopped := e.markStopped(ctx, task.ID)
 			if stopped {
-				e.recordTerminalPipelineLog(ctx, task, string(entity.TaskStatusCancel))
+				e.recordTerminalPipelineLog(ctx, task, string(entity.TaskStatusCancel), "Task stopped by user.")
 			}
 			return stopped
 		}
 		if errors.Is(err, context.DeadlineExceeded) {
 			common.Info(fmt.Sprintf("Task %s timed out during pipeline", task.ID))
-			if !e.ownsTaskRun(task.ID, myRun) {
-				common.Info(fmt.Sprintf("Task %s run %d superseded by a newer run; skip timeout finalize", task.ID, myRun))
-				return true
-			}
-			e.markTimeoutProgress(task)
-			ok := e.markFailed(ctx, task.ID)
+			e.markTerminalProgress(task)
+			ok := e.markFailed(ctx, task.ID, "Task timed out.")
 			if ok {
-				e.recordTerminalPipelineLog(ctx, task, string(entity.TaskStatusFail))
+				e.recordTerminalPipelineLog(ctx, task, string(entity.TaskStatusFail), "Task timed out.")
 			}
 			return ok
 		}
 		common.Error(fmt.Sprintf("Task %s failed", task.ID), err)
-		if !e.ownsTaskRun(task.ID, myRun) {
-			common.Info(fmt.Sprintf("Task %s run %d superseded by a newer run; skip failure finalize", task.ID, myRun))
-			return true
-		}
-		ok := e.markFailed(ctx, task.ID)
+		ok := e.markFailed(ctx, task.ID, fmt.Sprintf("Task failed: %v", err))
 		if ok {
-			e.recordTerminalPipelineLog(ctx, task, string(entity.TaskStatusFail))
+			e.recordTerminalPipelineLog(ctx, task, string(entity.TaskStatusFail), fmt.Sprintf("Task failed: %v", err))
 		}
 		return ok
 	}
 
-	if !e.ownsTaskRun(task.ID, myRun) {
-		common.Info(fmt.Sprintf("Task %s run %d superseded by a newer run; skip completion", task.ID, myRun))
-		return true
-	}
 	if err := e.completeTask(ctx, task.ID); err != nil {
 		common.Error(fmt.Sprintf("Task %s update status failed", task.ID), err)
 		return false
 	}
+	e.recordTerminalPipelineLog(ctx, task, string(entity.TaskStatusDone), "Task completed.")
+	e.publishPendingCompileEvent(ctx, task)
 
 	common.Info(fmt.Sprintf("Task %s completed", task.ID))
 	return true
+}
+
+// markTerminalProgress preserves the numeric document state used by existing
+// status projections without rewriting the legacy progress_msg column. The
+// human-readable explanation is written as a run-scoped terminal event.
+func (e *Ingestor) markTerminalProgress(task *entity.IngestionTask) {
+	if task == nil || task.DocumentID == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(e.ctx), 5*time.Second)
+	defer cancel()
+	if err := documentpkg.NewDocumentService().UpdateRunState(ctx, task.DocumentID, -1); err != nil {
+		common.Warn(fmt.Sprintf("mark terminal progress for document %s: %v", task.DocumentID, err))
+	}
 }
 
 // completeTask persists the task's terminal status after a successful pipeline.
@@ -990,8 +1010,30 @@ func (e *Ingestor) settleMessage(ctx context.Context, taskCtx *taskpkg.TaskConte
 			// (handleAndExecute Ack-skips an already-FAILED task); Nack for
 			// redelivery. The broker's redelivery limit handles deterministic
 			// poison messages.
-			common.Error(fmt.Sprintf("task %s panicked: %v", taskCtx.IngestionTask.ID, r), fmt.Errorf("%v", r))
-			e.markFailed(ctx, taskCtx.IngestionTask.ID)
+			//
+			// The bookkeeping below reaches the DB, so it is guarded in turn: a
+			// panic raised inside a deferred function is unrecoverable and would
+			// take the worker process down — the exact outcome this handler
+			// exists to prevent. taskCtx is read defensively as well, since a
+			// panic is proof that an assumption upstream already broke.
+			var task *entity.IngestionTask
+			if taskCtx != nil {
+				task = taskCtx.IngestionTask
+			}
+			taskID := ""
+			if task != nil {
+				taskID = task.ID
+			}
+			func() {
+				defer func() {
+					if r2 := recover(); r2 != nil {
+						common.Error(fmt.Sprintf("task %s: failure handler panicked: %v", taskID, r2), fmt.Errorf("%v", r2))
+					}
+				}()
+				common.Error(fmt.Sprintf("task %s panicked: %v", taskID, r), fmt.Errorf("%v", r))
+				e.markFailed(ctx, taskID, fmt.Sprintf("Task panicked: %v", r))
+				e.recordTerminalPipelineLog(ctx, task, string(entity.TaskStatusFail), fmt.Sprintf("Task panicked: %v", r))
+			}()
 			terminal = false
 		}
 		if e.leaseAbandoned(hb) {
@@ -1001,6 +1043,13 @@ func (e *Ingestor) settleMessage(ctx context.Context, taskCtx *taskpkg.TaskConte
 		// Fall back to the in-memory bool only when the DB is unavailable.
 		if dbTerminal, ok := e.safeGetTerminal(ctx, taskCtx.IngestionTask.ID); ok {
 			terminal = dbTerminal
+		}
+		if terminal && e.deps.DB != nil {
+			cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+			if err := clientocr.CleanupTask(cleanupCtx, e.deps.DB, taskCtx.IngestionTask.ID); err != nil {
+				common.Warn("Personal OCR staged-data cleanup deferred", zap.String("task_id", taskCtx.IngestionTask.ID), zap.Error(err))
+			}
+			cancel()
 		}
 		e.ackOrNack(taskCtx, terminal)
 	}()
@@ -1036,6 +1085,14 @@ func (e *Ingestor) ackOrNack(taskCtx *taskpkg.TaskContext, terminal bool) {
 		}
 		return
 	}
+	if delay := taskpkg.RetryDelay(taskCtx.Ctx); delay > 0 {
+		if handle, ok := taskCtx.Handle.(interface{ NackAfter(time.Duration) error }); ok {
+			if err := handle.NackAfter(delay); err != nil {
+				common.Error("defer personal OCR delivery", err)
+			}
+			return
+		}
+	}
 	if err := taskCtx.Handle.Nack(); err != nil {
 		common.Error(fmt.Sprintf("nack task %s", taskCtx.IngestionTask.ID), err)
 	}
@@ -1046,7 +1103,7 @@ func (e *Ingestor) ackOrNack(taskCtx *taskpkg.TaskContext, terminal bool) {
 // task status in DB when Redis is unavailable — a STOPPING status
 // (set by RequestStop) is treated as a cancel signal.
 func (e *Ingestor) defaultCancelCheck(ctx context.Context, taskID string) bool {
-	rc := redis2.Get()
+	rc := e.deps.KV
 	if rc != nil {
 		if ok, _ := rc.Exist(ctx, fmt.Sprintf("%s-cancel", taskID)); ok {
 			return true
@@ -1059,10 +1116,17 @@ func (e *Ingestor) defaultCancelCheck(ctx context.Context, taskID string) bool {
 	return task.Status == common.STOPPING
 }
 
-// pollCancel ticks every 3s to check the cancel flag. When cancelCheck
+const pollCancelInterval = 500 * time.Millisecond
+
+// pollCancel ticks every pollCancelInterval to check the cancel flag. When cancelCheck
 // returns true it cancels the per-task context, which causes the pipeline's
 // next ctx.Err() check to abort and runTask to record progress=-1. The
 // goroutine exits when done is closed (executeTask returns).
+//
+// Cost note: without Redis in the deployment, every tick falls through to the
+// DB fallback in defaultCancelCheck — two GetTask reads per second per running
+// task. That is the accepted trade-off for fast cancel detection; with Redis
+// configured the hot path is a single EXISTS lookup.
 func (e *Ingestor) pollCancel(taskID string, cancel context.CancelFunc, done <-chan struct{}) {
 	// checkOnce runs cancelCheck in a goroutine so the caller can select
 	// between the result and the done signal. This prevents a blocked
@@ -1089,7 +1153,7 @@ func (e *Ingestor) pollCancel(taskID string, cancel context.CancelFunc, done <-c
 		}
 	}
 
-	ticker := time.NewTicker(3 * time.Second)
+	ticker := time.NewTicker(pollCancelInterval)
 	defer ticker.Stop()
 	for {
 		select {
@@ -1110,40 +1174,30 @@ func (e *Ingestor) pollCancel(taskID string, cancel context.CancelFunc, done <-c
 	}
 }
 
-// markCancelProgress writes the cancelled-progress markers to the document
-// row. Mirrors Python's cancel_all_task_of: progress=-1, run=CANCEL, and an
-// appended timestamped cancel message (progress_msg += cancelMsg).
-func (e *Ingestor) markCancelProgress(task *entity.IngestionTask) {
-	svc := documentpkg.NewDocumentService()
-	doc, err := svc.GetDocumentByID(e.ctx, task.DocumentID)
-	if err != nil {
-		common.Error(fmt.Sprintf("markCancelProgress: load document %s: %v", task.DocumentID, err), err)
-		return
+// docRunFromTasks maps the doc's latest ingestion task to the document-level
+// run label. tasks is a single-element slice holding the newest task (as
+// returned by IngestionTaskDAO.GetByDocumentID, ordered by create_time DESC);
+// tasks[0] is the current parse round and its status is authoritative. A
+// document can be parsed multiple times over its lifetime, but document.run
+// reflects the latest parse round, so historical tasks are ignored. An empty
+// task set means UNSTART.
+func docRunFromTasks(tasks []*entity.IngestionTask) string {
+	if len(tasks) == 0 {
+		return string(entity.TaskStatusUnstart)
 	}
-	cancelMsg := fmt.Sprintf("\n%s Task stopped by user.", time.Now().Format("15:04:05"))
-	existingMsg := ""
-	if doc.ProgressMsg != nil {
-		existingMsg = *doc.ProgressMsg
+	latest := tasks[0]
+	switch latest.Status {
+	case common.CREATED, common.RUNNING, common.STOPPING:
+		return string(entity.TaskStatusRunning)
+	case common.FAILED:
+		return string(entity.TaskStatusFail)
+	case common.STOPPED:
+		return string(entity.TaskStatusCancel)
+	case common.COMPLETED:
+		return string(entity.TaskStatusDone)
+	default:
+		return string(entity.TaskStatusUnstart)
 	}
-	_ = svc.UpdateRunProgress(e.ctx, task.DocumentID, -1.0, string(entity.TaskStatusCancel), existingMsg+cancelMsg)
-}
-
-// markTimeoutProgress writes the timeout-progress markers to the document
-// row. Unlike cancellation (markCancelProgress), this records a TIMEOUT
-// failure rather than a user-initiated stop.
-func (e *Ingestor) markTimeoutProgress(task *entity.IngestionTask) {
-	svc := documentpkg.NewDocumentService()
-	doc, err := svc.GetDocumentByID(e.ctx, task.DocumentID)
-	if err != nil {
-		common.Error(fmt.Sprintf("markTimeoutProgress: load document %s: %v", task.DocumentID, err), err)
-		return
-	}
-	timeoutMsg := fmt.Sprintf("\n%s Task timed out.", time.Now().Format("15:04:05"))
-	existingMsg := ""
-	if doc.ProgressMsg != nil {
-		existingMsg = *doc.ProgressMsg
-	}
-	_ = svc.UpdateRunProgress(e.ctx, task.DocumentID, -1.0, string(entity.TaskStatusFail), existingMsg+timeoutMsg)
 }
 
 // claimTask registers a worker claim on a task ID. Returns false if another
@@ -1170,7 +1224,9 @@ func (e *Ingestor) releaseTask(taskID string) {
 }
 
 func (e *Ingestor) defaultRunDocumentTask(ctx context.Context, ingestionTask *entity.IngestionTask) error {
-	docTaskCtx, err := taskpkg.LoadFromIngestionTask(ctx, ingestionTask)
+	const documentBulkSize = 32
+
+	docTaskCtx, err := taskpkg.LoadFromIngestionTask(ctx, e.deps.DB, ingestionTask)
 	if err != nil {
 		return fmt.Errorf("load task context for %s: %w", ingestionTask.ID, err)
 	}
@@ -1186,11 +1242,15 @@ func (e *Ingestor) defaultRunDocumentTask(ctx context.Context, ingestionTask *en
 		pipelineID = parserID // builtin: parser_id acts as the logical pipeline identifier
 	}
 
-	docTaskCtx.Ctx = ctx
+	ctx = docTaskCtx.Ctx
 	// The sink owns all document/ingestion_task_log/ingestion_task.component_total
 	// writes for this run; inject it into the executor so the pipeline reports
 	// progress to the service layer instead of touching the DAO directly.
-	executor, err := taskpkg.NewPipelineExecutor(docTaskCtx, pipelineID, 0)
+	// Keep the final document write bounded. Compiler products can contain large
+	// text, source-chunk references, images, or vectors, so sending the whole
+	// document through one Elasticsearch bulk request can exceed the request
+	// size limit even when the individual chunks are valid.
+	executor, err := taskpkg.NewPipelineExecutor(docTaskCtx, pipelineID, documentBulkSize, e.deps)
 	if err != nil {
 		return err
 	}
@@ -1205,25 +1265,106 @@ func (e *Ingestor) defaultRunDocumentTask(ctx context.Context, ingestionTask *en
 			return dsl, parserID, nil
 		})
 	}
-	result, err := executor.WithRequireResume().WithProgressSink(newProgressSink(ctx, e.ingestionTaskSvc)).Execute(docTaskCtx.Ctx)
+	pipelineLogID := ""
+	if ingestionTask.PipelineLogID != nil {
+		pipelineLogID = *ingestionTask.PipelineLogID
+	}
+	sink := newProgressSink(ctx, e.ingestionTaskSvc, pipelineLogID)
+	// Close is idempotent and intentionally called twice: the defer is the
+	// panic backstop (an unwind out of Execute must still stop the flusher),
+	// and the explicit call pins the final flush ahead of docState.apply,
+	// whose terminal process_duration the flush would otherwise overwrite.
+	defer sink.Close()
+	result, err := executor.WithProgressSink(sink).Execute(docTaskCtx.Ctx)
+	sink.Close()
 	if err != nil {
 		return err
 	}
+	e.stagePendingCompileEvent(ingestionTask.ID, docTaskCtx.Tenant.ID, result)
 	e.docState.apply(ctx, result)
 	return nil
 }
 
-func (e *Ingestor) recordTerminalPipelineLog(ctx context.Context, ingestionTask *entity.IngestionTask, status string) {
+func (e *Ingestor) stagePendingCompileEvent(taskID, tenantID string, result *taskpkg.PipelineResult) {
+	if taskID == "" {
+		return
+	}
+	e.compileEventsMu.Lock()
+	defer e.compileEventsMu.Unlock()
+	if result == nil || len(result.CompiledVariants) == 0 {
+		delete(e.pendingCompileEvents, taskID)
+		return
+	}
+	e.pendingCompileEvents[taskID] = pendingDocumentCompileEvent{
+		tenantID:  tenantID,
+		variants:  append([]string(nil), result.CompiledVariants...),
+		taskTypes: append([]string(nil), result.CompiledTaskTypes...),
+	}
+}
+
+func (e *Ingestor) clearPendingCompileEvent(taskID string) {
+	e.compileEventsMu.Lock()
+	delete(e.pendingCompileEvents, taskID)
+	e.compileEventsMu.Unlock()
+}
+
+func (e *Ingestor) publishPendingCompileEvent(ctx context.Context, task *entity.IngestionTask) {
+	if task == nil {
+		return
+	}
+	e.compileEventsMu.Lock()
+	event, ok := e.pendingCompileEvents[task.ID]
+	delete(e.pendingCompileEvents, task.ID)
+	e.compileEventsMu.Unlock()
+	if !ok || len(event.variants) == 0 {
+		return
+	}
+	if err := knowledge_compile.PublishCompleted(ctx, event.tenantID, task.DatasetID, task.DocumentID, event.variants, event.taskTypes); err != nil {
+		common.Logger.Warn(fmt.Sprintf("knowledge_compile: publish doc_completed for %s failed: %v", task.DocumentID, err))
+	}
+}
+
+func (e *Ingestor) recordTerminalPipelineLog(ctx context.Context, ingestionTask *entity.IngestionTask, status, message string) {
 	if ingestionTask == nil || status == "" {
 		return
 	}
 	ctx = context.WithoutCancel(ctx)
-	if err := taskpkg.RecordPipelineLog(ctx, dao.DB, taskpkg.PipelineLogInput{
-		KbID:       ingestionTask.DatasetID,
-		DocumentID: ingestionTask.DocumentID,
-		Status:     status,
-	}); err != nil {
+	if ingestionTask.PipelineLogID == nil || *ingestionTask.PipelineLogID == "" {
+		common.Warn(fmt.Sprintf("record terminal pipeline log for task %s: missing run identity", ingestionTask.ID))
+		return
+	}
+	run, err := dao.NewPipelineOperationLogDAO().GetByID(ctx, e.deps.DB, *ingestionTask.PipelineLogID)
+	if err != nil {
+		common.Warn(fmt.Sprintf("record terminal pipeline log for task %s: load run %s: %v", ingestionTask.ID, *ingestionTask.PipelineLogID, err))
+		return
+	}
+	if run.DocumentID != ingestionTask.DocumentID || run.KbID != ingestionTask.DatasetID {
+		common.Warn(fmt.Sprintf("record terminal pipeline log for task %s: run %s belongs to document %s/dataset %s, expected %s/%s", ingestionTask.ID, run.ID, run.DocumentID, run.KbID, ingestionTask.DocumentID, ingestionTask.DatasetID))
+		return
+	}
+	// Keep the run's own binding: the document may have been re-bound since.
+	pipelineID := ""
+	if run.PipelineID != nil {
+		pipelineID = strings.TrimSpace(*run.PipelineID)
+	}
+	versionID := ""
+	if pipelineID != "" && run.PipelineVersionID != nil {
+		versionID = strings.TrimSpace(*run.PipelineVersionID)
+	}
+	input := taskpkg.PipelineLogInput{
+		KbID:              ingestionTask.DatasetID,
+		DocumentID:        ingestionTask.DocumentID,
+		PipelineID:        pipelineID,
+		PipelineVersionID: versionID,
+		Status:            status,
+		PipelineLogID:     *ingestionTask.PipelineLogID,
+	}
+	if err := taskpkg.RecordPipelineLog(ctx, e.deps.DB, input); err != nil {
 		common.Warn(fmt.Sprintf("record terminal pipeline log for task %s document %s: %v", ingestionTask.ID, ingestionTask.DocumentID, err))
+		return
+	}
+	if err := e.ingestionTaskSvc.RecordTerminal(ctx, *ingestionTask.PipelineLogID, ingestionTask.ID, message); err != nil {
+		common.Warn(fmt.Sprintf("record terminal event for task %s document %s: %v", ingestionTask.ID, ingestionTask.DocumentID, err))
 	}
 }
 
@@ -1239,6 +1380,7 @@ func (e *Ingestor) Stop(ctx context.Context) {
 		e.cancel()
 		e.workerWg.Wait()
 		e.compileWg.Wait()
+		e.memoryReconcileWg.Wait()
 		close(waitDone)
 	}()
 

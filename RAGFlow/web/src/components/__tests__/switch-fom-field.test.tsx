@@ -3,7 +3,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { SwitchFormField } from '../switch-fom-field';
+import { SwitchFormField } from '../switch-form-field';
 
 function Harness() {
   const form = useForm({ defaultValues: { flag: false } });
@@ -35,12 +35,15 @@ function ErrorHarness() {
 }
 
 describe('SwitchFormField', () => {
-  it('toggles the switch when the label text is clicked', () => {
+  it('keeps label clicks separate and toggles the switch directly', () => {
     render(<Harness />);
     const switchEl = screen.getByRole('switch');
     expect(switchEl).toHaveAttribute('data-state', 'unchecked');
 
     fireEvent.click(screen.getByText('Enable feature'));
+
+    expect(switchEl).toHaveAttribute('data-state', 'unchecked');
+    fireEvent.click(switchEl);
 
     expect(switchEl).toHaveAttribute('data-state', 'checked');
   });

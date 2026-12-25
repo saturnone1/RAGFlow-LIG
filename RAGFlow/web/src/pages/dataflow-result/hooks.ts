@@ -1,13 +1,12 @@
 import { TimelineNode } from '@/components/originui/timeline';
-import message from '@/components/ui/message';
 import { useSetModalState, useShowDeleteConfirm } from '@/hooks/common-hooks';
 import { useGetKnowledgeSearchParams } from '@/hooks/route-hook';
 import { useFetchMessageTrace } from '@/hooks/use-agent-request';
 import { useCreateChunk, useDeleteChunk } from '@/hooks/use-chunk-request';
-import kbService, { getPipelineDetail } from '@/services/knowledge-service';
+import { getPipelineDetail } from '@/services/knowledge-service';
 import { formatSecondsToHumanReadable } from '@/utils/date';
 import { buildChunkHighlights } from '@/utils/document-util';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { camelCase, upperFirst } from 'lodash';
 import {
@@ -27,6 +26,7 @@ import {
   TimelineNodeType,
 } from './constant';
 import { IChunk, IDslComponent, IPipelineFileLogDetail } from './interface';
+import { buildPipelineFileLogDetailQueryKey } from './query-key';
 
 export const useFetchPipelineFileLogDetail = ({
   isAgent = false,
@@ -42,16 +42,17 @@ export const useFetchPipelineFileLogDetail = ({
   const logId = searchParams.get('id') || id;
   const knowledgeId = searchParams.get('knowledgeId') || '';
 
-  let queryKey: (string | number)[] = [];
-  if (typeof refreshCount === 'number') {
-    queryKey = ['fetchLogDetail', refreshCount];
-  }
+  const queryKey = buildPipelineFileLogDetailQueryKey({
+    knowledgeId,
+    logId,
+    refreshCount,
+  });
 
   const { data, isFetching: loading } = useQuery<IPipelineFileLogDetail>({
     queryKey,
     initialData: {} as IPipelineFileLogDetail,
     gcTime: 0,
-    enabled: !isAgent,
+    enabled: !isAgent && isEdit && Boolean(knowledgeId && logId),
     queryFn: async () => {
       if (isEdit && knowledgeId && logId) {
         const { data } = await getPipelineDetail(knowledgeId, logId);
@@ -173,49 +174,6 @@ export const useUpdateChunk = () => {
     showChunkUpdatingModal: handleShowChunkUpdatingModal,
     chunkId,
     documentId,
-  };
-};
-
-export const useRerunDataflow = ({
-  data,
-}: {
-  data: IPipelineFileLogDetail;
-}) => {
-  const [isChange, setIsChange] = useState(false);
-
-  const { mutateAsync: handleReRunFunc, isPending: loading } = useMutation({
-    mutationKey: ['pipelineRerun', data],
-    mutationFn: async (newData: { value: IDslComponent; key: string }) => {
-      const newDsl = {
-        ...data.dsl,
-        components: {
-          ...data.dsl.components,
-          [newData.key]: newData.value,
-        },
-      };
-
-      // this Data provided to the interface
-      const params = {
-        id: data.id,
-        dsl: newDsl,
-        component_id: newData.key,
-      };
-      const { data: result } = await kbService.pipelineRerun(params);
-      if (result.code === 0) {
-        message.success(t('message.operated'));
-        // queryClient.invalidateQueries({
-        //   queryKey: [type],
-        // });
-      }
-      return result;
-    },
-  });
-
-  return {
-    loading,
-    isChange,
-    setIsChange,
-    handleReRunFunc,
   };
 };
 

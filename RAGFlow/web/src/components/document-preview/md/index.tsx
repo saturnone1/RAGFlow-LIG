@@ -19,7 +19,7 @@ import { Spin } from '@/components/ui/spin';
 import { MarkdownRemarkPluginsLite } from '@/constants/markdown-remark-plugins';
 import { cn } from '@/lib/utils';
 import FileError from '@/pages/document-viewer/file-error';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 import React, { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 
@@ -51,9 +51,6 @@ export const Md: React.FC<MdProps> = ({ url, className }) => {
         const res = await request(url, {
           method: 'GET',
           responseType: 'blob',
-          onError: (err: unknown) => {
-            console.error('Error loading markdown file:', err);
-          },
         });
         if (cancelled) return;
 

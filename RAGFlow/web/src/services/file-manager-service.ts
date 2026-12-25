@@ -15,8 +15,9 @@
  */
 
 import api from '@/utils/api';
-import registerServer from '@/utils/register-server';
-import request from '@/utils/request';
+import type { ConnectFileToKnowledgeMode } from '@/interfaces/request/file-manager';
+import { registerNextServer } from '@/utils/register-server';
+import request from '@/utils/next-request';
 
 const {
   listFile,
@@ -36,6 +37,9 @@ const methods = {
   listFile: {
     url: listFile,
     method: 'get',
+    // A 404 means the folder being listed no longer exists; the page handles
+    // it by redirecting to the root folder instead of showing a toast.
+    skipErrorCodes: [404],
   },
   removeFile: {
     url: removeFile,
@@ -46,8 +50,12 @@ const methods = {
     method: 'post',
   },
   getAllParentFolder: {
-    url: getAllParentFolder,
+    url: ({ id }: { id: string }) =>
+      `${getAllParentFolder}/${encodeURIComponent(id)}/ancestors`,
     method: 'get',
+    // Same vanished-folder case as listFile: the ancestors of a deleted
+    // folder must not surface a global error.
+    skipErrorCodes: [404],
   },
   createFolder: {
     url: createFolder,
@@ -58,12 +66,12 @@ const methods = {
     method: 'post',
   },
   getFile: {
-    url: getFile,
+    url: (id: string) => `${getFile}/${encodeURIComponent(id)}`,
     method: 'get',
     responseType: 'blob',
   },
   getDocumentFile: {
-    url: getDocumentFile,
+    url: (id: string) => `${getDocumentFile}/${encodeURIComponent(id)}`,
     method: 'get',
     responseType: 'blob',
   },
@@ -73,10 +81,12 @@ const methods = {
   },
 } as const;
 
-const fileManagerService = registerServer<keyof typeof methods>(
-  methods,
-  request,
-);
+const fileManagerService = registerNextServer<keyof typeof methods>(methods);
+
+export const connectFilesToDatasets = (
+  data: { fileIds: string[]; kbIds: string[] },
+  mode: ConnectFileToKnowledgeMode,
+) => request.post(connectFileToKnowledge, data, { params: { mode } });
 
 export const downloadAgentFile = (data: { docId: string; ext: string }) => {
   return request.get(getAttachmentFileDownload(data.docId), {

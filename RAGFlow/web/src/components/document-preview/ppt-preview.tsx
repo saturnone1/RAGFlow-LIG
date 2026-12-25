@@ -15,10 +15,10 @@
  */
 
 import message from '@/components/ui/message';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 import classNames from 'classnames';
 import { init } from 'pptx-preview';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 interface PptPreviewerProps {
   className?: string;
   url: string;
@@ -28,44 +28,46 @@ export const PptPreviewer: React.FC<PptPreviewerProps> = ({
   className,
   url,
 }) => {
-  // const url = useGetDocumentUrl();
   const wrapper = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const fetchDocument = async () => {
-    const res = await request(url, {
-      method: 'GET',
-      responseType: 'blob',
-      onError: () => {
-        message.error('Document parsing failed');
-        console.error('Error loading document:', url);
-      },
-    });
-    try {
-      const arrayBuffer = await res.data.arrayBuffer();
-
-      if (containerRef.current) {
-        let width = 500;
-        let height = 900;
-        if (containerRef.current) {
-          width = containerRef.current.clientWidth - 50;
-          height = containerRef.current.clientHeight - 50;
-        }
-        const pptxPrviewer = init(containerRef.current, {
-          width: width,
-          height: height,
+  const fetchDocument = useCallback(
+    async (signal: AbortSignal) => {
+      try {
+        const res = await request(url, {
+          method: 'GET',
+          responseType: 'blob',
+          signal,
         });
-        pptxPrviewer.preview(arrayBuffer);
+        const arrayBuffer = await res.data.arrayBuffer();
+        if (signal.aborted) return;
+
+        if (containerRef.current) {
+          let width = 500;
+          let height = 900;
+          if (containerRef.current) {
+            width = containerRef.current.clientWidth - 50;
+            height = containerRef.current.clientHeight - 50;
+          }
+          const pptxPrviewer = init(containerRef.current, {
+            width: width,
+            height: height,
+          });
+          pptxPrviewer.preview(arrayBuffer);
+        }
+      } catch {
+        if (!signal.aborted) message.error('ppt parse failed');
       }
-    } catch {
-      message.error('ppt parse failed');
-    }
-  };
+    },
+    [url],
+  );
 
   useEffect(() => {
+    const controller = new AbortController();
     if (url) {
-      fetchDocument();
+      void fetchDocument(controller.signal);
     }
-  }, [url]);
+    return () => controller.abort();
+  }, [url, fetchDocument]);
 
   return (
     <div

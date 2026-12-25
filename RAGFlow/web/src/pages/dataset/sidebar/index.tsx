@@ -62,9 +62,9 @@ export function SideBar({ dataset: data }: PropType) {
   }, [t]);
 
   return (
-    <aside className="flex flex-col w-64 relative">
+    <aside className="flex min-w-0 flex-col w-full md:w-64 relative">
       <header
-        className="px-5 pb-4 grid grid-cols-[auto_1fr] grid-rows-[auto_auto] gap-x-3"
+        className="hidden md:grid px-5 pb-4 grid-cols-[auto_1fr] grid-rows-[auto_auto] gap-x-3"
         style={{
           gridTemplateAreas: '"avatar title" "avatar stats"',
         }}
@@ -100,13 +100,13 @@ export function SideBar({ dataset: data }: PropType) {
         </div>
       </header>
 
-      <nav className="px-5 pt-1 pb-5 overflow-y-auto">
-        <ul className="space-y-5">
+      <nav className="px-3 md:px-5 pt-1 pb-3 md:pb-5 overflow-x-auto md:overflow-y-auto">
+        <ul className="flex md:block gap-2 md:space-y-5">
           {items.map((item) => {
             const active = '/' + pathName === item.key;
 
             return (
-              <li key={item.key}>
+              <li key={item.key} className="shrink-0">
                 <Button
                   asLink
                   block

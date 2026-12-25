@@ -16,7 +16,7 @@
 
 import message from '@/components/ui/message';
 import { Spin } from '@/components/ui/spin';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 import { useIsDarkTheme } from '@/components/theme-provider';
 import classNames from 'classnames';
 import { ChevronLeft, ChevronRight, List } from 'lucide-react';
@@ -55,14 +55,15 @@ export const EpubPreviewer = ({ className, url }: EpubPreviewerProps) => {
     request(url, {
       method: 'GET',
       responseType: 'blob',
-      onError: (err: unknown) => {
-        message.error('Failed to load file');
-        setLoadError(true);
-        console.error('Error loading EPUB file:', err);
-      },
     })
       .then((res) => {
         if (!cancelled) setBlob(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          message.error('Failed to load file');
+          setLoadError(true);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

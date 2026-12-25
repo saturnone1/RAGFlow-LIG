@@ -1,4 +1,5 @@
-import { IconFontFill } from '@/components/icon-font';
+import { BrandSignature } from '@/brand/brand-logo';
+import { LIG_BRAND } from '@/brand/config';
 import { RAGFlowAvatar } from '@/components/ragflow-avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -7,19 +8,20 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  EnterpriseHeaderPlanBadge,
+  EnterpriseHeaderTicketsLink,
+  EnterpriseHeaderUpgradeBadge,
+} from '@/ee/layouts/components/header-enterprise';
 import { useChangeLanguage } from '@/hooks/logic-hooks';
 import {
   useFetchUserInfo,
   useListTenant,
 } from '@/hooks/use-user-setting-request';
 import { cn } from '@/lib/utils';
-import { TenantRole } from '@/pages/user-setting/constants';
+import { TenantMembershipStatus } from '@/pages/user-setting/constants';
 import { Routes } from '@/routes';
-import {
-  LucideChevronDown,
-  LucideCircleHelp,
-  LucideLanguages,
-} from 'lucide-react';
+import { LucideChevronDown, LucideLanguages } from 'lucide-react';
 import React, { useMemo } from 'react';
 import { Link, useLocation } from 'react-router';
 import { BellButton } from './bell-button';
@@ -43,7 +45,7 @@ export function Header({
 
   const { data: tenantData } = useListTenant();
   const hasNotification = useMemo(
-    () => tenantData?.some((x) => x.role === TenantRole.Invite),
+    () => tenantData?.some((x) => x.status === TenantMembershipStatus.Invited),
     [tenantData],
   );
 
@@ -74,14 +76,22 @@ export function Header({
               renderFooter={(close) => <MobileMenuFooter onClose={close} />}
             />
           )}
-          <div ref={logoRef} className="inline-flex shrink-0 items-center">
+          <div className="inline-flex shrink-0 items-center">
             <Link
               to={Routes.Root}
               aria-current={pathname === Routes.Root ? 'page' : undefined}
-              className="flex size-10 shrink-0 items-center justify-center"
+              className="lig-header-brand flex min-w-0 items-center gap-3"
             >
-              <img src={'/logo.svg'} alt="RAGFlow logo" className="size-10" />
+              <BrandSignature className="lig-header-signature lig-logo-light" />
+              <BrandSignature
+                inverse
+                className="lig-header-signature lig-logo-dark"
+              />
+              <span className="lig-header-product truncate">
+                {LIG_BRAND.productName}
+              </span>
             </Link>
+            <EnterpriseHeaderUpgradeBadge />
           </div>
         </div>
 
@@ -100,28 +110,6 @@ export function Header({
           )}
           data-testid="auth-status"
         >
-          {!isCompact && (
-            <>
-              <a
-                className="inline-flex p-2 text-text-secondary hover:text-text-primary focus-visible:text-text-primary"
-                target="_blank"
-                href="https://discord.com/invite/NjYzJD3GM3"
-                rel="noreferrer noopener"
-              >
-                <IconFontFill name="a-DiscordIconSVGVectorIcon" />
-              </a>
-
-              <a
-                className="inline-flex p-2 text-text-secondary hover:text-text-primary focus-visible:text-text-primary"
-                target="_blank"
-                href="https://github.com/infiniflow/ragflow"
-                rel="noreferrer noopener"
-              >
-                <IconFontFill name="GitHub" />
-              </a>
-            </>
-          )}
-
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -156,19 +144,8 @@ export function Header({
 
           {!isCompact && (
             <>
-              <Button
-                asLink
-                variant="ghost"
-                size="icon"
-                className="size-8"
-                to="https://ragflow.io/docs/dev/category/user-guides"
-                target="_blank"
-                rel="noreferrer noopener"
-              >
-                <LucideCircleHelp className="size-[1em]" />
-              </Button>
-
               {hasNotification && <BellButton className="!size-8" />}
+              <EnterpriseHeaderTicketsLink />
             </>
           )}
 
@@ -188,6 +165,7 @@ export function Header({
               isPerson
               className="size-8"
             />
+            <EnterpriseHeaderPlanBadge />
           </Link>
         </div>
       </header>
@@ -196,6 +174,13 @@ export function Header({
         className="pointer-events-none invisible fixed -left-[9999px] top-0"
         aria-hidden
       >
+        <div
+          ref={logoRef}
+          className="inline-flex shrink-0 items-center gap-3 lig-header-brand"
+        >
+          <BrandSignature className="lig-header-signature" />
+          <span className="lig-header-product">{LIG_BRAND.productName}</span>
+        </div>
         <div ref={navMeasureRef}>
           <DesktopNavbar />
         </div>
@@ -203,19 +188,11 @@ export function Header({
           ref={expandedRightMeasureRef}
           className="inline-flex shrink-0 items-center justify-end gap-4 text-text-badge"
         >
-          <a className="inline-flex p-2">
-            <IconFontFill name="a-DiscordIconSVGVectorIcon" />
-          </a>
-          <a className="inline-flex p-2">
-            <IconFontFill name="GitHub" />
-          </a>
           <Button variant="ghost" className="size-auto gap-1 px-4">
             {currentLanguage?.displayName}
             <LucideChevronDown className="size-[1em]" />
           </Button>
-          <Button variant="ghost" size="icon" className="size-8">
-            <LucideCircleHelp className="size-[1em]" />
-          </Button>
+          <EnterpriseHeaderTicketsLink />
           <ThemeButton className="!size-8" />
           {hasNotification && <BellButton className="!size-8" />}
           <div className="relative ms-3 flex size-10 shrink-0 items-center justify-center">
@@ -225,6 +202,7 @@ export function Header({
               isPerson
               className="size-8"
             />
+            <EnterpriseHeaderPlanBadge />
           </div>
         </div>
       </div>

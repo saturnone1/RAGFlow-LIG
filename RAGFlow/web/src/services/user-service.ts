@@ -15,8 +15,8 @@
  */
 
 import api from '@/utils/api';
-import registerServer from '@/utils/register-server';
-import request, { post } from '@/utils/request';
+import { registerNextServer } from '@/utils/register-server';
+import request from '@/utils/next-request';
 
 const {
   login,
@@ -70,10 +70,6 @@ const methods = {
     url: createSystemToken,
     method: 'post',
   },
-  removeToken: {
-    url: removeSystemToken,
-    method: 'delete',
-  },
   getSystemConfig: {
     url: getSystemConfig,
     method: 'get',
@@ -92,17 +88,17 @@ const methods = {
   },
 } as const;
 
-const userService = registerServer<keyof typeof methods>(methods, request);
-
-export const getLoginChannels = () => request.get(api.loginChannels);
-export const loginWithChannel = (channel: string) =>
-  (window.location.href = api.loginChannel(channel));
+const userService = {
+  ...registerNextServer<keyof typeof methods>(methods),
+  removeToken: (token: string) =>
+    request.delete(`${removeSystemToken}/${encodeURIComponent(token)}`),
+};
 
 export const listTenantUser = (tenantId: string) =>
   request.get(api.listTenantUser(tenantId));
 
 export const addTenantUser = (tenantId: string, email: string) =>
-  post(api.addTenantUser(tenantId), { email });
+  request.post(api.addTenantUser(tenantId), { email });
 
 export const deleteTenantUser = ({
   tenantId,

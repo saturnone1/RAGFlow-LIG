@@ -20,7 +20,6 @@ import (
 	"context"
 	"fmt"
 	"ragflow/internal/common"
-	"ragflow/internal/utility"
 	"sync"
 	"time"
 
@@ -37,7 +36,7 @@ type Variables struct {
 type VariableStore interface {
 	Get(ctx context.Context, key string) (string, error)
 	Set(ctx context.Context, key string, value string, exp time.Duration) bool
-	SetNX(ctx context.Context, key string, value string, exp time.Duration) bool
+	SetNX(ctx context.Context, key string, value string, exp time.Duration) (bool, error)
 }
 
 var (
@@ -91,11 +90,11 @@ func InitVariables(store VariableStore) error {
 
 // GetSecretKey returns the current secret key
 func GetSecretKey(ctx context.Context, store VariableStore) (string, error) {
-	if globalConfig.GetSecretKey() != "" {
-		return globalConfig.GetSecretKey(), nil
+	if cfg := GetConfig(); cfg != nil && cfg.GetSecretKey() != "" {
+		return cfg.GetSecretKey(), nil
 	}
 
-	generatedKey, err := utility.GenerateSecretKey()
+	generatedKey, err := common.GenerateSecretKey()
 	if err != nil {
 		return "", fmt.Errorf("failed to generate secret key: %w", err)
 	}
@@ -125,7 +124,7 @@ func GetOrCreateKey(ctx context.Context, store VariableStore, key string, newVal
 	if store == nil {
 		err := fmt.Errorf("store is nil")
 		common.Warn("VariableStore is nil, cannot get or create key", zap.String("key", key))
-		return "store is nil", err
+		return "", err
 	}
 
 	// Try to get existing value
@@ -145,7 +144,11 @@ func GetOrCreateKey(ctx context.Context, store VariableStore, key string, newVal
 	common.Info("Generating new value for key", zap.String("key", key))
 
 	// Try to set with NX (only if not exists) - ensures atomicity
-	if store.SetNX(ctx, key, newValue, SecretKeyTTL) {
+	created, err := store.SetNX(ctx, key, newValue, SecretKeyTTL)
+	if err != nil {
+		return "", fmt.Errorf("failed to create key %q: %w", key, err)
+	}
+	if created {
 		common.Info("New value stored successfully", zap.String("key", key))
 		return newValue, nil
 	}
@@ -154,7 +157,7 @@ func GetOrCreateKey(ctx context.Context, store VariableStore, key string, newVal
 	value, err = store.Get(ctx, key)
 	if err != nil {
 		common.Warn("Failed to get key after SetNX", zap.String("key", key), zap.Error(err))
-		return newValue, nil // Return our generated value as fallback
+		return "", fmt.Errorf("failed to read shared key after concurrent creation: %w", err)
 	}
 
 	if value != "" {
@@ -162,8 +165,7 @@ func GetOrCreateKey(ctx context.Context, store VariableStore, key string, newVal
 		return value, nil
 	}
 
-	// If still empty, use our generated value
-	return newValue, nil
+	return "", fmt.Errorf("shared key %q is missing after concurrent creation", key)
 }
 
 // RefreshVariables refreshes all variables from storage

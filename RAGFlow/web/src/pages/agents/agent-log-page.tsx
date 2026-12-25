@@ -18,7 +18,6 @@ import {
   IAgentLogMessage,
   IAgentLogResponse,
 } from '@/interfaces/database/agent';
-import { IReferenceObject } from '@/interfaces/database/chat';
 import { formatDate } from '@/utils/date';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -50,6 +49,11 @@ const getEndOfToday = (): Date => {
 const AgentLogPage: React.FC = () => {
   const { t } = useTranslation();
   const { navigateToAgents, navigateToAgent } = useNavigatePage();
+  // Zero-arg wrapper: passing navigateToAgents straight to onClick would feed
+  // the click event into its canvasCategory parameter.
+  const handleBackToAgents = useCallback(() => {
+    navigateToAgents();
+  }, [navigateToAgents]);
   const { flowDetail: agentDetail } = useFetchDataOnMount();
   const { id: canvasId } = useParams();
   const init = {
@@ -73,23 +77,19 @@ const AgentLogPage: React.FC = () => {
       title: t('flow.userId'),
       dataIndex: 'user_id',
       key: 'user_id',
-      render: (text: string) => <span>{text}</span>,
+      render: (record: IAgentLogResponse) => <span>{record.user_id}</span>,
     },
     {
       title: t('flow.logTitle'),
       dataIndex: 'title',
       key: 'title',
-      render: (_text: string, record: IAgentLogResponse) => (
-        <span>
-          {record?.message?.length ? record?.message[0]?.content : ''}
-        </span>
-      ),
+      render: (record: IAgentLogResponse) => <span>{record.name}</span>,
     },
     {
       title: t('flow.state'),
       dataIndex: 'state',
       key: 'state',
-      render: (_text: string, record: IAgentLogResponse) => (
+      render: (record: IAgentLogResponse) => (
         <div
           className="size-2 rounded-full"
           style={{ backgroundColor: record.errors ? 'red' : 'green' }}
@@ -106,8 +106,8 @@ const AgentLogPage: React.FC = () => {
       dataIndex: 'update_date',
       key: 'update_date',
       sortable: true,
-      render(text: string) {
-        return formatDate(text);
+      render(record: IAgentLogResponse) {
+        return formatDate(record.update_date);
       },
     },
     {
@@ -115,8 +115,8 @@ const AgentLogPage: React.FC = () => {
       dataIndex: 'create_date',
       key: 'create_date',
       sortable: true,
-      render(text: string) {
-        return formatDate(text);
+      render(record: IAgentLogResponse) {
+        return formatDate(record.create_date);
       },
     },
     {
@@ -252,7 +252,7 @@ const AgentLogPage: React.FC = () => {
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem>
-              <BreadcrumbLink onClick={navigateToAgents}>
+              <BreadcrumbLink onClick={handleBackToAgents}>
                 {t('flow.agent')}
               </BreadcrumbLink>
             </BreadcrumbItem>
@@ -370,10 +370,7 @@ const AgentLogPage: React.FC = () => {
                     {columns.map((column) => (
                       <TableCell key={column.dataIndex}>
                         {column.render
-                          ? column.render(
-                              item[column.dataIndex as keyof IAgentLogResponse],
-                              item,
-                            )
+                          ? column.render(item)
                           : (item[
                               column.dataIndex as keyof typeof item
                             ] as string)}
@@ -410,7 +407,6 @@ const AgentLogPage: React.FC = () => {
       <AgentLogDetailModal
         isOpen={openModal}
         message={modalData?.message as IAgentLogMessage[]}
-        reference={modalData?.reference as unknown as IReferenceObject}
         onClose={() => setOpenModal(false)}
       />
     </div>

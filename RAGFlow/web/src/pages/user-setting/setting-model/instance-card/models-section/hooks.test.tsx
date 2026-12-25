@@ -18,7 +18,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { useRef } from 'react';
 
-import { useInstanceSaveState } from '../hooks';
+import { modelNameKey } from '@/utils/llm-util';
+import { SAVED_CREDENTIAL_MASK, useInstanceSaveState } from '../hooks';
 import {
   DRAFT_INSTANCE_SENTINEL,
   useModelMutations,
@@ -33,6 +34,45 @@ const mockListProviderModels = jest.fn();
 const mockUpdateProviderInstance = jest.fn();
 const mockVerifyProviderConnection = jest.fn();
 const mockPatchInstanceModel = jest.fn();
+
+it('keeps a saved PaddleOCR token while editing HTTP protocol and DPI settings', () => {
+  const values = {
+    paddleocr_access_token: SAVED_CREDENTIAL_MASK,
+    paddleocr_endpoint_mode: 'endpoint',
+    paddleocr_input_mode: 'images',
+    paddleocr_request_format: 'multipart',
+    paddleocr_render_dpi: 216,
+    paddleocr_algorithm: 'PaddleOCR',
+  };
+  const instance = {
+    id: 'http-ocr-instance',
+    instance_name: 'company-ocr',
+    provider_id: 'http-ocr-provider',
+    region: 'default',
+    status: 'active',
+    api_key_configured: true,
+    credential_status: { paddleocr_access_token: true },
+    api_key_config: { paddleocr_render_dpi: 144 },
+    base_url: 'https://gateway.example/ocr',
+  };
+  const { result } = renderHook(() =>
+    useResolveCreds('PaddleOCR.local', instance, () => values),
+  );
+  expect(result.current.resolveCreds()).toMatchObject({
+    hasStoredCredentials: true,
+    credentialChanged: false,
+    apiKeyConfig: {
+      paddleocr_endpoint_mode: 'endpoint',
+      paddleocr_input_mode: 'images',
+      paddleocr_request_format: 'multipart',
+      paddleocr_render_dpi: 216,
+    },
+  });
+  expect(result.current.resolveCreds().apiKey).not.toHaveProperty(
+    'paddleocr_access_token',
+  );
+});
+
 function mockInstanceModelsKey(providerName: string, instanceName: string) {
   return ['addedProviders', providerName, instanceName, 'models'];
 }
@@ -57,7 +97,11 @@ jest.mock('@/hooks/use-llm-request', () => ({
   }),
 }));
 
-jest.mock('@/components/dynamic-form', () => ({}));
+// The module chain under test (instance-card/hooks -> provider-schema field
+// configs) reads `FormFieldType` at import time, so the stub must expose it.
+jest.mock('@/components/dynamic-form', () => ({
+  FormFieldType: new Proxy({}, { get: (_t, key) => String(key) }),
+}));
 
 jest.mock('../../provider-schema/hooks', () => ({
   useProviderFields: jest.fn(),
@@ -120,6 +164,7 @@ describe('Bedrock model credentials', () => {
         provider_name: 'Bedrock',
         api_key: apiKey,
         base_url: undefined,
+        instance_name: 'bedrock-instance',
       }),
     );
   });
@@ -173,11 +218,10 @@ describe('Bedrock model credentials', () => {
       provider_id: 'provider-id',
       region: 'default',
       status: 'active',
-      api_key: '',
     };
 
     const { result } = renderHook(() => {
-      const { resolveCreds } = useResolveCreds(instance, () => ({
+      const { resolveCreds } = useResolveCreds('Bedrock', instance, () => ({
         api_key: apiKey,
       }));
       const verify = useModelVerify({
@@ -197,7 +241,7 @@ describe('Bedrock model credentials', () => {
         instance,
         instanceItems: [],
         filteredModels: [model],
-        addedSet: new Set(),
+        isModelAdded: () => false,
         setCatalog: jest.fn(),
         clearCatalogOverride: jest.fn(),
       });
@@ -213,6 +257,229 @@ describe('Bedrock model credentials', () => {
     expect(mockUpdateProviderInstance).toHaveBeenCalledWith(
       expect.objectContaining({ api_key: apiKey, region: 'default' }),
     );
+  });
+
+  it('uses the stored credential for an unchanged mask and clears it when emptied', async () => {
+    const model = {
+      name: 'anthropic.claude',
+      model_types: ['chat'],
+      max_tokens: 8192,
+      features: [],
+    };
+    const instance = {
+      id: 'instance-id',
+      instance_name: 'bedrock-instance',
+      provider_id: 'provider-id',
+      region: 'default',
+      status: 'active',
+      api_key_configured: true,
+      credential_status: { bedrock_api_key: true },
+    };
+    const formValues: Record<string, unknown> = {
+      auth_mode: 'bedrock_api_key',
+      bedrock_api_key: SAVED_CREDENTIAL_MASK,
+      bedrock_region: 'us-east-1',
+    };
+
+    const { result } = renderHook(() => {
+      const { resolveCreds } = useResolveCreds(
+        'Bedrock',
+        instance,
+        () => formValues,
+      );
+      const verify = useModelVerify({
+        providerName: 'Bedrock',
+        resolveCreds,
+        instanceModels: [],
+        instance,
+        getFormValues: () => formValues,
+        verifyTransform: (values) => ({
+          apiKey: {
+            auth_mode: values.auth_mode,
+            bedrock_api_key: values.bedrock_api_key,
+            bedrock_region: values.bedrock_region,
+          },
+          region: 'default',
+        }),
+      });
+      return { resolveCreds, verify };
+    });
+
+    expect(result.current.resolveCreds()).toMatchObject({
+      hasStoredCredentials: true,
+      credentialChanged: false,
+      apiKey: { auth_mode: 'bedrock_api_key', bedrock_region: 'us-east-1' },
+    });
+    await act(async () => result.current.verify.handleVerify(model));
+    expect(mockVerifyProviderConnection).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        instance_id: 'instance-id',
+        use_saved_credentials: true,
+      }),
+    );
+    expect(mockVerifyProviderConnection.mock.lastCall?.[0]).not.toHaveProperty(
+      'api_key',
+    );
+
+    formValues.bedrock_api_key = '';
+    expect(result.current.resolveCreds().credentialChanged).toBe(true);
+    await act(async () => result.current.verify.handleVerify(model));
+    expect(mockVerifyProviderConnection).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        api_key: {
+          auth_mode: 'bedrock_api_key',
+          bedrock_api_key: null,
+          bedrock_region: 'us-east-1',
+        },
+        instance_id: 'instance-id',
+      }),
+    );
+    expect(mockVerifyProviderConnection.mock.lastCall?.[0]).not.toHaveProperty(
+      'use_saved_credentials',
+    );
+  });
+});
+
+describe('API-key-gated model listing (SystemOne / RAGcon)', () => {
+  beforeEach(() => {
+    mockListProviderModels.mockReset().mockResolvedValue({ code: 0, data: [] });
+  });
+
+  it('defers the SystemOne auto-fetch until an api_key is available', async () => {
+    let apiKey = '';
+    const resolveCreds = () => ({ apiKey, baseUrl: undefined });
+
+    const { rerender } = renderHook(
+      ({ apiKeyValue }) =>
+        useModelsCatalog({
+          providerName: 'SystemOne',
+          instanceName: DRAFT_INSTANCE_SENTINEL,
+          hideActions: false,
+          resolveCreds,
+          instanceModels: undefined,
+          apiKeyValue,
+          baseUrlValue: undefined,
+        }),
+      { initialProps: { apiKeyValue: apiKey } },
+    );
+
+    expect(mockListProviderModels).not.toHaveBeenCalled();
+
+    apiKey = 'draft-key';
+    rerender({ apiKeyValue: apiKey });
+
+    await waitFor(() =>
+      expect(mockListProviderModels).toHaveBeenCalledWith({
+        provider_name: 'SystemOne',
+        api_key: apiKey,
+        base_url: undefined,
+      }),
+    );
+  });
+
+  it('defers the RAGcon auto-fetch when base_url is set but api_key is missing', async () => {
+    let apiKey = '';
+    const baseUrl = 'https://api.ragcon.ai/v1';
+    const resolveCreds = () => ({ apiKey, baseUrl });
+
+    const { rerender } = renderHook(
+      ({ apiKeyValue }) =>
+        useModelsCatalog({
+          providerName: 'RAGcon',
+          instanceName: DRAFT_INSTANCE_SENTINEL,
+          hideActions: false,
+          resolveCreds,
+          instanceModels: undefined,
+          apiKeyValue,
+          baseUrlValue: baseUrl,
+        }),
+      { initialProps: { apiKeyValue: apiKey } },
+    );
+
+    // base_url alone must not trigger the fetch — the key gate still applies.
+    expect(mockListProviderModels).not.toHaveBeenCalled();
+
+    apiKey = 'draft-key';
+    rerender({ apiKeyValue: apiKey });
+
+    await waitFor(() =>
+      expect(mockListProviderModels).toHaveBeenCalledWith({
+        provider_name: 'RAGcon',
+        api_key: apiKey,
+        base_url: baseUrl,
+      }),
+    );
+  });
+
+  it('auto-fetches a saved RAGcon instance using server-stored credentials', async () => {
+    let apiKey = '';
+    let hasStoredCredentials = false;
+    const baseUrl = 'https://api.ragcon.ai/v1';
+    const resolveCreds = () => ({ apiKey, baseUrl, hasStoredCredentials });
+
+    const { rerender } = renderHook(
+      ({ apiKeyValue, instanceDetailsLoaded }) =>
+        useModelsCatalog({
+          providerName: 'RAGcon',
+          instanceName: 'ragcon-instance',
+          hideActions: false,
+          resolveCreds,
+          instanceModels: undefined,
+          instance: { id: 'instance-id', is_owner: true } as any,
+          apiKeyValue,
+          baseUrlValue: baseUrl,
+          regionValue: undefined,
+          instanceDetailsLoaded,
+        }),
+      { initialProps: { apiKeyValue: apiKey, instanceDetailsLoaded: false } },
+    );
+
+    expect(mockListProviderModels).not.toHaveBeenCalled();
+
+    hasStoredCredentials = true;
+    rerender({ apiKeyValue: apiKey, instanceDetailsLoaded: true });
+
+    await waitFor(() =>
+      expect(mockListProviderModels).toHaveBeenCalledWith({
+        provider_name: 'RAGcon',
+        base_url: 'https://api.ragcon.ai/v1',
+        region: undefined,
+        use_saved_credentials: true,
+        instance_name: 'ragcon-instance',
+      }),
+    );
+  });
+
+  it('does not send endpoint overrides with saved credentials for a non-owner', async () => {
+    const resolveCreds = () => ({
+      apiKey: '',
+      apiKeyConfig: { paddleocr_api_url: 'https://attacker.example' },
+      baseUrl: 'https://attacker.example',
+      hasStoredCredentials: true,
+    });
+
+    const { result } = renderHook(() =>
+      useModelsCatalog({
+        providerName: 'RAGcon',
+        instanceName: 'ragcon-instance',
+        hideActions: false,
+        resolveCreds,
+        instanceModels: undefined,
+        instance: { id: 'instance-id', is_owner: false } as any,
+        apiKeyValue: '',
+        baseUrlValue: 'https://attacker.example',
+        regionValue: 'region-override',
+        instanceDetailsLoaded: true,
+      }),
+    );
+
+    await waitFor(() => expect(mockListProviderModels).toHaveBeenCalled());
+    expect(mockListProviderModels).toHaveBeenCalledWith({
+      provider_name: 'RAGcon',
+      use_saved_credentials: true,
+      instance_name: 'ragcon-instance',
+    });
+    expect(result.current.hasFetched).toBe(true);
   });
 });
 
@@ -364,7 +631,8 @@ describe('saved instance model baseline', () => {
         useModelEdit({
           providerName,
           instanceName,
-          addedSet: new Set([persistedModel.name]),
+          isModelAdded: (name: string) =>
+            modelNameKey(name) === modelNameKey(persistedModel.name),
           updateCatalogModel: jest.fn(),
           clearCatalogOverride: jest.fn(),
         }),
@@ -427,5 +695,47 @@ describe('saved instance model baseline', () => {
     expect(queryClient.getQueryData(queryKey)).toEqual([
       expect.objectContaining({ max_tokens: 8192 }),
     ]);
+  });
+});
+
+describe('model name matching', () => {
+  it('collapses instance and catalog entries that differ only in case', () => {
+    const { result } = renderHook(() =>
+      useModelsDerived({
+        catalog: [
+          {
+            name: 'gpt-4o',
+            model_types: ['chat'],
+            max_tokens: 4096,
+            features: [],
+          },
+          {
+            name: 'embedding-1',
+            model_types: ['embedding'],
+            max_tokens: 512,
+            features: [],
+          },
+        ],
+        instanceModels: [
+          {
+            name: 'GPT-4O',
+            model_type: ['chat'],
+            max_tokens: 2048,
+            status: 'active',
+          },
+        ],
+        instanceModelsLoading: false,
+        instanceModelsSucceeded: true,
+        draftModels: [],
+        isDraftInstance: false,
+        onInstanceModelsChange: jest.fn(),
+      }),
+    );
+
+    expect(result.current.models.map((m) => m.name)).toEqual([
+      'GPT-4O',
+      'embedding-1',
+    ]);
+    expect(result.current.isModelAdded('gpt-4o')).toBe(true);
   });
 });

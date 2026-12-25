@@ -52,8 +52,17 @@ interface SidebarProps {
  */
 export function Sidebar({ selection, onSelect }: SidebarProps) {
   const { t } = useTranslation();
-  const { data: providers } = useFetchAvailableProviders();
-  const { data: addedProviders } = useFetchAddedProviders();
+  const {
+    data: providers,
+    loading,
+    isError,
+    refetch,
+  } = useFetchAvailableProviders();
+  const {
+    data: addedProviders,
+    isError: addedError,
+    refetch: retryAdded,
+  } = useFetchAddedProviders();
   const [search, setSearch] = useState('');
 
   // Any provider present in `addedProviders` is treated as "added" and
@@ -107,6 +116,21 @@ export function Sidebar({ selection, onSelect }: SidebarProps) {
       />
 
       <div className="flex flex-col gap-1 overflow-auto scrollbar-auto">
+        {loading && <p role="status">{t('setting.providersLoading')}</p>}
+        {(isError || addedError) && (
+          <div role="alert">
+            <p>{t('setting.providersLoadFailed')}</p>
+            <button
+              type="button"
+              onClick={() => {
+                void refetch();
+                void retryAdded();
+              }}
+            >
+              {t('setting.retryLoad')}
+            </button>
+          </div>
+        )}
         {filteredProviders.map((provider) => {
           const isActive = selection === provider.name;
           const isAdded = addedSet.has(provider.name);
@@ -140,7 +164,7 @@ export function Sidebar({ selection, onSelect }: SidebarProps) {
             </button>
           );
         })}
-        {filteredProviders.length === 0 && (
+        {!loading && !isError && filteredProviders.length === 0 && (
           <div className="text-xs text-text-secondary px-3 py-2">
             {t('setting.empty')}
           </div>

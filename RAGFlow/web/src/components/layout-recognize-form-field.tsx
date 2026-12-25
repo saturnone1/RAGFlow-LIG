@@ -15,13 +15,16 @@
  */
 
 import { useTranslate } from '@/hooks/common-hooks';
-import { useFetchAllAddedModels } from '@/hooks/use-llm-request';
+import { ClientOcrStatus } from '@/brand/client-ocr-status';
+import { useClientOcrPolicy } from '@/hooks/use-client-ocr';
+import { LLMFactory } from '@/constants/llm';
 import { cn } from '@/lib/utils';
+import { parseModelValue } from '@/utils/llm-util';
 import { camelCase } from 'lodash';
-import { ReactNode, useMemo } from 'react';
-import { useFormContext } from 'react-hook-form';
+import { ReactNode, useEffect, useMemo } from 'react';
+import { useFormContext, useWatch } from 'react-hook-form';
 import { MinerUOptionsFormField } from './mineru-options-form-field';
-import { buildModelTree } from './model-tree-select';
+import { useModelTree } from './model-tree-select';
 import { PaddleOCROptionsFormField } from './paddleocr-options-form-field';
 import { TreeSelect, TreeSelectNode } from './tree-select';
 import {
@@ -41,6 +44,21 @@ export const enum ParseDocumentType {
   MonkeyOCRv2 = 'MonkeyOCRv2',
 }
 
+// Stable reference: useModelTree keys its memoized tree on its identity.
+const LayoutRecognizeModelTypes = ['image2text', 'ocr', 'vision'];
+
+function renderExperimentalLeaf(node: TreeSelectNode) {
+  return (
+    <div className="flex justify-between items-center gap-2 w-full">
+      <span className="flex items-center gap-1.5 truncate">{node.label}</span>
+      <span className="text-state-error text-sm flex-shrink-0">
+        Experimental
+      </span>
+    </div>
+  );
+}
+
+/** Selects a parser model and scopes provider-specific options to its form path. */
 export function LayoutRecognizeFormField({
   name = 'parser_config.layout_recognize',
   horizontal = true,
@@ -50,6 +68,7 @@ export function LayoutRecognizeFormField({
   showPaddleocrOptions = true,
   testId,
   ownerTenantId,
+  personalPdf = false,
 }: {
   name?: string;
   horizontal?: boolean;
@@ -59,15 +78,38 @@ export function LayoutRecognizeFormField({
   showPaddleocrOptions?: boolean;
   testId?: string;
   ownerTenantId?: string;
+  personalPdf?: boolean;
 }) {
   const form = useFormContext();
+  const policy = useClientOcrPolicy();
+  const clientOnly = personalPdf && (policy.data?.client_only ?? true);
+  const selection = useWatch({ control: form.control, name });
+  useEffect(() => {
+    if (!personalPdf || !policy.data?.client_only) return;
+    const lower = typeof selection === 'string' ? selection.toLowerCase() : '';
+    if (!lower || lower === 'deepdoc' || lower === 'client-deepdoc') {
+      if (selection !== 'client-deepdoc') {
+        form.setValue(name, 'client-deepdoc', {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
+      }
+    } else if (lower === 'client-paddleocr-vl' && selection !== lower) {
+      form.setValue(name, lower, { shouldDirty: true, shouldValidate: true });
+    }
+  }, [form, name, personalPdf, policy.data?.client_only, selection]);
 
   const { t } = useTranslate('knowledgeDetails');
   const {
-    data: allAddedModels,
+    treeData: modelTree,
+    allAddedModels,
     isFetched: modelsFetched,
     isError: modelsError,
-  } = useFetchAllAddedModels(undefined, ownerTenantId);
+  } = useModelTree({
+    modelTypes: LayoutRecognizeModelTypes,
+    renderLeafLabel: renderExperimentalLeaf,
+    ownerTenantId,
+  });
 
   const treeData = useMemo(() => {
     const list = optionsWithoutLLM
@@ -84,34 +126,44 @@ export function LayoutRecognizeFormField({
           value: x,
         }));
 
-    const prependNodes: TreeSelectNode[] = list.map((x) => ({
+    const options = personalPdf
+      ? [
+          { value: 'client-deepdoc', label: '내 PC · DeepDOC (CPU) / My PC' },
+          {
+            value: 'client-paddleocr-vl',
+            label: '내 PC · PaddleOCR-VL / My PC',
+          },
+          ...list.filter(
+            (item) => !clientOnly || item.value === ParseDocumentType.PlainText,
+          ),
+        ]
+      : list;
+    const prependNodes: TreeSelectNode[] = options.map((x) => ({
       id: x.value,
       title: x.label,
     }));
 
-    const modelTree = buildModelTree(
-      allAddedModels,
-      ['image2text', 'ocr'],
-      (node) => (
-        <div className="flex justify-between items-center gap-2 w-full">
-          <span className="flex items-center gap-1.5 truncate">
-            {node.label}
-          </span>
-          <span className="text-state-error text-sm flex-shrink-0">
-            Experimental
-          </span>
-        </div>
-      ),
-    );
-
+    // Registered models run at their configured remote endpoints. The private
+    // deployment policy hides server-built-in engines, not corporate OCR APIs.
     return [...prependNodes, ...modelTree];
-  }, [allAddedModels, optionsWithoutLLM, t]);
+  }, [modelTree, optionsWithoutLLM, t, personalPdf, clientOnly]);
 
   return (
     <FormField
       control={form.control}
       name={name}
       render={({ field }) => {
+        const provider =
+          allAddedModels.find((model) => model.model_id === field.value)
+            ?.provider_name ??
+          parseModelValue(field.value)?.model_provider ??
+          field.value;
+        const isMinerU =
+          typeof provider === 'string' &&
+          [LLMFactory.MinerU, LLMFactory.MinerUNet].some(
+            (factory) => factory.toLowerCase() === provider.toLowerCase(),
+          );
+        const namePrefix = name.split('.').slice(0, -1).join('.');
         return (
           <>
             <FormItem className={'items-center space-y-0 '}>
@@ -123,9 +175,12 @@ export function LayoutRecognizeFormField({
               >
                 <FormLabel
                   tooltip={t('layoutRecognizeTip')}
-                  className={cn('text-sm text-text-secondary whitespace-wrap', {
-                    ['w-1/4']: horizontal,
-                  })}
+                  className={cn(
+                    'text-sm text-text-secondary whitespace-wrap pb-1',
+                    {
+                      ['w-1/4']: horizontal,
+                    },
+                  )}
                 >
                   {label || t('layoutRecognize')}
                 </FormLabel>
@@ -151,7 +206,10 @@ export function LayoutRecognizeFormField({
                 <FormMessage />
               </div>
             </FormItem>
-            {showMineruOptions && <MinerUOptionsFormField />}
+            {personalPdf && <ClientOcrStatus name={name} />}
+            {showMineruOptions && isMinerU && (
+              <MinerUOptionsFormField namePrefix={namePrefix} />
+            )}
             {showPaddleocrOptions && <PaddleOCROptionsFormField />}
           </>
         );

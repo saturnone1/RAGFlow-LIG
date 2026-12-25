@@ -16,18 +16,35 @@
 
 import message from '@/components/ui/message';
 import { Authorization } from '@/constants/authorization';
+import { handleEnterpriseResponseError } from '@/ee/utils/response-private';
 import i18n from '@/locales/config';
 import authorizationUtil, {
   getAuthorization,
   redirectToLogin,
 } from '@/utils/authorization-util';
 import notification from '@/utils/notification';
-import axios from 'axios';
+import axios, { type AxiosRequestConfig } from 'axios';
 import { convertTheKeysOfTheObjectToSnake, isFormData } from './common-util';
-import { setCachedLlmList } from './llm-cache';
+import { clearLlmCache, setCachedLlmList } from './llm-cache';
 import { addTenantParams } from './llm-util';
 
 const FAILED_TO_FETCH = 'Failed to fetch';
+
+export type SessionRequestConfig = AxiosRequestConfig & {
+  sessionIdentity?: string;
+  skipToken?: boolean;
+  skipErrorCodes?: number[] | readonly number[];
+  skipGlobalErrorNotification?: boolean;
+};
+
+const RequestOwners = new WeakMap<object, string>();
+function isCurrentSession(config?: object) {
+  const identity = config && RequestOwners.get(config);
+  return identity === undefined || identity === getAuthorization();
+}
+function sessionChanged() {
+  return new axios.CanceledError('Request belongs to a previous session');
+}
 
 export const RetcodeMessage = {
   200: i18n.t('message.200'),
@@ -86,20 +103,21 @@ const errorHandler = (error: {
       });
     }
   }
-  return response ?? { data: { code: 1999 } };
+  return response ?? ({ data: { code: 1999 } } as unknown as Response);
 };
 
 // avoid duplicate 401 redirects
 let isRedirecting = false;
 
 const request = axios.create({
-  //   errorHandler,
   timeout: 300000,
-  //   getResponse: true,
 });
 
 request.interceptors.request.use(
   (config) => {
+    const identity =
+      (config as SessionRequestConfig).sessionIdentity ?? getAuthorization();
+    if (identity !== getAuthorization()) throw sessionChanged();
     const data = convertTheKeysOfTheObjectToSnake(config.data);
     const params = convertTheKeysOfTheObjectToSnake(config.params);
 
@@ -109,10 +127,12 @@ request.interceptors.request.use(
       : addTenantParams(data, config.url);
 
     const newConfig = { ...config, data: dataWithTenantParams, params };
+    delete (newConfig as SessionRequestConfig).sessionIdentity;
+    RequestOwners.set(newConfig, identity);
 
     // Skip token if explicitly requested
     if (!(newConfig as any).skipToken) {
-      newConfig.headers.set(Authorization, getAuthorization());
+      newConfig.headers.set(Authorization, identity);
     }
 
     return newConfig;
@@ -124,6 +144,7 @@ request.interceptors.request.use(
 
 request.interceptors.response.use(
   async (response) => {
+    if (!isCurrentSession(response.config)) throw sessionChanged();
     if (response?.status === 413 || response?.status === 504) {
       message.error(RetcodeMessage[response?.status as ResultCode]);
     }
@@ -134,15 +155,25 @@ request.interceptors.response.use(
     const data = response?.data;
 
     // Update LLM list cache when fetching my_llm or llm_list
-    if (data?.code === 0 && data?.data) {
+    if (data?.code === 0) {
       const url = response?.config?.url || '';
       if (url.includes('/v1/llm/my_llms') || url.includes('/v1/llm/list')) {
-        setCachedLlmList(data.data);
+        if (data.data)
+          setCachedLlmList(data.data, RequestOwners.get(response.config) ?? '');
+        else clearLlmCache();
+      } else if (
+        url.includes('/v1/llm/') &&
+        response.config.method?.toLowerCase() !== 'get'
+      ) {
+        clearLlmCache();
       }
     }
 
     const skipErrorNotification = (response.config as any)
       ?.skipGlobalErrorNotification;
+    const skippedCode = (
+      response.config as SessionRequestConfig
+    ).skipErrorCodes?.includes(data?.code);
     if (data?.code === 100 && !skipErrorNotification) {
       message.error(data?.message);
     } else if (data?.code === 401) {
@@ -156,16 +187,25 @@ request.interceptors.response.use(
         authorizationUtil.removeAll();
         redirectToLogin();
       }
-    } else if (data?.code !== 0 && !skipErrorNotification) {
-      notification.error({
-        message: `${i18n.t('message.hint')} : ${data?.code}`,
-        description: data?.message,
-        duration: 3,
-      });
+    } else if (data?.code !== 0 && !skipErrorNotification && !skippedCode) {
+      const handled = await handleEnterpriseResponseError(
+        data,
+        response.config,
+      );
+      if (!isCurrentSession(response.config)) throw sessionChanged();
+      if (!handled) {
+        notification.error({
+          message: `${i18n.t('message.hint')} : ${data?.code}`,
+          description: data?.message,
+          duration: 3,
+        });
+      }
     }
     return response;
   },
   function (error) {
+    if (!isCurrentSession(error?.config ?? error?.response?.config))
+      return Promise.reject(sessionChanged());
     // Handle HTTP 401 (token expired / invalid)
     const status = error?.response?.status;
     if (status === 401) {
@@ -199,9 +239,5 @@ export const get = (url: string) => {
 };
 
 export const post = (url: string, body: any) => {
-  return request.post(url, { data: body });
+  return request.post(url, body);
 };
-
-export const drop = () => {};
-
-export const put = () => {};

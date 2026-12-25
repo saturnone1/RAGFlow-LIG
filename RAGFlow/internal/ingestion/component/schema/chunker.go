@@ -23,9 +23,9 @@ import (
 	"strings"
 )
 
-// ChunkerFromUpstream is the shared upstream payload consumed by all four
-// chunker variants (TokenChunker, TitleChunker, GroupTitleChunker,
-// HierarchyTitleChunker).
+// ChunkerFromUpstream is the shared upstream payload consumed by the chunker
+// variants (GeneralChunker, TokenChunker, TitleChunker, GroupTitleChunker,
+// HierarchyTitleChunker, and QAChunker).
 //
 // It mirrors the wire shape defined across two equivalent Pydantic
 // schemas in the Python codebase:
@@ -41,6 +41,7 @@ import (
 //	created_time: float | None  (alias _created_time)
 //	elapsed_time: float | None  (alias _elapsed_time)
 //	name: str                   (required)
+//	file_type: str              (canonical parser routing extension)
 //	file: dict | None
 //	chunks: list[dict] | None
 //	output_format: Literal["json","markdown","text","html","chunks"] | None
@@ -54,6 +55,9 @@ type ChunkerFromUpstream struct {
 
 	// Name is the source document name. Required.
 	Name string `json:"name"`
+
+	// FileType is the canonical extension selected by the upstream Parser.
+	FileType string `json:"file_type,omitempty"`
 
 	// DocID is the originating document ID. When set, the chunker can
 	// re-resolve the source PDF from storage to crop section images on
@@ -386,6 +390,11 @@ type TitleChunkerParam struct {
 	// boundaries into <= cap sub-chunks. 0 disables the ceiling. The Python
 	// default is 512; valid range when non-zero is 128..8000.
 	ChunkTokenCap int `json:"chunk_token_cap"`
+
+	// TableContextSize and ImageContextSize are per-side media context budgets.
+	// Zero disables context; whole sentences may exceed a positive budget.
+	TableContextSize int `json:"table_context_size"`
+	ImageContextSize int `json:"image_context_size"`
 }
 
 // Defaults returns the Python default TitleChunkerParam. `Method` is
@@ -406,6 +415,12 @@ func (TitleChunkerParam) Defaults() TitleChunkerParam {
 // expressible in pure-data terms: when Method == "hierarchy" the
 // hierarchy depth and level config must be present.
 func (p *TitleChunkerParam) Validate() error {
+	if p.TableContextSize < 0 {
+		return errInvalidValue{Field: "table_context_size", Value: fmt.Sprintf("%d", p.TableContextSize)}
+	}
+	if p.ImageContextSize < 0 {
+		return errInvalidValue{Field: "image_context_size", Value: fmt.Sprintf("%d", p.ImageContextSize)}
+	}
 	// chunk_token_cap: 0 disables the ceiling; when set it must be a positive
 	// integer in [128, 8000] (mirrors Python title_chunker #18455). Checked
 	// BEFORE the method switch so an unset method cannot bypass the range.

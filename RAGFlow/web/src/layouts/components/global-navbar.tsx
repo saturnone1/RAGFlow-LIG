@@ -1,3 +1,4 @@
+import { BrandSignature } from '@/brand/brand-logo';
 import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
@@ -267,7 +268,8 @@ export function MobileNavbar({ renderFooter }: MobileNavbarProps) {
         className="flex w-[min(85vw,18rem)] flex-col gap-0 p-0 sm:w-72"
       >
         <div className="flex shrink-0 justify-center py-5">
-          <img src="/logo.svg" alt="RAGFlow logo" className="size-9" />
+          <BrandSignature className="w-40 lig-logo-light" />
+          <BrandSignature inverse className="w-40 lig-logo-dark" />
         </div>
 
         <nav className="min-h-0 flex-1 overflow-y-auto py-3">

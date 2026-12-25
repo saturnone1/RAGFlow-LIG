@@ -16,7 +16,7 @@
 
 import message from '@/components/ui/message';
 import { Spin } from '@/components/ui/spin';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 import classNames from 'classnames';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -29,29 +29,35 @@ export const VideoPreviewer: React.FC<VideoPreviewerProps> = ({
   className,
   url,
 }) => {
-  // const url = useGetDocumentUrl();
   const [videoSrc, setVideoSrc] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const fetchVideo = useCallback(async () => {
-    setIsLoading(true);
-    const res = await request(url, {
-      method: 'GET',
-      responseType: 'blob',
-      onError: () => {
-        message.error('Failed to load video');
-        setIsLoading(false);
-      },
-    });
-    const objectUrl = URL.createObjectURL(res.data);
-    setVideoSrc(objectUrl);
-    setIsLoading(false);
-  }, [url]);
+  const fetchVideo = useCallback(
+    async (signal: AbortSignal) => {
+      setIsLoading(true);
+      setVideoSrc(null);
+      try {
+        const res = await request(url, {
+          method: 'GET',
+          responseType: 'blob',
+          signal,
+        });
+        if (!signal.aborted) setVideoSrc(URL.createObjectURL(res.data));
+      } catch {
+        if (!signal.aborted) message.error('Failed to load video');
+      } finally {
+        if (!signal.aborted) setIsLoading(false);
+      }
+    },
+    [url],
+  );
 
   useEffect(() => {
+    const controller = new AbortController();
     if (url) {
-      fetchVideo();
+      void fetchVideo(controller.signal);
     }
+    return () => controller.abort();
   }, [url, fetchVideo]);
 
   useEffect(() => {
@@ -81,7 +87,6 @@ export const VideoPreviewer: React.FC<VideoPreviewerProps> = ({
             src={videoSrc}
             controls
             className="w-full h-auto max-w-full object-contain"
-            onLoadedData={() => URL.revokeObjectURL(videoSrc!)}
           />
         </div>
       )}

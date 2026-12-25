@@ -15,8 +15,8 @@
  */
 
 import api from '@/utils/api';
-import registerServer from '@/utils/register-server';
-import request from '@/utils/request';
+import { registerNextServer } from '@/utils/register-server';
+import request from '@/utils/next-request';
 
 const { dataSourceSet, dataSourceList } = api;
 const methods = {
@@ -29,20 +29,17 @@ const methods = {
     method: 'get',
   },
 } as const;
-const dataSourceService = registerServer<keyof typeof methods>(
-  methods,
-  request,
-);
+const dataSourceService = registerNextServer<keyof typeof methods>(methods);
 
 export const deleteDataSource = (id: string) =>
   request.delete(api.dataSourceDel(id));
 
 export const dataSourceRebuild = (id: string, data: { kb_id: string }) => {
-  return request.post(api.dataSourceRebuild(id), { data });
+  return request.post(api.dataSourceRebuild(id), data);
 };
 
 export const dataSourceUpdate = (id: string, data: Record<string, any>) => {
-  return request.patch(api.dataSourceUpdate(id), { data });
+  return request.patch(api.dataSourceUpdate(id), data);
 };
 
 export const getDataSourceLogs = (id: string, params?: any) =>
@@ -53,15 +50,15 @@ export const featchDataSourceDetail = (id: string) =>
 export const testDataSource = (
   id: string,
   data: { source: string; config?: Record<string, unknown> },
-) => request.post(api.dataSourceTest(id), { data });
+) => request.post(api.dataSourceTest(id), data);
 
 export const startGoogleDriveWebAuth = (payload: {
   credentials: string;
   redirect_uri?: string;
-}) => request.post(api.googleWebAuthStart('google-drive'), { data: payload });
+}) => request.post(api.googleWebAuthStart('google-drive'), payload);
 
 export const pollGoogleDriveWebAuthResult = (payload: { flow_id: string }) =>
-  request.post(api.googleWebAuthResult('google-drive'), { data: payload });
+  request.post(api.googleWebAuthResult('google-drive'), payload);
 
 // Gmail web auth follows the same pattern as Google Drive, but uses
 // Gmail-specific endpoints and is consumed by the GmailTokenField UI.

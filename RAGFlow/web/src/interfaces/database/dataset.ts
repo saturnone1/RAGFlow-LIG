@@ -1,8 +1,9 @@
 // for the dataset list
 // The data structures returned by the `datasets` interface and `/api/v1/datasets/{id}` are inconsistent.
 
-import { RunningStatus } from '@/constants/knowledge';
+import { IngestionTaskStatus, RunningStatus } from '@/constants/knowledge';
 import { DataSourceKey } from '@/pages/user-setting/data-source/constant';
+import { IngestionEventItem } from './ingestion';
 
 export interface IConnector {
   id: string;
@@ -37,6 +38,11 @@ export interface IDataset {
   parser_id?: string;
   permission: string;
   pipeline_id: string;
+  // Pinned dataflow canvas version (design section 5/C2). Absent or empty
+  // means the dataset tracks the canvas latest version.
+  pipeline_version_id?: string;
+  // True when the pinned version is not the canvas latest (design D1/D2/D3).
+  pipeline_version_outdated?: boolean;
   raptor_task_finish_at: string;
   raptor_task_id: string;
   similarity_threshold: number;
@@ -44,10 +50,11 @@ export interface IDataset {
   tenant_avatar: string;
   tenant_embd_id: number;
   tenant_id: string;
+  operator_permission: number;
   token_num: number;
   update_date: string;
   update_time: number;
-  vector_similarity_weight: number;
+  keywords_similarity_weight: number;
   connectors: IConnector[];
 }
 
@@ -133,7 +140,11 @@ export interface IKnowledgeFile {
   process_duration: number;
   progress: number; // parsing process
   progress_msg: string; // parsing log
-  run: RunningStatus; // parsing status
+  latest_ingestion_event?: IngestionEventItem | null;
+  // Python backend only. The Go backend removed this field and reports
+  // parsing state exclusively through ingestion_status.
+  run?: RunningStatus; // parsing status
+  ingestion_status?: IngestionTaskStatus;
   size: number;
   source_type: string;
   status: string; // enabled
@@ -186,7 +197,6 @@ export interface ITestingChunk {
   highlight: string;
   positions: number[][];
   doc_type_kwd: string;
-  document_metadata?: Record<string, any>;
 }
 
 export interface ITestingDocument {
@@ -300,3 +310,7 @@ export interface IArtifactGraph {
   total_entities?: number;
   returned_entities?: number;
 }
+
+// Permission types for dataset configuration
+export type DatasetTestingPermission = 'me' | 'team';
+export type DatasetParsingPermission = 'me' | 'team';

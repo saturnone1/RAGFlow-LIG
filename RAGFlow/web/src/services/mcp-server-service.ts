@@ -14,9 +14,9 @@
  *  limitations under the License.
  */
 
-import { IPaginationRequestBody } from '@/interfaces/request/base';
+import { IMcpServerListRequestBody } from '@/interfaces/request/mcp';
 import api from '@/utils/api';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 
 const mcpServerService = {
   get: (params: { mcp_id: string }) =>
@@ -24,20 +24,20 @@ const mcpServerService = {
       params: { mode: 'preview' },
     }),
   create: (params?: Record<string, any>) =>
-    request.post(api.createMcpServer, { data: params }),
+    request.post(api.createMcpServer, params),
   update: ({ mcp_id, ...params }: Record<string, any>) =>
-    request.put(api.updateMcpServer(mcp_id), { data: params }),
+    request.put(api.updateMcpServer(mcp_id), params),
   delete: ({ mcp_id }: { mcp_id: string }) =>
     request.delete(api.deleteMcpServer(mcp_id)),
   import: (params?: Record<string, any>) =>
-    request.post(api.importMcpServer, { data: params }),
+    request.post(api.importMcpServer, params),
   export: ({ mcp_id }: { mcp_id: string }) =>
     request.get(api.exportMcpServer(mcp_id)),
   test: (params: Record<string, any>) =>
-    request.post(api.testMcpServer(params.name || 'preview'), { data: params }),
+    request.post(api.testMcpServer(params.mcp_id || 'preview'), params),
 };
 
 export default mcpServerService;
 
-export const listMcpServers = (params?: IPaginationRequestBody, body?: any) =>
-  request.get(api.listMcpServer, { params: { ...params, ...(body || {}) } });
+export const listMcpServers = (params?: IMcpServerListRequestBody) =>
+  request.get(api.listMcpServer, { params });

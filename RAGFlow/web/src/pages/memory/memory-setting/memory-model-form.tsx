@@ -1,6 +1,6 @@
 import { FormFieldType, RenderField } from '@/components/dynamic-form';
 import { ModelTreeSelect } from '@/components/model-tree-select';
-import { EmbeddingSelect } from '@/pages/dataset/setting/python/configuration/common-item';
+import { EmbeddingSelect } from '@/pages/dataset/setting/embedding-select';
 import { MemoryOptions, MemoryType } from '@/pages/memories/constants';
 import { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -47,7 +47,6 @@ export const MemoryModelForm = () => {
           render: (field) => (
             <EmbeddingSelect
               field={field}
-              isEdit={false}
               disabled={data?.messages?.total_count > 0}
               ownerTenantId={ownerTenantId}
             />

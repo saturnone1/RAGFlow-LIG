@@ -19,13 +19,41 @@ module.exports = {
   createTransformer() {
     return {
       process(content, filename, config, opts) {
-        if (content.indexOf('ock(') >= 0) {
-          return esbuildJestTransformer.process(content, filename, config, opts);
+        const extension = path.extname(filename).slice(1);
+        const sourceLoader =
+          extension === 'ts'
+            ? 'tsx'
+            : extension === 'mjs'
+              ? 'js'
+              : supportedLoaders.includes(extension)
+                ? extension
+                : 'text';
+        if (
+          /\bjest\.(?:mock|unmock|enableAutomock|disableAutomock)\s*\(/.test(
+            content,
+          )
+        ) {
+          // Hoist mocks only after removing TypeScript: Babel's Jest hoister
+          // must not mistake imported types for runtime bindings.
+          const javascript = esbuild.transformSync(content, {
+            loader: sourceLoader,
+            format: 'esm',
+            jsx: 'preserve',
+            target: 'es2018',
+            define: {
+              'import.meta.env': '{}',
+              'import.meta.glob': 'jestImportMetaGlob',
+            },
+          }).code;
+          return esbuildJestTransformer.process(
+            javascript,
+            filename,
+            config,
+            opts,
+          );
         }
-        const ext = path.extname(filename).slice(1);
-        const loader = ext === 'ts' ? 'tsx' : supportedLoaders.includes(ext) ? ext : 'text';
         const result = esbuild.transformSync(content, {
-          loader,
+          loader: sourceLoader,
           format: 'cjs',
           target: 'es2018',
           sourcemap: true,

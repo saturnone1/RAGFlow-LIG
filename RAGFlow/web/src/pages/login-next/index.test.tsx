@@ -13,8 +13,6 @@ jest.mock('@/hooks/auth-hooks', () => ({
 jest.mock('@/hooks/use-login-request', () => ({
   useLogin: () => ({ login: jest.fn(), loading: false }),
   useRegister: () => ({ register: jest.fn(), loading: false }),
-  useLoginChannels: () => ({ channels: [], loading: false }),
-  useLoginWithChannel: () => ({ login: jest.fn(), loading: false }),
 }));
 
 jest.mock('react-router', () => ({
@@ -22,18 +20,11 @@ jest.mock('react-router', () => ({
 }));
 
 jest.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'ko' } }),
 }));
+jest.mock('@/brand/brand-video', () => ({ BrandVideo: () => null }));
 
 jest.mock('@/utils', () => ({ rsaPsw: jest.fn() }));
-jest.mock('@/components/svg-icon', () => () => null);
-jest.mock('@/components/spotlight', () => () => null);
-jest.mock('./bg', () => ({ BgSvg: () => null }));
-jest.mock('./card', () => ({
-  __esModule: true,
-  default: ({ children }: { children: React.ReactNode }) => children,
-  FlipFaceContext: jest.requireActual('react').createContext('front'),
-}));
 
 const MockUseSystemConfig = jest.mocked(useSystemConfig);
 const OriginalResizeObserver = globalThis.ResizeObserver;
@@ -53,6 +44,26 @@ afterAll(() => {
 describe('login registration entry', () => {
   beforeEach(() => {
     MockUseSystemConfig.mockReturnValue({ config: undefined, loading: true });
+  });
+
+  it('renders exactly one authentication form and clears the password when switching modes', async () => {
+    MockUseSystemConfig.mockReturnValue({
+      config: { registerEnabled: true },
+      loading: false,
+    });
+    render(<Login />);
+    expect(screen.getAllByTestId('auth-form')).toHaveLength(1);
+    expect(screen.getAllByTestId('auth-email')).toHaveLength(1);
+    fireEvent.change(screen.getByTestId('auth-password'), {
+      target: { value: 'test-password' },
+    });
+    fireEvent.click(screen.getByTestId('auth-toggle-register'));
+    await screen.findByTestId('auth-nickname');
+    expect(screen.getAllByTestId('auth-form')).toHaveLength(1);
+    expect(screen.getByTestId('auth-password')).toHaveValue('');
+    fireEvent.click(screen.getByTestId('auth-toggle-login'));
+    expect(screen.queryByTestId('auth-nickname')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('auth-form')).toHaveLength(1);
   });
 
   it.each([0, false])(

@@ -61,6 +61,16 @@ export function buildModelValue(model: {
 }
 
 /**
+ * Identity of a provider model name. The bundled catalog and a live upstream
+ * listing can spell the same model with different case or padding, so every
+ * merge, lookup and duplicate check compares this normalized form instead of
+ * the raw name. Mirrors the backend's `providerModelKey`.
+ */
+export function modelNameKey(name: string): string {
+  return name.trim().toLowerCase();
+}
+
+/**
  * Collects every id under which an added model can be referenced — both the
  * model_id form and the legacy "modelName@instanceName@providerName" form —
  * so a persisted form value can be checked against the models that still
@@ -72,6 +82,11 @@ export function buildValidModelIds(
 ): Set<string> {
   const ids = new Set<string>();
   for (const m of allModels) {
+    if (
+      (m.status != null && m.status !== 'active') ||
+      (m.instance_status != null && m.instance_status !== 'active')
+    )
+      continue;
     if (!m.model_type?.some((t) => modelTypes.includes(t))) continue;
     const legacyId = buildModelValue({
       model_name: getRealModelName(m.name),
@@ -196,18 +211,13 @@ export function isUrlInWhitelist(url: string): boolean {
 export function addTenantParams(data: any, url?: string): any {
   if (!data || typeof data !== 'object') return data;
 
-  // If URL is provided and not in whitelist, return original data
-  if (url && !isUrlInWhitelist(url)) {
-    return data;
-  }
-
   // Handle arrays
   if (Array.isArray(data)) {
+    if (url && !isUrlInWhitelist(url)) return data;
     return data.map((item) => addTenantParams(item, url));
   }
 
   const newData = { ...data };
-  const llmList = getCachedLlmList();
 
   // Clear the paired tenant ID when a model selection is explicitly cleared.
   for (const [paramName, tenantParamName] of Object.entries(modelParamMap)) {
@@ -219,6 +229,11 @@ export function addTenantParams(data: any, url?: string): any {
     }
   }
 
+  // Non-whitelisted endpoints can clear an explicit model selection, but
+  // tenant model IDs are only resolved and injected for whitelisted endpoints.
+  if (url && !isUrlInWhitelist(url)) return newData;
+
+  const llmList = getCachedLlmList();
   if (!llmList) return newData;
 
   for (const [paramName, tenantParamName] of Object.entries(modelParamMap)) {

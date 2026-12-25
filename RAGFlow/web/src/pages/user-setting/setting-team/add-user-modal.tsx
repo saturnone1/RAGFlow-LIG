@@ -61,7 +61,7 @@ const AddingUserModal = ({
 
   return (
     <Modal
-      title={t('setting.add')}
+      title={t('setting.addMember')}
       open={visible || false}
       onOpenChange={(open) => !open && hideModal?.()}
       onOk={form.handleSubmit(handleOk)}
@@ -81,7 +81,7 @@ const AddingUserModal = ({
                   <Input placeholder={t('setting.email')} {...field} />
                 </FormControl>
                 <FormDescription className="text-xs">
-                  {t('setting.inviteTip')}
+                  {t('setting.addMemberTip')}
                 </FormDescription>
                 <FormMessage />
               </FormItem>

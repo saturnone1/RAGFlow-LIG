@@ -25,9 +25,8 @@ import {
   IUpdateArtifactPageRequestBody,
 } from '@/interfaces/request/knowledge';
 import api from '@/utils/api';
-import nextRequest from '@/utils/next-request';
-import registerServer, { registerNextServer } from '@/utils/register-server';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
+import { registerNextServer } from '@/utils/register-server';
 
 const {
   createKb,
@@ -37,9 +36,7 @@ const {
   documentIngest,
   listTagByKnowledgeIds,
   listPipelines,
-  setMeta,
   getMeta,
-  getMetaKeys,
   retrievalTestShare,
 } = api;
 
@@ -64,20 +61,12 @@ const methods = {
     url: documentThumbnails,
     method: 'get',
   },
-  setMeta: {
-    url: setMeta,
-    method: 'post',
-  },
   listTagByKnowledgeIds: {
     url: listTagByKnowledgeIds,
     method: 'get',
   },
   getMeta: {
     url: getMeta,
-    method: 'get',
-  },
-  getMetaKeys: {
-    url: getMetaKeys,
     method: 'get',
   },
   retrievalTestShare: {
@@ -88,13 +77,9 @@ const methods = {
     url: listPipelines,
     method: 'get',
   },
-  pipelineRerun: {
-    url: api.pipelineRerun,
-    method: 'post',
-  },
 };
 
-const baseKbService = registerServer<keyof typeof methods>(methods, request);
+const baseKbService = registerNextServer<keyof typeof methods>(methods);
 
 const getDatasetId = (params: Record<string, any>) =>
   params.dataset_id || params.kb_id || params.knowledge_id;
@@ -200,7 +185,7 @@ const chunkService = {
       page: rest.page,
       page_size: rest.page_size ?? rest.size,
       similarity_threshold: rest.similarity_threshold,
-      vector_similarity_weight: rest.vector_similarity_weight,
+      keywords_similarity_weight: rest.keywords_similarity_weight,
       top_k: rest.top_k,
       knn_top_k: rest.knn_top_k,
       knn_num_candidates: rest.knn_num_candidates,
@@ -213,12 +198,10 @@ const chunkService = {
       meta_data_filter: rest.meta_data_filter,
       chat_id: rest.chat_id,
       use_kg: rest.use_kg,
-      toc_enhance: rest.toc_enhance,
       include_knowledge_compilation: rest.include_knowledge_compilation,
-      reference_metadata: rest.reference_metadata,
     };
-    const response = await request.post(api.retrievalTest, {
-      data,
+    const response = await request.post(api.retrievalTest, data, {
+      timeout: 0,
     });
     return mapRetrievalResponse(response);
   },
@@ -259,9 +242,10 @@ const chunkService = {
   createChunk: async (payload: Record<string, any>) => {
     const datasetId = getDatasetId(payload);
     const documentId = getDocumentId(payload);
-    const response = await request.post(api.chunkList(datasetId, documentId), {
-      data: mapChunkPayloadToRest(payload),
-    });
+    const response = await request.post(
+      api.chunkList(datasetId, documentId),
+      mapChunkPayloadToRest(payload),
+    );
 
     if (response.data?.code === 0 && response.data.data?.chunk) {
       response.data.data.chunk = mapChunkToLegacy(response.data.data.chunk);
@@ -273,9 +257,10 @@ const chunkService = {
     const datasetId = getDatasetId(payload);
     const documentId = getDocumentId(payload);
     const chunkId = payload.chunk_id || payload.id;
-    return request.patch(api.chunkDetail(datasetId, documentId, chunkId), {
-      data: mapChunkPayloadToRest(payload),
-    });
+    return request.patch(
+      api.chunkDetail(datasetId, documentId, chunkId),
+      mapChunkPayloadToRest(payload),
+    );
   },
   getChunk: async (params: Record<string, any>) => {
     const datasetId = getDatasetId(params);
@@ -295,10 +280,8 @@ const chunkService = {
     const datasetId = getDatasetId(params);
     const documentId = getDocumentId(params);
     return request.patch(api.chunkList(datasetId, documentId), {
-      data: {
-        chunk_ids: params.chunk_ids || params.chunkIds,
-        available_int: params.available_int,
-      },
+      chunk_ids: params.chunk_ids || params.chunkIds,
+      available_int: params.available_int,
     });
   },
   rmChunk: (params: Record<string, any>) => {
@@ -343,7 +326,7 @@ export const removeTag = (knowledgeId: string, tags: string[]) =>
 export const renameTag = (
   knowledgeId: string,
   { fromTag, toTag }: IRenameTag,
-) => request.put(api.renameTag(knowledgeId), { data: { fromTag, toTag } });
+) => request.put(api.renameTag(knowledgeId), { fromTag, toTag });
 
 export function getKnowledgeGraph(knowledgeId: string) {
   return request.get(api.getKnowledgeGraph(knowledgeId));
@@ -362,16 +345,21 @@ export const listDataset = (params?: IFetchKnowledgeListRequestParams) =>
 
 // Fetch datasets by a set of IDs via the `ids` query param (comma-joined).
 // Used to echo back already-selected datasets whose names are not present
-// in the first page of the paginated list.
-export const listDatasetByIds = (ids: string[]) =>
+// in the first page of the paginated list. `canvasID` limits results to
+// datasets usable by both the canvas owner and the current user.
+export const listDatasetByIds = (ids: string[], canvasID?: string) =>
   request.get(api.kbList, {
-    params: { ids: ids.join(','), page_size: ids.length },
+    params: {
+      ids: ids.join(','),
+      page_size: ids.length,
+      ...(canvasID ? { canvas_id: canvasID } : {}),
+    },
   });
 
 export const datasetFilter = () => request.get(api.datasetFilter);
 
 export const updateKb = (datasetId: string, data: Record<string, any>) =>
-  request.put(api.updateKb(datasetId), { data });
+  request.put(api.updateKb(datasetId), data);
 
 export const runIndex = (datasetId: string, indexType: string) =>
   request.post(api.runIndex(datasetId, indexType));
@@ -381,17 +369,51 @@ export const traceIndex = (datasetId: string, indexType: string) =>
 
 // getDatasetCompilationStatus reads the Go scheduler compile-status contract
 // (GET /datasets/:id/compilation/status), used on the Go backend to
-// replace the legacy traceIndex task-progress endpoint. Route it through the
+// replace the legacy traceIndex task-progress endpoint. The `kind` query param
+// scopes the status to one compile type, mirroring the per-type scoping the
+// Python branch gets from traceIndex's `type=` param. Route it through the
 // service-layer proxy (registerNextServer -> next-request) like the rest of the
 // *-service.ts HTTP proxies.
 const compilationStatusProxy = registerNextServer({
   getDatasetCompilationStatus: {
-    url: (datasetId: string) => api.compilationStatus(datasetId),
+    url: ({ datasetId }: { datasetId: string }) =>
+      api.compilationStatus(datasetId),
     method: 'get',
   },
 } as const);
-export const getDatasetCompilationStatus = (datasetId: string) =>
-  compilationStatusProxy.getDatasetCompilationStatus(datasetId);
+export const getDatasetCompilationStatus = (datasetId: string, kind: string) =>
+  compilationStatusProxy.getDatasetCompilationStatus(
+    { datasetId, params: { kind } },
+    true,
+  );
+
+const datasetParserConfigProxy = registerNextServer({
+  applyDatasetParserConfig: {
+    url: ({ datasetId }: { datasetId: string }) =>
+      `/api/v1/datasets/${datasetId}/documents/apply-parser-config`,
+    method: 'post',
+  },
+});
+
+export const applyDatasetParserConfig = (datasetId: string) =>
+  datasetParserConfigProxy.applyDatasetParserConfig(
+    { datasetId, skipGlobalErrorNotification: true },
+    true,
+  );
+
+const stopAllDocumentsProxy = registerNextServer({
+  stopAllDocuments: {
+    url: ({ datasetId }: { datasetId: string }) =>
+      api.stopAllDocuments(datasetId),
+    method: 'post',
+  },
+});
+
+export const stopAllDocuments = (datasetId: string, runStatuses: string[]) =>
+  stopAllDocumentsProxy.stopAllDocuments(
+    { datasetId, data: { cancel_all: true, run_statuses: runStatuses } },
+    true,
+  );
 
 // Using RESTful API: GET /api/v1/datasets/{dataset_id}/documents
 export const listDocument = (
@@ -416,13 +438,13 @@ export const documentFilter = (kb_id: string) =>
 
 export const uploadDocument = async (datasetId: string, formData: FormData) => {
   const url = api.documentUpload(datasetId);
-  const response = await request.post(url, { data: formData });
+  const response = await request.post(url, formData);
   return response.data;
 };
 
 export const createDocument = async (datasetId: string, name: string) => {
   const response = await request.post(api.documentCreate(datasetId), {
-    data: { name },
+    name,
   });
   return response.data;
 };
@@ -431,13 +453,13 @@ export const renameDocument = (
   datasetId: string,
   documentId: string,
   data: { name?: string },
-) => request.patch(api.documentRename(datasetId, documentId), { data });
+) => request.patch(api.documentRename(datasetId, documentId), data);
 
 export const changeDocumentParser = (
   datasetId: string,
   documentId: string,
   data: { name?: string },
-) => request.patch(api.documentChangeParser(datasetId, documentId), { data });
+) => request.patch(api.documentChangeParser(datasetId, documentId), data);
 
 export const deleteDocument = (datasetId: string, documentIds: string[]) =>
   request.delete(api.documentDelete(datasetId), { data: { ids: documentIds } });
@@ -467,7 +489,9 @@ export const updateDocumentsMetadata = ({
   deletes?: any[];
 }) =>
   request.patch(api.updateDocumentsMetadata(dataset_id), {
-    data: { selector, updates, deletes },
+    selector,
+    updates,
+    deletes,
   });
 
 export const updateDocumentMetaDataConfig = ({
@@ -478,10 +502,7 @@ export const updateDocumentMetaDataConfig = ({
   kb_id: string;
   doc_id: string;
   data: any;
-}) =>
-  request.put(api.documentUpdateMetaDataConfig(kb_id, doc_id), {
-    data: { ...data },
-  });
+}) => request.put(api.documentUpdateMetaDataConfig(kb_id, doc_id), data);
 
 export const changeDocumentsStatus = ({
   kb_id,
@@ -491,8 +512,7 @@ export const changeDocumentsStatus = ({
   kb_id: string;
   doc_ids?: string[];
   status: number;
-}) =>
-  request.post(api.documentChangeStatus(kb_id), { data: { doc_ids, status } });
+}) => request.post(api.documentChangeStatus(kb_id), { doc_ids, status });
 
 export const listDataPipelineLogDocument = (
   datasetId: string,
@@ -506,6 +526,12 @@ export const listPipelineDatasetLogs = (
 
 export const getPipelineDetail = (datasetId: string, logId: string) =>
   request.get(api.getPipelineDetail(datasetId, logId));
+
+export const listIngestionMessages = (
+  datasetId: string,
+  logId: string,
+  params?: Record<string, any>,
+) => request.get(api.listIngestionMessages(datasetId, logId), { params });
 
 export const getKnowledgeBasicInfo = (datasetId: string) =>
   request.get(api.getKnowledgeBasicInfo(datasetId));
@@ -551,7 +577,7 @@ export const updateArtifactPage = (
   pageType: string,
   slug: string,
   data: IUpdateArtifactPageRequestBody,
-) => request.put(api.getArtifactPage(datasetId, pageType, slug), { data });
+) => request.put(api.getArtifactPage(datasetId, pageType, slug), data);
 
 export const listWikiCommits = (
   datasetId: string,
@@ -570,15 +596,15 @@ export const getWikiCommit = (datasetId: string, commitId: string) =>
   request.get(api.getWikiCommit(datasetId, commitId));
 
 export const clearWiki = (datasetId: string) =>
-  nextRequest.delete(api.clearWiki(datasetId), {});
+  request.delete(api.clearWiki(datasetId));
 
 export const checkEmbedding = (datasetId: string, data: Record<string, any>) =>
-  request.post(api.checkEmbedding(datasetId), { data });
+  request.post(api.checkEmbedding(datasetId), data);
 
 export const kbUpdateMetaData = (
   datasetId: string,
   data: Record<string, any>,
-) => request.put(api.kbUpdateMetaData(datasetId), { data });
+) => request.put(api.kbUpdateMetaData(datasetId), data);
 
 export function deletePipelineTask({
   kb_id,

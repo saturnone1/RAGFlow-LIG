@@ -19,6 +19,11 @@ import { LLMFactory } from '@/constants/llm';
 import type { ProviderConfig } from '../types';
 import { parseApiKeyAsObject } from './utils';
 
+const buildAzureApiKey = (values: Record<string, any>) =>
+  values.api_version
+    ? { api_key: values.api_key ?? '', api_version: values.api_version }
+    : (values.api_key ?? '');
+
 const buildMineruApiKey = (values: Record<string, any>) => {
   const cfg: Record<string, any> = { ...values };
   delete cfg.instance_name;
@@ -31,6 +36,46 @@ const buildMineruApiKey = (values: Record<string, any>) => {
   }
   return cfg;
 };
+
+const BuildPaddleHttpConfig = (values: Record<string, any>) => ({
+  paddleocr_endpoint_mode:
+    values.paddleocr_request_format === 'ais'
+      ? 'endpoint'
+      : (values.paddleocr_endpoint_mode ?? 'endpoint'),
+  paddleocr_input_mode:
+    values.paddleocr_request_format === 'ais'
+      ? 'images'
+      : (values.paddleocr_input_mode ?? 'images'),
+  paddleocr_request_format: values.paddleocr_request_format ?? 'json',
+  paddleocr_render_dpi: values.paddleocr_render_dpi ?? 144,
+  paddleocr_algorithm: values.paddleocr_algorithm ?? 'PaddleOCR-VL',
+  paddleocr_request_template:
+    values.paddleocr_request_format === 'ais'
+      ? ''
+      : (values.paddleocr_request_template ?? ''),
+  paddleocr_response_pointer:
+    values.paddleocr_request_format === 'ais'
+      ? ''
+      : (values.paddleocr_response_pointer ?? ''),
+  paddleocr_response_format:
+    values.paddleocr_request_format === 'ais'
+      ? 'ais'
+      : values.paddleocr_response_format === 'ais'
+        ? 'paddle'
+        : (values.paddleocr_response_format ?? 'paddle'),
+  paddleocr_file_field: values.paddleocr_file_field || 'file',
+  ...(values.paddleocr_access_token
+    ? { paddleocr_access_token: values.paddleocr_access_token }
+    : {}),
+});
+
+const BuildPaddleHttpModels = (values: Record<string, any>) => [
+  {
+    model_name: values.paddleocr_algorithm ?? 'PaddleOCR-VL',
+    model_type: ['ocr'],
+    max_tokens: 16384,
+  },
+];
 
 /**
  * Factory configuration mapping table
@@ -53,15 +98,6 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
         validation: { message: 'instanceNameMessage' },
       },
       {
-        name: 'base_url',
-        label: 'addLlmBaseUrl',
-        type: 'inputSelect',
-        required: true,
-        placeholder: 'baseUrlNameMessage',
-        shouldRender: 'hideWhenInstanceExists',
-        validation: { message: 'baseUrlNameMessage' },
-      },
-      {
         name: 'api_key',
         label: 'apiKey',
         type: FormFieldType.Password,
@@ -71,23 +107,30 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
         validation: { message: 'apiKeyMessage' },
       },
       {
+        name: 'base_url',
+        label: 'addLlmBaseUrl',
+        type: 'inputSelect',
+        required: true,
+        placeholder: 'baseUrlNameMessage',
+        shouldRender: 'hideWhenInstanceExists',
+        validation: { message: 'baseUrlNameMessage' },
+      },
+      {
         name: 'api_version',
         label: 'apiVersion',
         type: FormFieldType.Text,
         required: false,
         placeholder: 'apiVersionMessage',
-        defaultValue: '2024-02-01',
+        defaultValue: '2024-10-21',
       },
     ],
     verifyTransform: (values) => ({
-      apiKey: values.api_key,
+      apiKey: buildAzureApiKey(values),
       baseUrl: values.base_url,
       modelInfo: [],
     }),
     submitTransform: (values) => {
-      const apiKey = values.api_version
-        ? { api_key: values.api_key ?? '', api_version: values.api_version }
-        : (values.api_key ?? '');
+      const apiKey = buildAzureApiKey(values);
       return {
         instance_name: values.instance_name,
         llm_factory: LLMFactory.AzureOpenAI,
@@ -189,9 +232,11 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
     submitTransform: (values) => ({
       instance_name: values.instance_name,
       llm_factory: LLMFactory.GoogleCloud,
-      google_project_id: values.google_project_id,
-      google_region: values.google_region,
-      google_service_account_key: values.google_service_account_key,
+      api_key: {
+        google_project_id: values.google_project_id,
+        google_region: values.google_region,
+        google_service_account_key: values.google_service_account_key,
+      },
       model_info: [],
     }),
     echoTransform: (instance) => ({
@@ -246,8 +291,10 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
     submitTransform: (values) => ({
       instance_name: values.instance_name,
       llm_factory: LLMFactory.TencentCloud,
-      TencentCloud_sid: values.TencentCloud_sid,
-      TencentCloud_sk: values.TencentCloud_sk,
+      api_key: {
+        TencentCloud_sid: values.TencentCloud_sid,
+        TencentCloud_sk: values.TencentCloud_sk,
+      },
       model_info: [],
     }),
     echoTransform: (instance) => ({
@@ -257,86 +304,86 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
   },
 
   // ============ XunFei Spark ============
-  [LLMFactory.XunFeiSpark]: {
-    llmFactory: LLMFactory.XunFeiSpark,
-    title: 'XunFei Spark',
-    fields: [
-      {
-        name: 'instance_name',
-        label: 'instanceName',
-        type: FormFieldType.Text,
-        required: true,
-        placeholder: 'instanceNameMessage',
-        tooltip: 'instanceNameTip',
-        validation: { message: 'instanceNameMessage' },
-      },
-      {
-        name: 'spark_api_password',
-        label: 'addSparkAPIPassword',
-        type: FormFieldType.Password,
-        required: true,
-        placeholder: 'SparkAPIPasswordMessage',
-        shouldRender: 'hideWhenInstanceExists',
-        validation: { message: 'SparkAPIPasswordMessage' },
-      },
-      {
-        name: 'spark_app_id',
-        label: 'addSparkAPPID',
-        type: FormFieldType.Text,
-        required: true,
-        placeholder: 'SparkAPPIDMessage',
-        shouldRender: 'hideWhenInstanceExists',
-        validation: { message: 'SparkAPPIDMessage' },
-      },
-      {
-        name: 'spark_api_secret',
-        label: 'addSparkAPISecret',
-        type: FormFieldType.Text,
-        required: true,
-        placeholder: 'SparkAPISecretMessage',
-        shouldRender: 'hideWhenInstanceExists',
-        validation: { message: 'SparkAPISecretMessage' },
-      },
-      {
-        name: 'spark_api_key',
-        label: 'addSparkAPIKey',
-        type: FormFieldType.Text,
-        required: true,
-        placeholder: 'SparkAPIKeyMessage',
-        shouldRender: 'hideWhenInstanceExists',
-        validation: { message: 'SparkAPIKeyMessage' },
-      },
-    ],
-    verifyTransform: (values) => ({
-      apiKey: {
-        spark_api_password: values.spark_api_password,
-        spark_app_id: values.spark_app_id,
-        spark_api_secret: values.spark_api_secret,
-        spark_api_key: values.spark_api_key,
-      },
-      modelInfo: [],
-    }),
-    submitTransform: (values) => ({
-      instance_name: values.instance_name,
-      llm_factory: LLMFactory.XunFeiSpark,
-      api_key: {
-        spark_api_password: values.spark_api_password,
-        spark_app_id: values.spark_app_id,
-        spark_api_secret: values.spark_api_secret,
-        spark_api_key: values.spark_api_key,
-      },
-      model_info: [],
-    }),
-    echoTransform: (instance) => {
-      const obj = parseApiKeyAsObject(instance.api_key) ?? {};
-      return {
-        spark_api_password: obj.spark_api_password ?? '',
-        spark_app_id: obj.spark_app_id ?? '',
-        spark_api_secret: obj.spark_api_secret ?? '',
-        spark_api_key: obj.spark_api_key ?? '',
-      };
-    },
-  },
+  // [LLMFactory.XunFeiSpark]: {
+  //   llmFactory: LLMFactory.XunFeiSpark,
+  //   title: 'XunFei Spark',
+  //   fields: [
+  //     {
+  //       name: 'instance_name',
+  //       label: 'instanceName',
+  //       type: FormFieldType.Text,
+  //       required: true,
+  //       placeholder: 'instanceNameMessage',
+  //       tooltip: 'instanceNameTip',
+  //       validation: { message: 'instanceNameMessage' },
+  //     },
+  //     {
+  //       name: 'spark_api_password',
+  //       label: 'addSparkAPIPassword',
+  //       type: FormFieldType.Password,
+  //       required: true,
+  //       placeholder: 'SparkAPIPasswordMessage',
+  //       shouldRender: 'hideWhenInstanceExists',
+  //       validation: { message: 'SparkAPIPasswordMessage' },
+  //     },
+  //     {
+  //       name: 'spark_app_id',
+  //       label: 'addSparkAPPID',
+  //       type: FormFieldType.Text,
+  //       required: true,
+  //       placeholder: 'SparkAPPIDMessage',
+  //       shouldRender: 'hideWhenInstanceExists',
+  //       validation: { message: 'SparkAPPIDMessage' },
+  //     },
+  //     {
+  //       name: 'spark_api_secret',
+  //       label: 'addSparkAPISecret',
+  //       type: FormFieldType.Text,
+  //       required: true,
+  //       placeholder: 'SparkAPISecretMessage',
+  //       shouldRender: 'hideWhenInstanceExists',
+  //       validation: { message: 'SparkAPISecretMessage' },
+  //     },
+  //     {
+  //       name: 'spark_api_key',
+  //       label: 'addSparkAPIKey',
+  //       type: FormFieldType.Text,
+  //       required: true,
+  //       placeholder: 'SparkAPIKeyMessage',
+  //       shouldRender: 'hideWhenInstanceExists',
+  //       validation: { message: 'SparkAPIKeyMessage' },
+  //     },
+  //   ],
+  //   verifyTransform: (values) => ({
+  //     apiKey: {
+  //       spark_api_password: values.spark_api_password,
+  //       spark_app_id: values.spark_app_id,
+  //       spark_api_secret: values.spark_api_secret,
+  //       spark_api_key: values.spark_api_key,
+  //     },
+  //     modelInfo: [],
+  //   }),
+  //   submitTransform: (values) => ({
+  //     instance_name: values.instance_name,
+  //     llm_factory: LLMFactory.XunFeiSpark,
+  //     api_key: {
+  //       spark_api_password: values.spark_api_password,
+  //       spark_app_id: values.spark_app_id,
+  //       spark_api_secret: values.spark_api_secret,
+  //       spark_api_key: values.spark_api_key,
+  //     },
+  //     model_info: [],
+  //   }),
+  //   echoTransform: (instance) => {
+  //     const obj = parseApiKeyAsObject(instance.api_key) ?? {};
+  //     return {
+  //       spark_api_password: obj.spark_api_password ?? '',
+  //       spark_app_id: obj.spark_app_id ?? '',
+  //       spark_api_secret: obj.spark_api_secret ?? '',
+  //       spark_api_key: obj.spark_api_key ?? '',
+  //     };
+  //   },
+  // },
 
   // ============ Baidu YiYan ============
   [LLMFactory.BaiduYiYan]: {
@@ -419,8 +466,10 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
     submitTransform: (values) => ({
       instance_name: values.instance_name,
       llm_factory: LLMFactory.FishAudio,
-      fish_audio_ak: values.fish_audio_ak,
-      fish_audio_refid: values.fish_audio_refid,
+      api_key: {
+        fish_audio_ak: values.fish_audio_ak,
+        fish_audio_refid: values.fish_audio_refid,
+      },
       model_info: [],
     }),
     echoTransform: (instance) => ({
@@ -444,19 +493,19 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
         validation: { message: 'instanceNameMessage' },
       },
       {
+        name: 'opendataloader_api_key',
+        label: 'apiKey',
+        type: FormFieldType.Password,
+        required: false,
+        placeholder: 'apiKeyPlaceholder',
+      },
+      {
         name: 'opendataloader_apiserver',
         label: 'baseUrl',
         type: FormFieldType.Text,
         required: true,
         placeholder: 'opendataloaderApiserverPlaceholder',
         validation: { message: 'opendataloaderApiserverMessage' },
-      },
-      {
-        name: 'opendataloader_api_key',
-        label: 'apiKey',
-        type: FormFieldType.Password,
-        required: false,
-        placeholder: 'apiKeyPlaceholder',
       },
     ],
     verifyTransform: (values) => {
@@ -490,7 +539,7 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
       };
     },
     echoTransform: (instance) => {
-      const obj = parseApiKeyAsObject(instance.api_key) ?? {};
+      const obj = parseApiKeyAsObject(instance.api_key_config) ?? {};
       return {
         opendataloader_apiserver: obj.opendataloader_apiserver ?? '',
         opendataloader_api_key: obj.opendataloader_api_key ?? '',
@@ -501,7 +550,7 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
   // ============ PaddleOCR ============
   [LLMFactory.PaddleOCR]: {
     llmFactory: LLMFactory.PaddleOCR,
-    title: 'PaddleOCR',
+    title: 'PaddleOCR · AI Studio Jobs',
     fields: [
       {
         name: 'instance_name',
@@ -513,20 +562,22 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
         validation: { message: 'instanceNameMessage' },
       },
       {
-        name: 'paddleocr_api_url',
-        label: 'paddleocrApiUrl',
-        type: 'inputSelect',
-        required: true,
-        placeholder: 'paddleocrApiUrlPlaceholder',
-        validation: { message: 'paddleocrApiUrlMessage' },
-      },
-      {
         name: 'paddleocr_access_token',
         label: 'paddleocrAccessToken',
         type: FormFieldType.Password,
         required: false,
         placeholder: 'paddleocrAccessTokenPlaceholder',
+        autoComplete: 'new-password',
         validation: { message: 'paddleocrAccessTokenMessage' },
+      },
+      {
+        name: 'paddleocr_api_url',
+        label: 'paddleocrApiUrl',
+        type: 'inputSelect',
+        required: true,
+        placeholder: 'paddleocrApiUrlPlaceholder',
+        autoComplete: 'new-password',
+        validation: { message: 'paddleocrApiUrlMessage' },
       },
       {
         name: 'paddleocr_algorithm',
@@ -576,7 +627,7 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
       };
     },
     echoTransform: (instance) => {
-      const obj = parseApiKeyAsObject(instance.api_key) ?? {};
+      const obj = parseApiKeyAsObject(instance.api_key_config) ?? {};
       return {
         paddleocr_api_url: obj.paddleocr_api_url ?? '',
         paddleocr_access_token: obj.paddleocr_access_token ?? '',
@@ -588,7 +639,7 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
   // ============ PaddleOCR.local ============
   [LLMFactory.PaddleOCRLocal]: {
     llmFactory: LLMFactory.PaddleOCRLocal,
-    title: 'PaddleOCR.local',
+    title: 'PaddleOCR · HTTP (PaddleOCR / VL)',
     fields: [
       {
         name: 'instance_name',
@@ -600,38 +651,150 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
         validation: { message: 'instanceNameMessage' },
       },
       {
-        name: 'paddleocr_api_url',
-        label: 'paddleocrApiUrl',
-        type: 'inputSelect',
-        required: true,
-        placeholder: 'paddleocrApiUrlPlaceholder',
-        validation: { message: 'paddleocrApiUrlMessage' },
-      },
-      {
         name: 'paddleocr_access_token',
         label: 'paddleocrAccessToken',
         type: FormFieldType.Password,
         required: false,
         placeholder: 'paddleocrAccessTokenPlaceholder',
+        autoComplete: 'new-password',
         validation: { message: 'paddleocrAccessTokenMessage' },
+      },
+      {
+        name: 'paddleocr_api_url',
+        label: 'paddleocrHttpEndpoint',
+        tooltip: 'paddleocrHttpEndpointTip',
+        type: 'inputSelect',
+        required: true,
+        placeholder: 'paddleocrApiUrlPlaceholder',
+        autoComplete: 'new-password',
+        validation: { message: 'paddleocrApiUrlMessage' },
+      },
+      {
+        name: 'paddleocr_endpoint_mode',
+        label: 'paddleocrHttpUrlMode',
+        type: FormFieldType.Select,
+        required: true,
+        defaultValue: 'endpoint',
+        options: [
+          { label: 'Exact POST URL', value: 'endpoint' },
+          { label: 'Base URL + /layout-parsing', value: 'base' },
+        ],
+      },
+      {
+        name: 'paddleocr_algorithm',
+        label: 'paddleocrAlgorithm',
+        type: FormFieldType.Select,
+        required: true,
+        defaultValue: 'PaddleOCR-VL',
+        options: [
+          { label: 'PaddleOCR (CPU)', value: 'PaddleOCR' },
+          { label: 'PaddleOCR-VL', value: 'PaddleOCR-VL' },
+          { label: 'PP-StructureV3', value: 'PP-StructureV3' },
+        ],
+      },
+      {
+        name: 'paddleocr_input_mode',
+        label: 'paddleocrHttpInputMode',
+        tooltip: 'paddleocrHttpInputModeTip',
+        type: FormFieldType.Select,
+        required: true,
+        defaultValue: 'images',
+        options: [
+          { label: 'Page PNG images', value: 'images' },
+          { label: 'PDF', value: 'pdf' },
+        ],
+      },
+      {
+        name: 'paddleocr_request_format',
+        label: 'paddleocrHttpRequestFormat',
+        type: FormFieldType.Select,
+        required: true,
+        defaultValue: 'json',
+        options: [
+          { label: 'JSON (Base64)', value: 'json' },
+          { label: 'AIS Gateway (image Data URI)', value: 'ais' },
+          { label: 'Multipart (file)', value: 'multipart' },
+        ],
+      },
+      {
+        name: 'paddleocr_render_dpi',
+        label: 'paddleocrHttpDpi',
+        type: FormFieldType.Number,
+        required: true,
+        defaultValue: 144,
+        validation: { min: 1 },
+      },
+      {
+        name: 'paddleocr_request_template',
+        label: 'paddleocrHttpTemplate',
+        tooltip: 'paddleocrHttpTemplateTip',
+        type: FormFieldType.Textarea,
+        required: false,
+        defaultValue: '',
+      },
+      {
+        name: 'paddleocr_file_field',
+        label: 'paddleocrHttpFileField',
+        tooltip: 'paddleocrHttpFileFieldTip',
+        type: FormFieldType.Text,
+        required: false,
+        defaultValue: 'file',
+      },
+      {
+        name: 'paddleocr_response_pointer',
+        label: 'paddleocrHttpResponsePointer',
+        tooltip: 'paddleocrHttpResponsePointerTip',
+        type: FormFieldType.Text,
+        required: false,
+        defaultValue: '',
+      },
+      {
+        name: 'paddleocr_response_format',
+        label: 'paddleocrHttpResponseFormat',
+        tooltip: 'paddleocrHttpResponseFormatTip',
+        type: FormFieldType.Select,
+        required: true,
+        defaultValue: 'paddle',
+        options: [
+          { label: 'Paddle JSON (result wrapper)', value: 'paddle' },
+          { label: 'AIS Gateway (automatic with AIS request)', value: 'ais' },
+          { label: 'Paddle result object', value: 'paddle_result' },
+          { label: 'Text / Markdown', value: 'text' },
+        ],
       },
     ],
     verifyTransform: (values) => ({
-      apiKey: values.paddleocr_access_token ?? '',
+      apiKey: BuildPaddleHttpConfig(values),
       baseUrl: values.paddleocr_api_url,
-      modelInfo: [],
+      modelInfo: BuildPaddleHttpModels(values),
     }),
     submitTransform: (values) => ({
       instance_name: values.instance_name,
       llm_factory: LLMFactory.PaddleOCRLocal,
-      api_key: values.paddleocr_access_token ?? '',
+      api_key: BuildPaddleHttpConfig(values),
       base_url: values.paddleocr_api_url,
-      model_info: [],
+      model_info: BuildPaddleHttpModels(values),
     }),
-    echoTransform: (instance) => ({
-      paddleocr_api_url: instance.base_url ?? '',
-      paddleocr_access_token: instance.api_key ?? '',
-    }),
+    echoTransform: (instance) => {
+      const cfg = parseApiKeyAsObject(instance.api_key_config) ?? {};
+      return {
+        paddleocr_api_url: instance.base_url ?? '',
+        paddleocr_access_token: '',
+        paddleocr_endpoint_mode: cfg.paddleocr_endpoint_mode ?? 'base',
+        paddleocr_input_mode: cfg.paddleocr_input_mode ?? 'pdf',
+        paddleocr_request_format: cfg.paddleocr_request_format ?? 'json',
+        paddleocr_render_dpi: cfg.paddleocr_render_dpi ?? 144,
+        paddleocr_algorithm: cfg.paddleocr_algorithm ?? 'PaddleOCR-VL',
+        paddleocr_request_template:
+          typeof cfg.paddleocr_request_template === 'object' &&
+          cfg.paddleocr_request_template !== null
+            ? JSON.stringify(cfg.paddleocr_request_template, null, 2)
+            : (cfg.paddleocr_request_template ?? ''),
+        paddleocr_response_pointer: cfg.paddleocr_response_pointer ?? '',
+        paddleocr_response_format: cfg.paddleocr_response_format ?? 'paddle',
+        paddleocr_file_field: cfg.paddleocr_file_field ?? 'file',
+      };
+    },
   },
 
   // ============ MinerU ============
@@ -657,6 +820,14 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
         validation: { message: 'mineruApiserverMessage' },
       },
       {
+        name: 'mineru_api_token',
+        label: 'mineruApiToken',
+        type: FormFieldType.Password,
+        required: false,
+        placeholder: 'mineruApiTokenPlaceholder',
+        tooltip: 'mineruApiTokenTip',
+      },
+      {
         name: 'mineru_output_dir',
         label: 'mineruOutputDir',
         type: FormFieldType.Text,
@@ -671,11 +842,21 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
         defaultValue: 'pipeline',
         placeholder: 'mineruSelectBackend',
         options: [
-          { label: 'pipeline', value: 'pipeline' },
-          { label: 'vlm-engine', value: 'vlm-engine' },
-          { label: 'hybrid-engine', value: 'hybrid-engine' },
-          { label: 'vlm-http-client', value: 'vlm-http-client' },
-          { label: 'hybrid-http-client', value: 'hybrid-http-client' },
+          { label: 'pipeline (MinerU 3.x)', value: 'pipeline' },
+          { label: 'vlm-engine (MinerU 3.x)', value: 'vlm-engine' },
+          { label: 'hybrid-engine (MinerU 3.x)', value: 'hybrid-engine' },
+          {
+            label: 'vlm-http-client (MinerU 3.x)',
+            value: 'vlm-http-client',
+          },
+          {
+            label: 'hybrid-http-client (MinerU 3.x)',
+            value: 'hybrid-http-client',
+          },
+          { label: 'basic (MinerU 4)', value: 'basic' },
+          { label: 'standard (MinerU 4)', value: 'standard' },
+          { label: 'advanced (MinerU 4)', value: 'advanced' },
+          { label: 'flash (MinerU 4)', value: 'flash' },
         ],
         validation: { message: 'mineruBackendMessage' },
       },
@@ -707,14 +888,18 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
       instance_name: values.instance_name,
       llm_factory: LLMFactory.MinerU,
       api_key: buildMineruApiKey(values),
-      base_url: '',
+      base_url: values.mineru_apiserver ?? '',
       model_info: [],
     }),
     echoTransform: (instance) => {
-      const obj = parseApiKeyAsObject(instance.api_key) ?? {};
+      const obj = parseApiKeyAsObject(instance.api_key_config) ?? {};
       const rawDelete = obj.mineru_delete_output;
       return {
-        mineru_apiserver: obj.mineru_apiserver ?? '',
+        mineru_apiserver:
+          typeof instance.base_url === 'string' && instance.base_url.trim()
+            ? instance.base_url
+            : (obj.mineru_apiserver ?? ''),
+        mineru_api_token: obj.mineru_api_token ?? '',
         mineru_output_dir: obj.mineru_output_dir ?? '',
         mineru_backend: obj.mineru_backend ?? 'pipeline',
         mineru_server_url: obj.mineru_server_url ?? '',
@@ -741,6 +926,14 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
         validation: { message: 'instanceNameMessage' },
       },
       {
+        name: 'api_key',
+        label: 'somark.apiKey',
+        type: FormFieldType.Password,
+        required: false,
+        placeholder: 'somark.apiKeyPlaceholder',
+        shouldRender: 'hideWhenInstanceExists',
+      },
+      {
         name: 'base_url',
         label: 'somark.baseUrl',
         type: 'inputSelect',
@@ -748,14 +941,6 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
         placeholder: 'somark.baseUrlPlaceholder',
         shouldRender: 'hideWhenInstanceExists',
         validation: { message: 'somark.baseUrlMessage' },
-      },
-      {
-        name: 'api_key',
-        label: 'somark.apiKey',
-        type: FormFieldType.Password,
-        required: false,
-        placeholder: 'somark.apiKeyPlaceholder',
-        shouldRender: 'hideWhenInstanceExists',
       },
     ],
     verifyTransform: (values) => ({

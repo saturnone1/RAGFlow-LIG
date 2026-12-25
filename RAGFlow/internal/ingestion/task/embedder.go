@@ -19,47 +19,16 @@ package task
 import (
 	"context"
 	"fmt"
-	"strings"
-
+	"gorm.io/gorm"
 	"ragflow/internal/dao"
+	"ragflow/internal/embedding"
+	"ragflow/internal/engine/types"
 	"ragflow/internal/entity/models"
 	componentpkg "ragflow/internal/ingestion/component"
+	"ragflow/internal/permission"
 	"ragflow/internal/service"
+	"strings"
 )
-
-type embedder struct {
-	model *models.EmbeddingModel
-}
-
-func (e *embedder) MaxTokens() int {
-	if e == nil || e.model == nil {
-		return 0
-	}
-	return e.model.MaxTokens
-}
-
-func (e *embedder) BatchSize() int {
-	if e == nil || e.model == nil {
-		return models.DefaultEmbeddingBatchSize
-	}
-	return e.model.ResolveBatchSize()
-}
-
-func (e *embedder) Encode(ctx context.Context, texts []string) ([]componentpkg.EmbeddingResult, error) {
-	if e.model.ModelDriver == nil {
-		return nil, fmt.Errorf("embedder: embedding model driver is nil for model %v", e.model.ModelName)
-	}
-	config := &models.EmbeddingConfig{Dimension: 0}
-	embeds, err := e.model.ModelDriver.Embed(ctx, e.model.ModelName, models.EmbedRequest{Texts: texts}, e.model.APIConfig, config, nil)
-	if err != nil {
-		return nil, err
-	}
-	vecs := make([]componentpkg.EmbeddingResult, len(embeds))
-	for i, v := range embeds {
-		vecs[i] = componentpkg.EmbeddingResult{Vector: v.Embedding, TokenCount: v.TokenCount}
-	}
-	return vecs, nil
-}
 
 // newEmbedderResolver builds the production embedder resolver used by the
 // Tokenizer component. It always resolves the embedder from the dataset's
@@ -79,7 +48,19 @@ func newEmbedderResolver(
 	// model changes, embdID changes, the cache key changes, and no stale vector
 	// is ever served.
 	return func(ctx context.Context, tenantID, kbID string) (componentpkg.Embedder, string, error) {
-		embdID, err := getKBEmbdID(ctx, kbID)
+		var embdID string
+		var err error
+		if bound, ok := types.DatasetIndexFromContext(ctx, kbID); ok {
+			if bound.TenantID != tenantID {
+				return nil, "", fmt.Errorf("embedder: dataset index tenant mismatch")
+			}
+			embdID = bound.TenantEmbeddingID
+			if embdID == "" {
+				embdID = bound.EmbeddingID
+			}
+		} else {
+			embdID, err = getKBEmbdID(ctx, kbID)
+		}
 		if err != nil {
 			return nil, "", fmt.Errorf("embedder: resolve kb embd_id for kb_id=%s: %w", kbID, err)
 		}
@@ -94,8 +75,26 @@ func newEmbedderResolver(
 		if model == nil {
 			return nil, "", fmt.Errorf("embedder: resolved embedding model is nil for embd_id=%s", embdID)
 		}
-		return &embedder{model: model}, embdID, nil
+		return embedding.NewEncoder(model), embdID, nil
 	}
+}
+
+// embedderResolverDB is the relational handle the production embedder resolver
+// uses to read a knowledgebase's configured embedding model id. It is bound once
+// at the server assembly point via InitEmbedderResolver; a nil value makes the
+// resolver return an error at call time instead of silently reading zero rows.
+// It replaces the previous process-wide dao.DB lookup so the task package (the
+// composition root for ingestion runs) no longer reaches the global directly
+// (arch_test.go guards that rule).
+var embedderResolverDB *gorm.DB
+
+// InitEmbedderResolver binds the relational handle used by the production
+// embedder resolver. The task package is the composition root for ingestion
+// runs; the server assembly point passes the process-wide db here rather than
+// letting the resolver read dao.DB. Call it once during server startup, before
+// any ingestion run.
+func InitEmbedderResolver(db *gorm.DB) {
+	embedderResolverDB = db
 }
 
 // init wires the production embedder resolver into the component package. The
@@ -103,9 +102,13 @@ func newEmbedderResolver(
 // so the concrete resolver is injected here - the task package is the
 // composition root for ingestion runs.
 func init() {
+	modelFactory := service.NewModelFactory()
 	componentpkg.DefaultEmbedderResolver = newEmbedderResolver(
 		func(ctx context.Context, kbID string) (string, error) {
-			kb, err := dao.NewKnowledgebaseDAO().GetByID(ctx, dao.DB, kbID)
+			if embedderResolverDB == nil {
+				return "", fmt.Errorf("embedder: resolver not initialized; call task.InitEmbedderResolver(dao.DB) at server startup")
+			}
+			kb, err := dao.NewKnowledgebaseDAO().GetByID(ctx, embedderResolverDB, kbID)
 			if err != nil {
 				return "", err
 			}
@@ -114,6 +117,12 @@ func init() {
 			}
 			return kb.EmbdID, nil
 		},
-		service.NewModelProviderService().GetEmbeddingModel,
+		func(ctx context.Context, tenantID, embdID string) (*models.EmbeddingModel, error) {
+			embeddingModel, err := modelFactory.NewEmbeddingModel(permission.WithTenantID(ctx, tenantID), embdID)
+			if err != nil {
+				return nil, err
+			}
+			return embeddingModel, nil
+		},
 	)
 }

@@ -1,4 +1,11 @@
-import { formatSecondsToHumanReadable } from '../date';
+import { formatDate, formatTime, formatSecondsToHumanReadable } from '../date';
+
+it('formats the same instant identically from an epoch and a timezone-bearing string', () => {
+  const iso = '2026-11-24T12:44:41Z';
+  expect(formatDate(iso)).toBe(formatDate(Date.parse(iso)));
+  expect(formatTime(iso)).toBe(formatTime(Date.parse(iso)));
+  expect(formatDate('2026-11-24T21:44:41+09:00')).toBe(formatDate(iso));
+});
 
 describe('formatSecondsToHumanReadable', () => {
   test('formats sub-minute durations in seconds', () => {

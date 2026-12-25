@@ -14,9 +14,9 @@
  *  limitations under the License.
  */
 
-import dayjs from 'dayjs';
+import dayjs, { type ConfigType } from 'dayjs';
 
-export function formatDate(date: any, format?: string) {
+export function formatDate(date: ConfigType, format?: string) {
   const thisFormat = format || 'DD/MM/YYYY HH:mm:ss';
   if (!date) {
     return '';
@@ -24,7 +24,7 @@ export function formatDate(date: any, format?: string) {
   return dayjs(date).format(thisFormat);
 }
 
-export function formatTime(date: any) {
+export function formatTime(date: ConfigType) {
   if (!date) {
     return '';
   }
@@ -43,14 +43,14 @@ export function lastWeek() {
   return formatDate(dayjs().subtract(1, 'weeks'));
 }
 
-export function formatPureDate(date: any) {
+export function formatPureDate(date: ConfigType) {
   if (!date) {
     return '';
   }
   return dayjs(date).format('DD/MM/YYYY');
 }
 
-export function formatStandardDate(date: any) {
+export function formatStandardDate(date: ConfigType) {
   if (!date) {
     return '';
   }
@@ -59,6 +59,20 @@ export function formatStandardDate(date: any) {
     return '';
   }
   return parsedDate.format('YYYY-MM-DD');
+}
+
+export function formatIsoDateTime(timestamp_ms: number): string {
+  if (!timestamp_ms) {
+    return '';
+  }
+  return dayjs(timestamp_ms).format('YYYY-MM-DDTHH:mm:ssZ');
+}
+
+export function formatDateToLocal(date: ConfigType) {
+  if (!date) {
+    return '';
+  }
+  return dayjs(date).format('DD/MM/YYYY HH:mm:ss');
 }
 
 export function formatSecondsToHumanReadable(seconds: number): string {

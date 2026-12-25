@@ -156,7 +156,7 @@ func TestExecuteTask_AcksMessageOnFailure(t *testing.T) {
 
 // TestExecuteTask_AcksMessageOnContextCancel: a task with a cancelled context
 // (e.g. Redis cancel flag or Ingestor shutdown) is now terminal — the cancel
-// is durably recorded (progress=-1, run=CANCEL) and the message is Acked to
+// is durably recorded (progress=-1, STOPPED) and the message is Acked to
 // prevent indefinite redeliveries of an already-cancelled task.
 func TestExecuteTask_AcksMessageOnContextCancel(t *testing.T) {
 	db := testutil.SetupTestDB(t)
@@ -452,7 +452,7 @@ func TestSettleMessage_DBTruthOverridesBodyReturn(t *testing.T) {
 	// recovery where markFailed succeeded: the task is terminal (FAILED)
 	// but the body signals non-terminal.
 	body := func(ctx context.Context) bool {
-		ingestor.markFailed(ctx, taskID)
+		ingestor.markFailed(ctx, taskID, "")
 		return false
 	}
 
