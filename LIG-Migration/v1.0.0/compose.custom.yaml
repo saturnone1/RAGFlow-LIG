@@ -1,0 +1,57 @@
+# 기본 compose.yaml 위에 적용하는 이식본 검증 오버레이입니다.
+services:
+  api:
+    image: &recovery_image lig/ragflow-ui:v1.0.0-lig.20261124-4
+    environment:
+      # 격리 네트워크의 가짜 임베딩만 허용하는 통합 검사 설정입니다.
+      # 운영 환경으로 복사하지 마십시오. 이 네트워크는 외부 연결을 차단합니다.
+      ALLOW_ANY_HOST: "true"
+  admin:
+    image: *recovery_image
+  migrate:
+    image: *recovery_image
+  web:
+    restart: unless-stopped
+    image: *recovery_image
+    profiles: [custom]
+    entrypoint: [nginx]
+    command: [-c, /etc/nginx/lig-v1.conf, -g, "daemon off;"]
+    ports: [127.0.0.1:42481:80]
+    volumes: [./nginx.conf:/etc/nginx/lig-v1.conf:ro]
+    networks: [default, edge]
+    depends_on: [api]
+  worker:
+    restart: unless-stopped
+    image: *recovery_image
+    profiles: [functional]
+    entrypoint: [/ragflow/bin/ragflow_server]
+    command: [--ingestor, --config, /ragflow/conf/service_conf.yaml, --name, lig-v1-isolated-worker, --log-level, info]
+    environment:
+      DOC_ENGINE: infinity
+      DB_TYPE: mysql
+      LIG_CLIENT_OCR_ONLY: "true"
+      MAX_DOCUMENT_UPLOAD_SIZE: "0"
+      MAX_MULTIPART_CONTENT_LENGTH: "0"
+      ALLOW_ANY_HOST: "true"
+    volumes: [./service_conf.yaml:/ragflow/conf/service_conf.yaml:ro]
+    depends_on: [api, admin]
+  mcp:
+    restart: unless-stopped
+    image: lig/ragflow-mcp:v1.0.0-lig.20261124-3
+    profiles: [custom]
+    environment:
+      RAGFLOW_BASE_URL: http://api:9380
+      RAGFLOW_WRITES_ENABLED: "true"
+      RAGFLOW_FILE_WRITES_ENABLED: "false"
+      ASPNETCORE_URLS: http://0.0.0.0:8080
+    depends_on: [api]
+  mock-embedding:
+    restart: unless-stopped
+    image: infiniflow/github_action_runner:latest
+    profiles: [functional]
+    entrypoint: [python3, /tests/mock_embedding.py]
+    environment:
+      EMBEDDING_RESPONSE_FORMAT: openai
+    volumes: [../../LIG-Runtime/tests/multiuser:/tests:ro]
+networks:
+  edge: {}

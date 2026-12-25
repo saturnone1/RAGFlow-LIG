@@ -18,10 +18,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version-file: RAGFlow/go.mod
       - name: Run Go utility tests
         env:
           CGO_ENABLED: '0'
+        working-directory: RAGFlow
         run: go test ./internal/utility/...
 
   ci-gate:

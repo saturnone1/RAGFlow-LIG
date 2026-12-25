@@ -1,0 +1,32 @@
+# 로컬 브라우저 장애 시험 전용. 회사 배포/운영 Compose에는 사용하지 않습니다.
+services:
+  api:
+    image: &review_image lig/ragflow-ui:browser-review-20261124
+    cpus: 1
+    mem_limit: 1g
+  admin:
+    image: *review_image
+    cpus: 0.5
+    mem_limit: 512m
+  worker:
+    image: *review_image
+    cpus: 1
+    mem_limit: 2g
+  web:
+    image: *review_image
+    cpus: 0.5
+    mem_limit: 256m
+    volumes:
+      - ./nginx.browser-review.conf:/etc/nginx/lig-v1.conf:ro
+    depends_on: [review-proxy]
+  review-proxy:
+    image: infiniflow/github_action_runner:latest
+    entrypoint: [python3, /review/ui_fault_proxy.py]
+    environment:
+      REVIEW_UPSTREAM: http://api:9380
+    ports: [127.0.0.1:42483:8080]
+    volumes: [./tests:/review:ro]
+    cpus: 0.5
+    mem_limit: 256m
+    depends_on: [api]
+    networks: [default, edge]

@@ -1,0 +1,44 @@
+LIG AI Knowledge Hub 서버 전용 업데이트 — 20261126-1
+
+모델 API 키 저장 칼럼의 VARCHAR(512)를 TEXT로 확장합니다.
+기존 키·모델·데이터셋을 삭제하거나 초기화하지 않습니다.
+UI에 새 길이 제한을 추가하지 않습니다. MySQL TEXT 자체의 저장 한도는 65,535바이트이며
+약 3만 자의 합성 키로 생성/수정/DB 왕복 검사를 수행합니다. 실제 키는 동봉하지 않습니다.
+개인 OCR 클라이언트·MCP·VL 이미지와 기존 클라이언트 묶음은 교체할 필요가 없습니다.
+
+대상: 기존 v1.0.0-lig.20261124-4 회사 Kubernetes 배포.
+Namespace: lig-ragflow / 컨테이너 이름: service.
+서버 호스트에서 설치된 k3s ctr와 kubectl 명령을 직접 실행합니다.
+이 파일들은 자동 설치/호스트 설정 스크립트가 아닙니다. 다른 namespace와 Ingress는 바꾸지 않습니다.
+
+1. 기존 DB의 복구 가능한 백업을 먼저 확보합니다.
+2. images.tar.gz를 해당 k3s 노드에 반입하여 이미지 저장소에 등록합니다.
+   sudo k3s ctr images import images.tar.gz
+   여러 노드라면 해당 서버 Pod가 배치될 모든 노드에 동일 이미지를 반입합니다.
+3. DB 마이그레이션 Job을 실행하고 성공을 확인합니다.
+   kubectl apply -f migration.yaml
+   kubectl -n lig-ragflow wait --for=condition=complete job/lig-ragflow-api-key-text-20261126-1 --timeout=600s
+   kubectl -n lig-ragflow logs job/lig-ragflow-api-key-text-20261126-1
+   Job은 기존 lig-ragflow-secrets의 service_conf.yaml을 사용하고 새 서버의 --migrate를 실행합니다.
+   칼럼 확장만이 이번에 추가된 변경이며 기존 마이그레이션 경로는 그대로 사용합니다.
+   작업이 실패하면 다음 배포 단계로 넘어가지 말고 로그·DB 변경 권한을 확인합니다.
+4. 기존 Deployment의 이미지 필드만 업데이트합니다.
+   kubectl -n lig-ragflow patch deployment lig-ragflow-api --type=strategic --patch-file server-image.patch.yaml
+   kubectl -n lig-ragflow patch deployment lig-ragflow-admin --type=strategic --patch-file server-image.patch.yaml
+   kubectl -n lig-ragflow patch deployment lig-ragflow-worker --type=strategic --patch-file server-image.patch.yaml
+   kubectl -n lig-ragflow patch deployment lig-ragflow-web --type=strategic --patch-file server-image.patch.yaml
+   컨테이너 이름을 service가 아닌 이름으로 변경해 운영 중이라면 패치 YAML을 실제 이름으로 맞춥니다.
+5. 준비 상태와 긴 키 저장을 확인합니다.
+   kubectl -n lig-ragflow rollout status deployment/lig-ragflow-api
+   kubectl -n lig-ragflow rollout status deployment/lig-ragflow-worker
+   모델 제공업체 설정에서 긴 키를 다시 붙여넣고 저장합니다. 예전에 잘려 저장된 키는
+   원본을 복원할 수 없으므로 전체 키를 다시 입력해야 합니다.
+
+DB 관리 도구의 확인 SQL:
+SELECT DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'tenant_model_instance' AND COLUMN_NAME = 'api_key';
+기대값은 text입니다. 키 원문을 SQL/로그로 출력하지 마십시오.
+
+클라이언트 재설치·CA 설정·방화벽/hosts/WSL 제어·OCR 모델 로딩은 필요 없습니다.
+DB 칼럼을 다시 512자로 줄이지 마십시오. 이번 패키지는 서버 이미지 하나만 포함하며
+이전 전체 반입본을 덮어쓰거나 클라이언트 manifest를 갱신하지 않습니다.

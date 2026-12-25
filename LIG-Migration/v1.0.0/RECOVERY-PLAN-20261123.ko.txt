@@ -1,0 +1,830 @@
+LIG RAGFlow 1.0 회귀 복구·OCR 재구성 실행 계획
+작성: 2026-11-23 / 최초 복구 목표 완료 후 2026-11-24 개인 OCR 전송 정책 수정
+현재 정책: 사용자의 명시적 요청으로 개인 OCR의 HTTPS 강제·CA 파일·인증서 검증을
+제거하고 HTTP 기본값으로 전환한다. 사용자 API 키·문서/임대 권한은 유지한다.
+아래 최초 계획과 날짜별 실행 이력의 strict TLS 설명은 이전 버전 기록이며,
+현재 설치 절차는 LIG-Release/CLIENT.ko.md 및 SERVER.ko.md를 따른다.
+
+1. 확정한 결과와 경계
+
+이번 작업은 기존 기능 복구, 최신 Go CPU DeepDOC 개인 클라이언트,
+서버에서 작업을 가져오는 개인 OCR, 사내 모델 어댑터, 재현 가능한 배포를
+하나의 검증된 경로로 완성한다. 단순한 태그 교체나 Running 상태는 완료가 아니다.
+일반 PDF 열기/권한 비밀번호를 대상으로 한다. 회사 DRM/상용 SDK는 추가하지 않는다.
+구형 Python GPU DeepDOC을 새 배포의 선택지로 남기지 않는다.
+GPU 추론은 PaddleOCR-VL에 사용한다. 개인 OCR 실패 시 서버 OCR로 자동 우회하지 않는다.
+사용자가 등록된 사내 원격 OCR 모델을 명시적으로 선택하는 것은 허용한다.
+기존 원본 RAGFlow 폴더, 운영 DB/객체/색인, 이전 정상 반입본은 보존한다.
+코드는 LIG 이식 오버레이/해시 고정 패치와 별도 1.0 작업 공간에서 관리한다.
+반입본에는 호스트/WSL/방화벽/인증서 저장소를 바꾸는 스크립트를 넣지 않는다.
+서버·클라이언트 이미지/배포 설정은 분리한다. 임의의 CPU/RAM 상한을 추가하지 않는다.
+회사 진단 결과를 보내야 작업이 진행되는 방식은 사용하지 않는다.
+접속 불가능한 사내 실서비스의 추론 성공을 검사 결과로 꾸미지 않는다.
+
+2. 현재 확인한 회귀 및 원인 구분
+
+PDF 비밀번호: 기존 LIG-Runtime은 pypdf로 검사·복호화하고 AES-GCM으로
+입력값을 저장한다. 현재 1.0 이식 대상에는 이 UI/API/worker 경로가 없다.
+기존 저장 형식은 외부 데이터 계약이므로 읽기·변환하고 새 Go 경로로 통합한다.
+운영 pdf_oxide code 5의 문서 원본은 여기 없으므로 암호 문제로 단정하지 않는다.
+현재 개인 OCR은 페이지 분할부터 pdf_oxide를 사용하므로 OCR 이전 실패도 분리한다.
+
+라우팅: LIG-Release/nginx.conf에는 이미 /api/와 /v1/의 Service 프록시가 있다.
+운영의 127.0.0.1 및 경로 누락은 원본과 실제 적용 설정의 불일치도 조사한다.
+NGINX Ingress의 본문 제한/버퍼링/타임아웃 annotation은 생성기에 빠져 있다.
+
+OCR 인증: 현재 PaddleOCR.local Go 드라이버는 Authorization: Bearer를 설정한다.
+401은 UI→공급자 인스턴스→모델→APIConfig 연결과 실제 토큰을 함께 확인한다.
+비동기 OCR 드라이버는 job API를 사용하므로 Base URL 직접 POST인 회사 게이트웨이와
+혼동하지 않도록 프로토콜과 전체 엔드포인트를 명시한다.
+
+키: 현 개인 OCR은 장치 설정을 문서 키링으로 암호화한다. 표준 Base64만
+엄격히 읽어서 URL-safe/43문자 무패딩 키를 거부할 수 있다.
+새 pull OCR은 서버에 장치 비밀을 저장하지 않아 이 의존성을 제거한다.
+PDF 저장 암호의 암호화 키는 별도 문제이므로 삭제하지 않는다.
+
+3. 단계별 구현 및 인터페이스
+
+단계 A — 배포 회귀를 먼저 고정
+  NGINX Controller용 Ingress에 업로드 무제한(0), 요청/응답 버퍼링 해제,
+  장시간 스트리밍 타임아웃을 명시한다. 서비스별 외부 경로를 일반 API,
+  개인 OCR, 공식 MCP, 자체 MCP로 구분해 스냅샷/계약 검사를 추가한다.
+  web은 반드시 마운트한 nginx 설정으로 시작한다. localhost API 참조 금지.
+  배포 프로필의 이미지 digest, 설정 버전, 프런트 빌드를 함께 식별한다.
+  서버 설정은 중앙 Secret/설정으로 공유한다. subPath 설정 자체를 변경하면
+  명시적 rollout이 필요함을 안내하고, UI/DB 설정 저장과 구분한다.
+
+단계 B — PDF 비밀번호와 파서 복구
+  문서 업로드/상태/비밀번호 설정·해제 API를 Go로 구현하고 기존 문서 권한을 적용한다.
+  document_password는 쓰기 전용, configured/encryption 상태만 조회 가능하게 한다.
+  문서 목록·업로드·재파싱 UI에 필요한 비밀번호 입력을 복구한다.
+  원본은 보존하며, 동일 전처리를 페이지 수 계산/분할/Plain Text/개인 OCR/
+  사내 OCR 경로 앞에서 적용한다. 평문 복호화 사본은 장기 저장하지 않는다.
+  네이티브 PDF SDK의 암호 지원과 PDFium 기반 처리를 검증해 Go 경로 하나로 정리한다.
+  누락/오류/권한 비밀번호 필요/지원하지 않는 암호/손상 PDF/네이티브 오류를
+  구분한다. 파서 실패를 무조건 암호 실패로 변환하지 않는다.
+  저장된 이전 AES-GCM 형식을 원래 키로 읽고 새 형식으로 전환한다.
+  내부 키는 설치 시 자동 생성해 중앙에서 공유·보존한다. 기존 키가 있으면
+  재사용하고 URL-safe/표준 Base64 및 패딩 유무를 같은 32바이트로 해석한다.
+  기존 암호화 기록이 있는데 원래 키가 없으면 새 키로 덮어쓰지 않고 원인을 알린다.
+
+단계 C — 서버 수신형 개인 OCR을 pull 경로로 교체
+  개인 PC는 서버 HTTPS와 본인 API 키로 등록·작업 수신·결과 제출한다.
+  장치별 TLS 인증서/토큰/지문, PC 인바운드 포트, 역방향 URL 등록을 없앤다.
+  서버 TLS의 체인·호스트 검증은 유지한다. verify=False 우회는 추가하지 않는다.
+  API 키는 PC 전용 상태에 보관하고 서버 DB/로그/배포 YAML에는 복제하지 않는다.
+  서버는 인증된 사용자에서 owner를 결정한다. 요청의 owner_id는 신뢰하지 않는다.
+  사용자·엔진별 활성 클라이언트를 관리하며 문서 최초 업로더의 작업만 배정한다.
+  팀 문서도 팀 소유자/다른 멤버 PC로 우회하지 않는다.
+  등록/해제/heartbeat/claim/input/result/failure API를 /v1/client_ocr 아래에 둔다.
+  claim은 원자적으로 임대하고, 재접속·갱신·취소·중복 결과·오래된 임대 결과를
+  처리한다. 입력/결과는 스트리밍/공유 객체 저장소와 연동하고 run/task 단위로 분리한다.
+  worker는 PC 대기 중 실행 슬롯을 붙잡지 않는다. OCR 완료와 전체 색인 완료를 구분한다.
+  옛 직접 호출 API/클라이언트 실행 경로는 새 배포에서 제거한다.
+  기존 장치 기록은 보존 백업 후 비활성화하며 새 PC는 본인 API 키로 다시 연결한다.
+
+단계 D — 최신 CPU DeepDOC 및 VL 클라이언트
+  최신 Go DeepDOC의 API/CLI/모델 자원 구조를 사용해 서버와 분리한 실행기를 만든다.
+  서버에는 OCR 추론을 실행하지 않고 클라이언트에 오프라인 자원을 포함한다.
+  공식 서버 기반 이미지에 약 104MB DeepDOC 자원이 이미 포함된 것을 확인했다.
+  현재 client_only 정책은 추론 사용을 차단하지만 파일의 물리적 제거와는 다르다.
+  최종 이미지의 실제 파일 구성을 검사하고, 가중치 미포함 여부를 사실대로 명시한다.
+  기존 Python gateway/파서 호환 계층 대신 Go 실행 경로로 통합한다.
+  DeepDOC/PaddleOCR-VL은 공통 pull 작업 수명주기를 사용하고 엔진만 구분한다.
+  VL은 CPU 전처리와 GPU VLM을 유지하고 CPU 서비스에 GPU를 노출하지 않는다.
+  설치에는 서버 URL·본인 API 키·필요한 서버 CA만 지정한다. 장치 키 생성은 없다.
+  모델/자원 로딩 상태와 연결 상태를 구분하고, 실패를 성공으로 표시하지 않는다.
+
+단계 E — 사내 모델/공급자 경로 정리
+  LLM·Embedding·Reranker·OCR·VL의 공급자 인스턴스와 모델 설정을 분리한다.
+  인스턴스에서 URL/토큰을 한 번 저장하고 모델마다 재입력하게 하지 않는다.
+  OCR은 동기 전체 URL POST와 명시적인 비동기 job 프로토콜을 구분한다.
+  회사 PaddleOCR/PaddleOCRVL URL은 불필요한 접미사를 붙이지 않고 보존한다.
+  공식 Paddle JSON 입력/응답을 기본 제공하고, 게이트웨이의 envelope/요청 형식이
+  다르면 UI의 어댑터 설정으로 조정할 수 있게 한다. 추측한 여러 POST를 자동 실행하지 않는다.
+  PDF 페이지 이미지를 보내는 경로와 결과의 표·좌표·순서를 공통 ParseResult로 합친다.
+  토큰은 앞에 Bearer가 있든 없든 한 번만 헤더에 반영하고 로그에서 제거한다.
+  검증에는 형식·인증·실제 추론 결과를 구분한다. 빈 응답은 정상 추론으로 표시하지 않는다.
+  임베딩은 /v1/embeddings와 제공된 절대경로 모델 ID를 그대로 사용하며 4096차원을 검증한다.
+  LLM 성공을 임베딩/Reranker/OCR 성공으로 간주하지 않는다.
+  임베딩 변경은 기존 검색을 유지하는 새 색인 생성→검증→전환을 유지한다.
+  추가 확정: 전환 중 검색은 유지하고 쓰기는 잠시 대기시킨다(사용자 답변).
+  이미 실행 중인 작업을 안전하게 마무리한 뒤 색인을 생성한다. 신규 청킹은 대기시키고
+  새 모델·색인 쌍으로 재개한다. 직접 청크 편집에도 전환 상태를 표시하고 혼합 벡터를 쓰지 않는다.
+  검증 화면에는 비밀을 뺀 실제 URL/프로토콜/HTTP 상태/실패 단계를 표시한다.
+
+단계 F — 기능 회귀, 배포, 전달
+  기존 사용자·팀·모델·문서·청크·검색·MCP·RAPTOR 기능을 전후 비교표로 관리한다.
+  진행 중 작업은 시작 시 설정 스냅샷을 사용한다. 이후 작업은 저장한 새 설정을
+  재기동 없이 읽는다. 실행 중 자료를 몰래 삭제/재색인/다른 모델로 전환하지 않는다.
+  모의 서비스는 HTTP 인증/입력/응답 계약만 대체하며 실제 API→Worker→저장소→색인을 검사한다.
+  일반 PDF, 암호 PDF, 표/이미지/다페이지, 권한, 재시작/큐 복구를 실제 구현으로 검사한다.
+  TypeScript 0오류, 관련 lint/테스트/production build, Go 패키지 단위 native 빌드를 통과한다.
+  새 Go 바이너리는 help 실행까지 확인한다. 실제 회사 환경의 성공은 별도 확인 없이는 주장하지 않는다.
+  서버/Kubernetes와 CPU DeepDOC·GPU VL 클라이언트/Compose를 별도 이미지·설명서로 제공한다.
+  빌드 해시·정확한 이미지 ID·설정 버전·검증 범위를 포함한다. 초기화/볼륨 삭제 명령은 넣지 않는다.
+  번들은 모든 필수 구현·검증 후 새 버전으로 만들며, 현재 정상 반입본을 미리 지우지 않는다.
+
+4. 필수 검증 묶음
+
+PDF: 일반/열기 암호/권한 제한/틀린 암호/미지원 암호/손상/스캔/표/40쪽 경계/재파싱.
+권한: 본인·타인·팀 읽기·팀 편집 제한, MCP 직접 호출, 소유자 위조, 비밀번호/토큰 유출 금지.
+OCR pull: 다른 계정 claim 거부, 임대 중복/만료/재등록/작업 취소/PC 중단/중복 결과/부분 전송.
+사내 계약: Bearer 누락/중복/갱신, 401/403/404/405/422/502/연결 실패/TLS 실패/형식 오류.
+모델: 정확한 모델 ID와 base/full URL, 임베딩 차원, Rerank 순서, 모델 목록 갱신/계정 전환.
+운영: 업로드→Parser→OCR→Chunk→Embedding→Index→Search, API/worker 재시작 후 데이터/큐 보존.
+배포: NGINX 시작 인자/마운트/라우팅、Ingress annotation、중앙 설정、비밀/호스트 제어 스크립트 제외.
+
+5. 진행 기록
+
+2026-11-23: 요청서와 현재 구현 대조, 아키텍처/금지사항/검증 기준 확정.
+            운영 /v1/ 라우팅은 소스 누락과 별도로 적용본 불일치를 조사할 항목으로 분류.
+            일반 PDF 암호 기능 미이식, OCR 키 인코딩/인증 상태 구분, Ingress 설정 누락 확인.
+2026-11-23 진행:
+  A 소스 반영: 두 Ingress의 업로드 무제한/버퍼링 해제/3600초 타임아웃을 명시.
+    /v1/client_ocr/를 API Service로 명시하고 활성 NGINX 설정/마운트를 검사.
+    LIG-Release 단위 검사 8개 및 기존 이미지에서 nginx -t 통과.
+    새 이미지/실제 클러스터 업로드 검증은 아직 수행하지 않음.
+  B 소스 반영: internal/documentsecret의 AES-GCM v4 문서 결합 저장,
+    기존 v1/v2/v3 읽기, 표준/URL-safe 및 무패딩 키, 공유 서버 비밀 기반 키 파생.
+    /v1/document_password/:document_id의 읽기 전용 configured 조회 및
+    권한 적용된 쓰기/삭제 API. 새 암호는 일반 문서 설정과 분리한 테이블에 저장.
+    삭제 상태가 이전 설정의 암호를 되살리지 않는 것을 검사.
+    Parser 실행 전 PDFium 전처리: 일반 PDF 원본 유지, 암호 PDF 메모리 복호화,
+    비밀번호 필요/오류/손상 PDF 구분. 정상 무암호 PDF는 암호 DB 조회를 생략.
+    문서 작업 메뉴에 한국어/영어 비밀번호 저장/변경/삭제 Dialog 추가.
+    비밀번호를 브라우저 영구 저장소 및 query/mutation 캐시에 넣지 않음.
+    pypdf로 독립 생성·재개방한 RC4/AES/R5/R6/한글/권한 제한 fixture 검증.
+    Go documentsecret/pdfium/ingestion component 전체 단위 검사와 네이티브
+    비모델 단위 검사 통과. 실제 텍스트 Parser까지 복호화 본문 전달 확인.
+    UI Dialog 검사 4개 및 전체 TypeScript 검사 통과.
+    기존 가짜 PDF 입력 테스트는 유효한 PDF로 교체하여 파서 회귀 검사 유지.
+    해시 고정 패치 83개가 깨끗한 1.0 원본에서 작업본과 동일하게 재현됨.
+  B 잔여: 업로드 시 필요한 비밀번호 안내/입력 흐름 확대, 기존 저장 암호의
+    새 테이블 전환/폐기 정책, 중앙 비밀 자동 생성의 배포 연동, 실제 UI/API 실행 검사.
+  C 서버 소스 반영:
+    개인 OCR을 protocol 2의 DB/공유 객체 저장소 기반 pull 큐로 교체.
+    등록/heartbeat/claim/input/renew/result/failure와 본인 장치 조회/해제 구현.
+    서버는 PC 주소를 받거나 연결하지 않으며 장치 인증서/토큰/Keyring도 받지 않음.
+    구형 cipher/직접 호출 구현과 해당 전용 테스트를 제거. 기존 장치 DB 테이블은
+    삭제하거나 복호화하지 않고 새 경로에서 읽지 않음. 운영 DB/배포본은 변경하지 않음.
+    문서 최초 업로더, 실행 task/run, 현재 PC instance, 임대 해시를 함께 확인.
+    계정별 claim을 DB 행 단위로 직렬화하고 만료/재시작/중복/오래된 결과를 검사.
+    입력 업로드 의도를 먼저 DB에 기록하여 저장소 재시작 시 staging부터 복구.
+    대기 시 worker 슬롯을 반환하고 5초 후 재시도. 완료/취소/실패 시 staged 데이터 정리.
+    원본 업로드 해시를 복호화 전에 계산하여 PDF 메타데이터 재직렬화에 따른 중복 방지.
+    Go canonical item/표/좌표를 사용. 이전 Python tuple 형식을 새 경로에 남기지 않음.
+    외부 이미지 URL/클라이언트 media_ref를 결과로 받아 서버가 따라가지 않도록 검사.
+    broker HTTP/상태 검사 8개 및 암호 PDF→pull 입력→결과→Parser 재개 연결 검사 통과.
+    동시 claim의 race 검사 10회 통과. clientocr/ingestion component/service/
+    documentsecret/router 전체 단위 검사와 비모델 네이티브 단위 검사 통과.
+    UI의 PC 오프라인/모델 미준비 구분, 인증서 대신 API 키 pull 안내, 상태 갱신 추가.
+    서버 내장 OCR 금지 정책이 등록된 사내 OCR까지 숨기고 거부하던 UI/Parser 충돌 수정.
+    관련 UI 23개 검사 및 전체 TypeScript 검사 통과. 패치 83개 원본 재현 검사 통과.
+  C 잔여: 개인 클라이언트 이미지와 연결, 입력/결과 저장 중 강제 종료/정리 실패의 잔여 객체 감사,
+    raw image의 개인 OCR 경로 범위 검토. 지금은 새 서버 이미지를 배포하지 않음.
+  C 추가 검증 및 수정:
+    실제 MySQL 8.0에서 no-op UPDATE가 RowsAffected=0을 반환하는 조건을 재현.
+    행 잠금/heartbeat/renew/disconnect가 이 값을 권한 만료로 오인하던 오류 수정.
+    MySQL 동시 claim·중복 heartbeat/renew·결과 확정·정리 통합 검사 통과.
+    실제 API 인증 미들웨어에서 개인 API 키 등록→작업 claim→결과 처리 확인.
+    웹 로그아웃 이후 정상 개인 키는 유지, 비활성/삭제 계정의 기존 키는 거부.
+    로그인·세션·API 키 인증에 동일한 계정 상태 검사 적용. 서비스 전체 검사 통과.
+    종료 시 본인 현재 instance만 즉시 오프라인 처리하는 disconnect 추가.
+    검증용 MySQL은 네트워크/데이터를 격리한 tmpfs 컨테이너였으며 검사 후 제거.
+  권한 회귀 수정:
+    팀 안에서 생성한 데이터셋을 팀 소유자의 것으로 판단하던 문제 수정.
+    생성자는 자신의 비공개/팀 데이터셋을 관리하며 다른 팀원·팀 소유자는
+    팀 공개 자료만 읽기/실행/사용 가능. 타인의 비공개 자료는 목록에도 노출하지 않음.
+    생성자 정보가 없는 기존 자료는 저장된 팀 소유권을 유지하여 데이터 접근을 보존.
+    목록 SQL, 개별 검사, 연결 파일의 공개 범위를 같은 기준으로 조정.
+    생성자·팀 소유자·일반 팀원·외부인 × 비공개/팀 × 조회/수정/삭제 검사 추가.
+    과거 팀원이 타인 자료를 수정하도록 기대한 테스트를 실제 소유자/권한 거부로 정정.
+    permission/handler/service/dataset 전체 단위 검사 및 비모델 native 검사 통과.
+  D 실행기 소스 반영:
+    --personal-ocr 모드를 서버 DB/관리자/스토리지 초기화 전에 처리.
+    API 키 파일과 서버 CA 파일만 사용하는 HTTPS pull 실행기 구현.
+    OS 프록시 미사용, 리다이렉트 차단, 인증서 검증 유지, 민감 정보 없는 상태 이벤트.
+    등록/준비 상태 heartbeat, 임대 갱신, 통신 재시도, 중복 claim/결과 ACK 손실 처리.
+    OCR은 별도 지속 프로세스와 메모리 파이프로 실행. 모델을 문서마다 재적재하지 않음.
+    worker로 서버 키/주소/CA 설정이나 임의 환경변수를 전달하지 않음.
+    취소 신호를 무시하면 5초 뒤 OCR 프로세스만 종료, 다음 작업에서 새 프로세스 시작.
+    Go CPU DeepDOC 런타임과 PaddleOCR-VL의 페이지별 PNG 입력/표·텍스트·그림 반환 구현.
+    DeepDOC CPU 코어 기본 0은 가용 코어 전체 사용이며 별도 컨테이너 CPU/RAM 상한 아님.
+    144 DPI를 실행기에서 지정 가능. 서버 기본 DeepDOC 해상도는 변경하지 않음.
+    3페이지 PDF·한국어·표·이미지 fixture를 실제 별도 프로세스 및 HTTP로 왕복 확인.
+    문서 2회 처리 시 worker PID 유지, 페이지당 OCR 요청 1회, 취소/재시작 검사 통과.
+    실제 모델은 실행하지 않았으며 CPU DeepDOC 품질/속도나 GPU VL 추론 성공을 의미하지 않음.
+    Go 서버 production 빌드 성공. 네트워크 차단 상태의 --help 및 개인 모드 오류 안내 실행 확인.
+    ocrclient/clientocr 전체 race 검사 통과(11.721초/3.194초). 무거운 추론 모델 미실행.
+    새 파일 오버레이와 해시 고정 패치 89개가 깨끗한 1.0 원본에서 동일하게 재현됨.
+    PaddleX 공식 health 계약 확인:
+    https://github.com/PaddlePaddle/PaddleX/blob/develop/paddlex/inference/serving/basic_serving/_app.py
+  D 잔여: CPU/VL 이미지와 Compose, 새 client/server 패키징 및 설치 문서 전환.
+    현재 release.json/기존 반입본은 아직 새 실행기로 바뀌지 않았으며 배포 준비 완료가 아님.
+  E HTTP 어댑터 소스 반영:
+    PaddleOCR.local의 UI 제목을 HTTP형으로, PaddleOCR의 제목을 AI Studio Job형으로 구분.
+    새 HTTP 인스턴스는 전체 POST 주소 그대로 호출하며 URL을 추측해 재시도하지 않음.
+    URL 해석(전체 주소/기본 주소), 일반 OCR/VL/Structure 알고리즘, PDF/페이지 PNG,
+    JSON(Base64)/Multipart, 렌더링 DPI를 인스턴스별로 저장·조회·검증·수정.
+    HTTP 인스턴스는 전역 Paddle URL/알고리즘 환경변수를 가져오지 않음.
+    평문 키, 기존 중첩/대문자 저장 형식, 저장된 키 유지 편집을 동일 디코더로 처리.
+    Bearer 접두사는 한 번만 반영. 비밀 없는 설정 JSON을 토큰으로 전송하지 않음.
+    한 인스턴스에는 선택한 알고리즘의 모델 하나만 생성/검증하여 일반/VL 표시를 구분.
+    API/worker가 같은 DB 설정을 읽는 기존 모델 해석 경로를 사용하며 새 별도 캐시 없음.
+    PDF는 PDFium으로 페이지별 PNG를 생성하고 원래 인덱스·좌표·텍스트·표를 보존.
+    비어 있는 페이지도 페이지 수/인덱스에 포함. 모두 빈 결과를 모델 검증 성공으로 표시하지 않음.
+    개인 VL 실행기 역시 동일 HTTP/페이지 변환 어댑터를 사용하며 별도 구현을 중복 유지하지 않음.
+    OCR 검증 입력은 1픽셀 빈 PNG 대신 읽을 수 있는 글자가 있는 720x160 PNG.
+    인식 텍스트 없는 OCR 응답은 모델 검증 실패. 기존 명시적 연결 검사 계약은 유지.
+    HTTP 및 Job형의 오류 응답 원문·원격 errorMsg·문서 미리보기 로그 제거.
+    인증/주소/서비스 오류는 HTTP 상태로, TLS 신뢰/호스트·타임아웃은 안전한 단계 오류로 구분.
+    인증된 POST의 리다이렉트 금지. 서명 URL의 쿼리를 오류/로그 표시에 포함하지 않음.
+    공통 HTTP 계층의 metadata-only 컨텍스트로 OCR 디버깅에서도 문서/응답 본문을 캡처하지 않음.
+    HTTP 계약 모의 서버에서 회사와 같은 전체 경로, 두 토큰 격리, JSON/Multipart,
+    한 PDF의 3페이지(중간 빈 페이지 포함), 오류 반사·리다이렉트·사설 TLS 거부 검사 통과.
+    entity/models/common/service/ocrclient/ingestion/component 전체 Go 단위 검사 및
+    비모델 native 검사 통과. UI 설정/저장 키 유지 검사 18개, 관련 format/lint,
+    전체 TypeScript 검사(0오류) 통과.
+    해시 고정 패치 100개와 오버레이 59개 전체가 테스트 작업본과 동일하게 재현됨.
+    이 결과는 사내 실제 OCR/LLM/임베딩/Reranker의 추론 성공을 의미하지 않음.
+  E 게이트웨이 매핑 반영:
+    선택형 JSON 요청 템플릿, Multipart 파일 필드명, 응답 JSON Pointer 및 응답 형식 추가.
+    file_base64/file_type/algorithm/model 네 데이터 치환값만 지원하며 코드·명령은 실행하지 않음.
+    값 전체의 file_type은 숫자 타입을 유지. 잘못된 JSON/변수/빈 이미지 템플릿은 요청 전 거부.
+    /data/output 및 배열/이스케이프 키 등 JSON Pointer로 명시한 값만 선택.
+    전체 Paddle JSON, result 내부 객체, 페이지별 Text/Markdown을 공통 OCR 결과로 정규화.
+    전체 게이트웨이 JSON이나 JSON null/상태값을 인식 텍스트로 받아들이지 않음.
+    텍스트 응답은 PDF 페이지 이미지 전송을 요구하여 페이지 정체성을 유지.
+    새 항목도 저장 토큰을 다시 읽지 않고 설정만 변경/확인할 수 있도록 양쪽 허용 목록에 포함.
+    한국어/영어 UI 도움말 및 OCR-GATEWAY-SETTINGS.ko.txt 작성. 서버 패키징 생성기에 동봉 반영.
+    잘못된 매핑에서 다른 URL/형식의 POST를 추측하지 않는 단일 요청 검사 통과.
+    관련 Go 전체 패키지 검사, UI 검사 19개, format/lint 및 전체 TypeScript 0오류 확인.
+    배포 생성기 검사 9개 및 패치 101개/오버레이 61개 재현 검사 통과.
+    이 추가 UI 변경 이후 production Vite/최종 Go 바이너리/이미지는 다시 만들어야 함.
+  E 잔여: 임베딩 4096차원·LLM·Reranker의 독립 HTTP 계약 검사 및 기존 색인 보존 전환 점검.
+    성능 점검에서 회사 OCR의 페이지 PNG 경로가 현재 RenderPage 호출마다 원본 PDF를
+    다시 열고 C 버퍼로 복사하는 것을 확인. 공용 PDFium 문서 객체로 한 번 열어 재사용하도록
+    통합해야 함. 아직 이 최적화는 반영하지 않았으며 새 이미지 빌드 전 조치할 항목.
+  B 페이지 분할 및 재시도 최적화 반영:
+    개인 OCR의 페이지 수/구간 추출을 PDFium 한 경로로 통합하고 pdf_oxide 분할기 4개 제거.
+    표준 암호 해제와 분할은 같은 C 메모리 직렬화 버퍼 및 네이티브 동기화 사용.
+    64비트 길이 API로 PDF를 열어 Go의 파일 길이를 32비트로 잘라 넘기지 않음.
+    87페이지의 40/40/7 구간, 페이지 재정렬/중복/회전/크기, 빈 선택·범위 오류,
+    취소·동시 close·중복 close, 암호 해제 후 기존 네이티브 텍스트 Parser 재개 확인.
+    원본 업로드는 변경하지 않으며 구간 PDF는 원본 네이티브 핸들을 닫은 뒤에도 독립적으로 읽힘.
+    broker에 지연 입력 생성 콜백을 전달하여 queued/running/done 재시도 시 구간 PDF를
+    다시 만들지 않음. 최초 staging/저장소 복구에만 생성. 해당 중복 생성 방지 검사 추가.
+    PDFium/clientocr/ocrclient/ingestion component 전체 단위 검사 및 비모델 native 검사 통과.
+    PDFium/clientocr/ocrclient 전체 race 검사 통과(1.226초/4.559초/11.284초).
+    반입 소스 해시 목록에 C/C++ 및 헤더 포함. 배포 생성기 검사 9개 통과.
+    해시 고정 패치 101개 및 오버레이 59개 전체가 작업본과 동일하게 재현됨.
+    기존 사내 장애 문서 원본이 없으므로 그 문서의 실제 code 5가 재현·해결됐다고 주장하지 않음.
+    다만 개인 OCR의 서버 측 분할에서 pdf_oxide를 호출하던 경로는 제거됨.
+    B의 업로드 암호 UX/키 자동 준비·기존 암호 전환/실제 배포 검증 잔여는 계속 남아 있음.
+  F 부분 검증: 게이트웨이 매핑 UI를 추가하기 전 프런트 스냅샷의 production Vite 빌드 성공(2분 16초).
+    큰 문서 미리보기 등 1MB 초과 청크 경고는 남아 있으며 실제 화면/API 지연과 분리해 측정할 항목.
+  F 잔여: 전체 기능 회귀 및 이미지/반입본 갱신은 아직 완료되지 않음.
+
+  E PDF 문서 재사용 최적화 반영 및 검증 완료:
+    PDFium Document가 입력 C 버퍼와 열린 문서를 소유하고 분할/렌더링을 함께 담당.
+    회사 Paddle HTTP 페이지 PNG 전송과 개인 OCR의 이미지 자르기에서 문서 재사용.
+    CPU DeepDOC의 pdfoxide Engine도 첫 이미지 요청에만 렌더러를 열고 마지막에 해제.
+    텍스트만 읽는 Engine은 렌더러를 열지 않음. 구간 분할 전용 PageSlicer 경로 제거.
+    72/144 DPI 픽셀·회전·크기 비교, 원본 입력 변경 후 버퍼 독립성, 반환 이미지 수명,
+    잘못된 DPI/범위/닫힌 문서 및 취소, 동시 render/close 검사 통과.
+    PDFium/pdfoxide/models/ocrclient/ingestion component 전체 단위 검사 통과.
+    PDFium/pdfoxide/ocrclient race 검사 통과(2.097초/1.092초/9.170초).
+  E 사내 모델 독립 HTTP 계약 검사 및 오류 조치:
+    OpenAI/VLLM/OpenAI-API-Compatible 임베딩 응답의 개수·입력 인덱스·차원·유효 숫자 검사.
+    응답 배열 순서가 다르더라도 입력 인덱스로 정렬하여 잘못된 청크 연결 방지.
+    빈 벡터, 중복/범위 밖 인덱스, 혼합 차원, NaN/Inf, 설정 차원 불일치 거부.
+    실제 절대 모델 ID와 한국어 입력, Bearer 인증, /v1/embeddings 및 4096차원 계약 검사.
+    LLM과 Reranker를 다른 서버/경로/키로 호출하고 응답·top_n 처리 독립 확인.
+    qwen-*/glm-* 이름만으로 정의되지 않은 빈 비동기 URL을 선택하던 오류 수정.
+    비동기 URL이 명시되지 않은 OpenAI 호환 모델은 설정된 chat/completions를 사용.
+    비스트리밍과 스트리밍 회귀 검사 통과. 명시된 비동기 공급자 경로는 유지.
+    models/ingestion task/service 전체 단위 검사 통과(14.605초/5.781초/11.214초).
+    추가 스트리밍 포함 집중 검사 통과(0.117초).
+    로컬 HTTP fixture를 사용했으며 사내 모델 실제 추론 성공으로 간주하지 않음.
+    해시 고정 패치 104개 및 오버레이 66개가 작업본과 완전히 동일하게 재현됨.
+    E의 기존 색인 보존 전환 점검 및 F의 새 바이너리/이미지/실행 검증은 아직 남아 있음.
+
+  D Go 개인 OCR 이미지/Compose 연결 반영:
+    현재 104개 패치/66개 오버레이 상태로 build.sh --go 빌드 성공.
+    CPU DeepDOC 이미지 lig/ocr-client-deepdoc:v1.0.0-lig.20261123 생성(약 1.21GB).
+    VL용 Go 실행기 lig/ocr-client-runner:v1.0.0-lig.20261123 생성(약 1.11GB).
+    공통 바이너리 SHA-256: 9e7e267c538dcc15138abb8169d836b41a057594de4af0c8d26dcf39c635eec1.
+    비관리자 10001:10001, 읽기 전용 root/state, 권한 상승 금지, capability 제거.
+    DeepDOC 모델 폴더 권한 문제를 실제 이미지 검사에서 발견하여 수정.
+    det/rec/layout/tsr.ort와 ocr.res 모두 비관리자로 읽고 원본 빌드 입력 해시와 일치.
+    개인 OCR 새 생성기는 구형 Python 클라이언트 Compose를 읽지 않음.
+    새 배포에는 deepdoc-cpu와 paddleocr-vl 두 구성만 생성하며 GPU DeepDOC 제외.
+    PC 인바운드 포트, 장치 인증서/토큰 생성, 수동 register 서비스, Keyring 설정 없음.
+    사용자 API 키 파일 한 개/서버 CA/client.json과 자동 작업 가져오기로 구성.
+    실제 DNS는 기본 그대로 사용하고, DNS가 없을 때만 별도 compose.hosts.yaml로
+    컨테이너 내부 이름 매핑. 기본 127.0.0.1 강제 덮어쓰기나 호스트 hosts 수정 없음.
+    VL의 VLM에만 gpus: all, 전처리와 Go 실행기에는 GPU 노출 없음.
+    CPU/RAM 컨테이너 상한 없음. pull_policy: never 및 오프라인 모델 사용.
+    실제 Docker Compose config로 CPU 기본/VL+DNS override 모두 검증 성공.
+    실제 비관리자 이미지의 HTTPS 연결/자체 CA 검증/3쪽 입력 가져오기/네이티브 144 DPI PNG
+    렌더링/모의 VL 응답 정규화/lease 포함 결과 제출 검사 통과.
+    잘못된 CA를 거부하며 키가 stdout/stderr에 노출되지 않음. 수신 포트와 자원 상한 없음 확인.
+    이미지 검사 3개 통과(4.915초), 배포 생성/검증기 검사 13개 통과(5.046초).
+    테스트용 컨테이너는 모두 정리. 기존 RAGFlow/모델 컨테이너는 변경하지 않음.
+  D VL 이미지 점검의 해석:
+    VLM은 PaddleOCR 3.6.0/PaddleX 3.6.1/vLLM 0.10.2/torch 2.8.0.
+    CPU 전처리는 PaddlePaddle 3.2.1이며 GPU 패키지 없음 확인.
+    모델 1.6 가중치·PP-DocLayoutV3 가중치·pipeline 이름·VLM URL/모델명 일치 확인.
+    vLLM 내장 지원 기준 0.11.1과 달리 현재 PaddleX 플러그인 extra가 vllm==0.10.2를 요구.
+    자체 모델 등록 경로가 있으므로 버전 숫자만으로 오류라고 단정하거나 무조건 교체하지 않음.
+    torch/vllm 플러그인 요구 버전 충족과 flash-attn/xformers 설치 메타데이터 확인.
+    VLM/CPU 전처리의 공식 기본 이미지 digest와 기존 이미지 계층/실행기 소스 해시 일치.
+    개발용 Dockerfile 기본 이미지 digest 고정 및 패키징 소스 해시 범위에 VL 소스 포함.
+    OCR-RUNTIMES.ko.txt에 실제 패키지/이미지 버전과 회사 게이트웨이의 별개 버전 기록.
+    이 점검은 모델 초기화/추론을 실행하지 않았으므로 실제 GPU 기동/인식 성공을 증명하지 않음.
+  D/F 배포 검증 관문 교체:
+    새 release.json은 20261123 서버/Go 클라이언트를 참조. 새 서버 이미지는 아직 미생성.
+    과거 TypeScript 보고서/과거 이미지 ID만 통과하면 반입하는 경로 제거.
+    artifacts.json의 현재 소스 전체 해시, 이미지 ID, 성공 검사 로그 SHA-256/실행 명령,
+    Go 바이너리와 CPU 가중치 해시가 일치해야 반입본 생성 가능.
+    필수 관문은 Go/프런트 타입/프런트 테스트/production 빌드/이미지 실행 검사.
+    소스·이미지·검사 로그 변경/실패·미검증을 거부하는 단위 검사 통과.
+    설명서와 클라이언트 Compose를 새 pull 방식에 맞춰 교체. 키/장치 인증서 절차 제거.
+    새 artifacts.json과 최종 반입본은 전체 작업 종료 후 생성한다. 과거 이미지로 임시 반입하지 않음.
+
+  B 공통 암호화 키 자동 준비와 다중 컨테이너 키 불일치 조치:
+    server.GetOrCreateKey의 SetNX 경쟁 이후 읽기 실패/빈 값일 때 임시 로컬 키를
+    성공으로 반환하던 오류 수정. 공유 저장소에서 확인된 키만 사용하며 불확실하면 오류 반환.
+    32개 동시 호출 및 새 프로세스 모의 재시작에서 공통 키 1회 생성·동일 값·만료 없음 확인.
+    문서 키가 명시되지 않으면 RAGFlow 공통 키를 사용. 공통 키도 없으면 기존 서버 경로가
+    Kvrocks에 원자적으로 자동 생성·영구 저장. API/admin/worker가 같은 저장소를 공유.
+    명시된 문서 키/이전 키 목록/이전 PDF 키는 그대로 우선 적용. 잘못된 명시 키는 다른 키로
+    대체하지 않음. 공통 저장소 장애 시 새 임시 키를 만들지 않으며 취소도 정상 전파.
+    Kubernetes의 두 키와 기존 키 이력 환경변수는 optional Secret 참조로 전환.
+    새 설치용 Secret 예제에서 수동 키 생성 항목 제거. 기존 키를 넣으면 보존·전달됨.
+    Kvrocks는 키 보관소이므로 임의 초기화하지 않고 암호화 비밀번호 DB와 함께 백업해야 함을 명시.
+    실제 Kvrocks 컨테이너 재시작에 대한 키 지속성 검증은 F에서 남아 있음.
+  B 기존 설정 안의 PDF 비밀번호 전환:
+    기존 parser_config의 암호를 읽으면 문서 ID에 결합된 v4 전용 저장소로 재암호화.
+    문서 행을 잠그고 저장소를 다시 확인하여 다른 작업자의 전환/비밀번호 삭제를 덮어쓰지 않음.
+    JSON_REMOVE/jsonb 필드 연산으로 암호 필드만 제거하고 전체 설정을 오래된 복사본으로 대체하지 않음.
+    저장/삭제도 문서 행 잠금·전용 저장소 갱신·이전 필드 제거를 같은 트랜잭션으로 수행.
+    정리 실패 시 암호 전환 전체 롤백, 원래 암호 보존, 재시도 성공 검사 통과.
+    명시적 삭제는 읽을 수 없는 이전 암호도 제거하며 tombstone이 오래된 설정 쓰기의 부활을 방지.
+    SQLite 단위/race 검사 및 실제 MySQL의 16개 동시 작업자 전환 검사 통과(0.083초).
+    MySQL 테스트는 네트워크/스토리지가 격리된 일회성 tmpfs DB만 사용하고 종료·정리.
+  B PDF 업로드 사전 검사 API 연결:
+    업로드에서 이미 읽은 원본을 PDFium으로 열어 readable/password_required/invalid_pdf를 구분.
+    취소/네이티브 미제공은 inspection_unavailable. OCR 모델·렌더링·암호 제거를 실행하지 않음.
+    원본은 변경하지 않고 업로드 응답에만 pdf_status를 포함. 데이터셋/문서 설정에 암호를 넣지 않음.
+    일반/RC4/AES/R5/R6/한국어 암호/권한 제한/손상/취소 PDF 검사 및 API 응답 유지 검사 통과.
+    UI에서 이 응답을 사용한 자동 암호 입력과 파싱 보류 연결은 아직 남아 있음.
+  B/F 검사와 발견 사항:
+    documentsecret/server/ingestion component/document service/handler 전체 검사 통과
+    (0.080초/0.016초/18.236초/7.105초/3.446초). 배포 검사 13개 통과.
+    마지막 runtime 취소 보강 포함 documentsecret/server race 검사 통과(1.641초/1.034초).
+    문서 서비스 전체 검사에서 썸네일의 외부 테넌트 fixture도 실제로는 본인 생성자였음을 발견.
+    외부 데이터셋 생성자를 타인으로 명확히 설정해 분리 검증을 유지. 접근 제한 코드를 약화하지 않음.
+    해시 고정 패치 108개/오버레이 75개가 작업본과 동일하게 재현됨.
+    이 변경 이후 기존 D 단계 Go 바이너리/이미지는 다시 빌드해야 하며 아직 새 반입본은 없음.
+
+  B PDF 업로드 암호 입력 UI 연결:
+    pdf_status=password_required인 업로드는 문서별 암호 입력을 자동으로 표시.
+    일반 문서는 기존 자동 파싱을 진행하고, 암호 문서는 저장 전까지 파싱 보류.
+    저장 후에도 업로드 시 자동 파싱을 선택한 경우에만 시작하며 현재 모델 공백을 다시 확인.
+    나중에 입력/닫기는 해당 문서를 파싱하지 않고 다음 암호 문서로 진행.
+    비밀번호는 입력창/개별 서비스 요청에만 존재하며 upload mutation 변수/Query 캐시/브라우저 저장소에
+    넣지 않음. 문서/계정 변경 시 입력을 비우고, 실패 시 제출한 암호를 입력창에 남기지 않음.
+    저장 성공은 암호 보관 성공이며 실제 암호 검증은 파싱 단계임을 한국어/영어 설명에 명시.
+    계정·데이터셋 전환/언마운트 뒤 늦은 업로드/암호 응답을 무시하고 요청을 취소.
+    이중 성공 콜백/이전 문서 콜백으로 다른 문서의 파싱을 시작하지 않음.
+  B 부분 업로드 응답 오류 수정:
+    일부 파일 실패 시에도 성공 문서 ID와 pdf_status를 응답 data에 유지.
+    오류 메시지/오류 코드는 유지하고 raw/mapped 응답 모두 성공 자료를 돌려줌.
+    전부 실패한 경우 UI가 부분 성공으로 취급하여 업로드 창을 닫던 동작 수정.
+    기존 data 누락을 요구하던 테스트는 성공 문서 보존을 검증하도록 교체.
+    handler/document service 전체 검사 통과(4.394초/9.612초).
+  F 웹 세션과 모델 캐시 부분 안정화:
+    Axios 공통 요청에 웹 세션을 결합. 이전 세션의 늦은 200/401/오류 후처리 응답을
+    현재 사용자 데이터/모델 캐시/알림/로그아웃에 반영하지 않음.
+    암호 요청은 호출 시점의 세션을 명시하여 디스패치 전 계정이 바뀌면 전송 자체 취소.
+    별도 명시 API 자격증명은 웹 세션 소유권과 혼동하지 않아 정상 호출 유지.
+    사용자 구분 없이 localStorage에 남던 모델 목록 캐시를 현재 세션 메모리로 전환.
+    모델 변경 성공 시 응답 data가 없는 경우도 즉시 캐시 제거. 이전 영구 캐시는 읽지 않고 삭제.
+    캐시 입력의 원래 소유자를 명시하여 늦은 응답을 새 로그인 사용자에게 재귀속하지 않음.
+    사용하지 않는 isLlmListCached export 제거. 구형 요청 경로의 캐시 쓰기도 원래 요청 헤더에 결합.
+    암호/업로드/세션/모델 캐시 집중 검사 43개 통과(5개 suite, 6.269초), 전체 TypeScript 0오류.
+    새 코드의 oxlint/oxfmt 검사 통과. dataset/index.tsx의 기존 checkValue effect 의존성 경고는 별도
+    확인 항목이며 새 암호 기능에서 추가한 경고는 없음.
+    최종 캐시 변경까지 포함한 production Vite 빌드 성공(1분 37초).
+    pdfjs eval 및 1MB 초과 기존 문서 미리보기 청크 경고는 남아 있으며 실제 화면 성능과 별도 확인.
+    해시 고정 패치 115개/오버레이 78개가 작업본과 동일하게 재현됨.
+    전체 프런트 Jest 검사를 실행 중. 로그 .cache/recovery-all-ui-tests.log,
+    현재 프로세스 세션 47544를 이어서 확인해야 하며 새 실행을 중복 시작하지 않음.
+    실행 중 다음 4개 suite의 실패를 확인했으나 전체 실행은 아직 종료되지 않음:
+      pages/dataset/dataset/change-parser-dialog.test.tsx — latest-version prefill 설정 비교 불일치.
+      pages/dataset/components/metedata/hooks/__tests__/use-manage-values-modal.test.ts — Jest ESM 구문 처리.
+      pages/dataset/setting/index.test.tsx — 테스트 i18next 플러그인 undefined.
+      utils/__tests__/chat.test.ts — LaTeX 공백/이스케이프 기대값 불일치.
+    결과를 코드 회귀·테스트 환경·이전 가정으로 분류하여 조치하며 단순히 기대값만 바꾸지 않는다.
+
+프런트 전체 검사 후속 조치(2026-11-23):
+  최초 전체 실행은 197 suite 중 187 통과, 17개 항목 실패였으며 종료 후 열린 핸들이 남았다.
+  해당 완료 프로세스만 PID/명령줄을 대조 후 중지했다. 최초 실행을 정상 종료로 기록하지 않는다.
+  실패 10개 suite의 원인을 분리하여 다음을 조치했다.
+  - 실제 버그: 수식 마지막 문자가 영문이면 LaTeX 종료 구분자를 놓치는 오류,
+    이중 이스케이프 수식 명령의 과도한 백슬래시, 수식 경계 공백 처리.
+    정상 수식의 행 구분자와 수식 밖 원문은 보존하는 회귀 검사 추가.
+  - 실제 버그: 데이터셋 설정의 기존 문서 적용 확인창이 삭제용 공통창을 사용하여
+    처리 중 버튼 잠금/안전한 취소/Esc/기본 No 포커스가 동작하지 않았다.
+    공유 UI 원본은 변경하지 않고 전용 창에서 기존 primitive를 조합해 조치.
+  - 검증 공백: 보안 마크다운 테스트의 raw HTML 가짜 렌더러 제거.
+    실제 ReactMarkdown/rehypeRaw/HAST sanitizer/KaTeX를 실행하여 script/이벤트/
+    엔티티 우회/javascript URL 차단과 안전 HTML/수식 보존 확인.
+  - 테스트 환경: TS 타입을 제거한 뒤 Jest mock 호이스팅, import.meta 처리 일원화,
+    실제 Jest mock 구문만 호이스팅하여 일반 라이브러리의 block()을 오인하지 않도록 수정.
+    필요한 ESM 마크다운 의존성 변환, DOM Blob.arrayBuffer 테스트 전용 구현 추가.
+  - 오래된 기대값: DOCX 인용 위치 이동, 명시적 FunASR 주소(빈 초기값), 스위치 라벨
+    독립 클릭 동작 유지. 실제 Blob과 최신 pipeline version catalog를 테스트에 연결.
+  전체 재검사: 197 suite / 1,485 tests PASS, 150.036초, --detectOpenHandles로 정상 exit 0.
+  로그: F:/LIG-RAGFlow-Migration/v1.0.0/work/.cache/recovery-all-ui-tests2.log.
+  이어 개인 OCR의 누락된 장치 등록 해제 UI/DELETE service/mutation을 추가했다.
+  개인 계정 세션으로 요청을 고정하고 해당 계정의 장치 목록만 무효화한다.
+  실행 중 클라이언트는 재등록하므로 등록 해제 전 본인 OCR Compose 중지를 명확히 안내한다.
+  추가 개인 OCR UI 9개 검사 PASS(1.915초). 전체 TypeScript/변경 파일 lint PASS.
+  패치 130개/overlay 78개의 작업본 재현 확인. .cjs도 반입 소스 해시 목록에 포함.
+  최신 production 빌드는 recovery-ui-production2.log에서 실행 결과를 이어 확인해야 한다.
+  위 전체 검사 이후 OCR UI가 추가되었으므로 최종 전체 프런트 검사는 한 번 더 실행한다.
+
+다음 작업: 실제 UI/업로드 흐름을 별도 환경에서 검증한다.
+요청 경로 통합 후속 조치(2026-11-23):
+  utils/request.ts(umi-request)와 구형 registerServer 구현을 삭제하고 Axios 공통 경로로 통합.
+  사용하지 않는 umi-request 의존성도 제거하고 package-lock을 오프라인으로 재생성.
+  registerNextServer는 GET/HEAD query와 write body를 구분하며 Blob/처리된 오류 코드 기본값 유지.
+  파일/폴더/키 경로 ID는 명시적으로 인코딩. 파일-데이터셋 연결은 service 계층으로 이동.
+  MCP/팀/모델/문서 등의 direct POST/PATCH/PUT에 남아 있던 Umi식 data 이중 포장을 제거.
+  로그인 및 첨부 다운로드 헤더는 Axios headers 계약 사용. 로그인 자격 저장 후 언어 설정 요청.
+  이미지/영상/텍스트/PPT 미리보기는 요청 취소/실패 시 로딩이 남거나 늦은 결과로 덮어쓰지 않도록 보강.
+  구형 호출 경로/umi-request import 잔여 0개. 파일 다운로드의 계정 전환 응답도 공통 세션 차단 적용.
+  요청 계약 검사 6개 및 세션/예외 코드/다운로드 검사 보강.
+  전체 재검사: 198 suite / 1,497 tests PASS, 175.587초, exit 0.
+  로그: .cache/recovery-all-ui-tests3.log. TypeScript 0오류, production Vite 빌드 1분 30초 성공.
+  이후 실제 중첩 HTML form 문제도 확인하여 자동 저장 operator는 field group으로 렌더링하고,
+  명시적 실행 onSubmit을 갖는 operator만 실제 form을 사용하도록 owning FormWrapper에서 수정.
+  공통 확인창의 p 안 div 중첩도 asChild 조합으로 해소, 닫기 버튼에 접근 가능한 이름 추가.
+  관련 파서/설정/form 집중 검사 22개 통과(4.793초), TypeScript 0오류.
+  위 마지막 form 수정 이후 최종 전체 검사/production 빌드는 다시 확인해야 한다.
+  패치 재현기는 원본 해시 확인 후 명시적인 파일 삭제도 검증하여 구형 구현을 빈 shim 없이 제거.
+MCP 부분 업로드 처리도 성공 ID와 PDF 상태를 유지하는지 전체 회귀에서 확인해야 한다.
+개인 OCR 저장소 정리 후속 조치(C, 2026-11-23):
+  입력/결과 업로드 전에 lig_personal_ocr_object에 durable intent를 커밋한다.
+  object write/완료 CAS/정리는 job row lock으로 직렬화하여 업로드-삭제 경합을 방지한다.
+  저장 뒤 오류·DB CAS 실패·프로세스 종료로 결과 키 참조가 사라져도 다음 정리에서 회수 가능.
+  유효한 업로드 lease와 완료 결과는 유지하고, 만료 후보/삭제된 job/종료 작업만 정리한다.
+  삭제 실패 시 intent/job은 DB에 남겨 다음 pass에서 재시도. 문서 처리 크기나 수행 시간 제한은 추가하지 않음.
+  API lifecycle context에 연결된 1분 주기 정리 loop를 추가하고 shutdown 시 취소·대기한다.
+  한 pass의 100행/30초는 정리 batch만의 작업량이며 업로드·파싱·문서 크기 상한이 아니다.
+  새 장애 복구 검사 4개 포함 clientocr package PASS(0.221초).
+  -race clientocr 4.111초, ingestion/component 36.858초 PASS; API package 컴파일 PASS.
+  실제 MySQL 8.0.40: 동시 claim/no-op 갱신/완료 결과 보존/종료 intent 정리 PASS(0.150초).
+  테스트 DB는 network none + tmpfs + host mount/port 없음, 실행 종료 후 해당 임시 컨테이너만 제거됨.
+  로그: .cache/recovery-ocr-objects2.log, recovery-ocr-objects-race.log, recovery-ocr-objects-mysql.log.
+  해시 패치 171개/overlay 82개의 작업본 재현 PASS, release unit 13개 PASS(4.872초).
+  현재 서버/개인 OCR 이미지의 바이너리는 위 변경 이전 것이므로 아직 최종 반입본으로 사용하지 않는다.
+
+이어 E 기존 색인 보존 전환, F 실제 UI/사용자/팀/MCP/재시작 회귀 검증을 진행한다.
+개인 OCR UI의 장치 해제는 위 후속 조치로 추가됨. 실제 API 연결/계정 분리 통합 검증은 남아 있다.
+최종 서버·클라이언트 이미지는 위 수정 종료 후 다시 빌드하고 현재 근거로 패키징한다.
+
+F 실제 실행 검증 후속(2026-11-23):
+  별도 프로젝트 lig-v1-recovery-20261123, 별도 DB/객체/색인/큐 볼륨을 사용했다.
+  후보 서버/MCP 이미지로 실제 API/admin/worker/web/MCP와 저장 서비스를 실행했다.
+  mock-embedding은 해시 기반 응답이며 모델을 실행하지 않는다. OCR 결과도 공개 fixture로 대체했다.
+  운영 데이터/과거 마이그레이션 볼륨과 바탕화면 문서는 읽거나 변경하지 않았다.
+  Dockerfile의 공급자 catalog 누락을 수정하고 ner.json/synonym.json 자원도 포함했다.
+  빌드 context는 바이너리/dist/catalog/두 NLP 사전만 허용하며 state/인증정보/백업을 제외한다.
+  3계정/12동시 요청의 개인·팀·모델 조회, 공식/자체 MCP 및 재사용 세션 계정 전환 PASS.
+  공개 PDF 5개(일반/AES256/한국어 암호/권한 제한/2MiB 초과)를 Web→API로 업로드 PASS.
+  원본 SHA 보존, 비밀번호 쓰기 전용 API, 다른 계정 조회/설정 거부, 재시작 뒤 보존 PASS.
+  수동 문서 키 없이 공유 서버 키를 사용하고, 재기동 후 저장된 비밀번호로 실제 복호화 PASS.
+  DeepDOC/VL 선택 각각 공개 암호 PDF→개인 pull→실제 worker 청킹→가짜 임베딩→Infinity 색인 PASS.
+  다른 계정 입력 다운로드 거부, 중복 OCR 결과의 멱등 처리, 개인 검색 차단 PASS.
+  새 protocol 2 통합 검사는 test-pull-ingestion.mjs/test-recovery-documents.mjs/
+  test-recovery-search.mjs/test-settings-propagation.mjs/test-pull-offline.mjs에 있다.
+  구형 protocol 1 인증서/mock-ocr에 의존하던 검사 5개는 삭제·대체했다.
+  실제 API 저장→기존 문서에 적용→별도 worker가 새 VL 파서를 사용, 컨테이너 재시작 없이 PASS.
+  전체 재시작에서 테스트 Compose의 restart 정책 누락과 NGINX의 이전 API IP 고정을 발견했다.
+  restart 정책과 동적 upstream DNS 재조회로 수정했다. NGINX 1.31.3 구문 검사 PASS.
+  반입 Kubernetes NGINX도 표준 k3s CoreDNS/FQDN 재조회 사용, 다른 DNS/namespace 변경법 문서화.
+  수정 후 전체 컨테이너 동시 재시작→Web/API 준비→기존 검색→MCP 계정 분리 PASS.
+  fixture 2개 검색은 재시작 후 18~70ms였으며 실제 회사 모델/대량 부하 성능을 뜻하지 않는다.
+  브라우저에서 한국어 라이트 로그인/로그아웃, 데이터셋 목록·설정 저장/새로고침,
+  PDF 암호 창, 개인 OCR 기본값, 사내 OCR 공급자 옵션, 팀 멤버 안내를 확인했다.
+  영문·다크·390px에서도 단일 로그인 폼과 가로 넘침 없음 확인.
+  로그인 이중 flip form/청록 네온 잔여를 제거하고 관리자 로그인도 공통 브랜드 shell로 통합.
+  다크 로그인 제목의 흰 배경 대비 오류를 수정하고 흰 로고를 사용하도록 했다.
+  마지막 전체 프런트: 199 suite / 1,501 tests PASS(175.496초), 정상 exit 0.
+  TypeScript 0오류, production Vite 빌드 PASS(1분 30초).
+  해시 고정 패치 175개/overlay 82개/공통 브랜드 소스 작업본 재현 PASS.
+  동적 DNS 회귀 assert 포함 release unit 14개 PASS(3.552초).
+  추가 offline 통합: 유일 worker에서 PC 한 대가 꺼져 있어도 다른 엔진 색인 PASS.
+  대기 작업은 RUNNING 유지, 취소 뒤 재접속 claim에서 제외되고 STOPPED에 도달함을 확인했다.
+  취소 요청 직후 STOPPING 동안 설정 적용을 409로 거부하는 것은 의도한 동시성 보호다.
+  검사는 STOPPED를 기다린 뒤 새 설정 적용·재처리·검색을 확인하도록 구성했다.
+  취소 뒤 상태를 기다리지 않던 이전 검사 순서만 수정했고 이 보호 동작은 제거하지 않았다.
+  test-pull-offline / settings propagation / search 재실행 PASS.
+  현재 Go 전체 관련 재검사(build.sh의 native unit 검사 포함) 정상 exit 0:
+  clientocr/documentsecret/permission/models/ingestion component/API compile/PDFium PASS.
+  로그: .cache/recovery-current-go-regression.log. 무거운 모델 추론 없음.
+  로그: work/.cache/recovery-final-ui-tests.log, recovery-final-typecheck.log,
+  recovery-login-contrast-build2.log, recovery-pull-ingestion.log, recovery-restart-*.log,
+  recovery-settings-propagation.log. 테스트 상태/개인 API 키 파일은 반입하지 않는다.
+
+E 색인 전환 구현 전 소유 경로 검토:
+  dataset/update.go는 현재 모델 ID를 즉시 바꾸며 기존 벡터와 결합되지 않아 그대로 완료 처리할 수 없다.
+  실제 소유 경로는 dataset CRUD/search, chat_pipeline, chunk 편집, ingestion/task embedder,
+  knowledge compiler, nav/skill 인덱서 및 Infinity의 chunk store CRUD/search다.
+  별도 색인만 생성한 뒤 DB 모델 ID 하나를 바꾸는 구현은 불충분하다.
+  검색은 모델과 색인 세대를 같은 스냅샷으로 묶고, 이전 요청은 이전 색인을 계속 읽어야 한다.
+  진행 중인 문서 작업/수정/삭제가 새 색인 생성과 경합하면 유실되지 않게 revision과 전환을 조정한다.
+  새 색인 실패·재기동 시 기존 색인은 그대로 사용한다. 모든 청크의 새 벡터가 검증된 후
+  모델 ID와 활성 세대를 원자적으로 전환한다. 불완전한 색인을 활성화하거나 기존 자료를 삭제하지 않는다.
+  필수 추가 검사: 같은/다른 차원 전환, 변환 중 검색, 동시 청크 수정·삭제/작업 완료,
+  실패 후 재시작/중복 실행, 팀 권한/MCP/chat 경로, 이전 요청의 전환 경합, 신규 색인 검색 검증.
+  자동 색인 전환은 아직 완료되지 않았으며 최종 반입 게이트를 열지 않는다.
+  DNS 재조회 설정 근거: https://nginx.org/en/docs/http/ngx_http_upstream_module.html
+  검증된 기반 서버의 NGINX는 1.31.3이다. Kubernetes 실제 클러스터 실행은 이 PC의 Docker
+  격리 검사와 다르므로 YAML/unit 검사를 실제 k3s 재배포 성공으로 표시하지 않는다.
+
+모델 없는 이미지 실행 후속(2026-11-23):
+  공식 기반 이미지의 DeepDOC 가중치와 기존 dist를 제거한 파일 트리만 새 최종 이미지에 복사했다.
+  단순 삭제 레이어가 아니므로 이전 레이어에 가중치/옛 UI가 숨은 채 남는 방식이 아니다.
+  이 검사에서 개인 OCR 전용인데도 API/worker 시작 시 로컬 DeepDOC 등록을 강제하는 의존성을 발견했다.
+  owning deepdoc bootstrap에서 PDF page worker 설정과 로컬 모델 등록을 분리해 조치했다.
+  LIG_CLIENT_OCR_ONLY=true이면 모델 등록을 하지 않지만 PDF 페이지 동시 설정/유효성 검사는 유지한다.
+  서버 모델 디렉터리가 없어도 기동하는 단위 검사와 잘못된 페이지 설정 거부 검사 PASS.
+  실제 모델 없는 API/worker 기동, 공개 PDF 보존/복호화/개인 OCR→색인/검색/권한 검사 재통과.
+  /ragflow 아래 .ort 및 .safetensors 파일 없음 확인. CPU/GPU 추론을 서버에서 실행하지 않았다.
+  후보 서버 684,684,981바이트. 클라이언트도 웹 UI와 중복 서버 모델 사본을 제거했다.
+  runner 622,896,526바이트, DeepDOC 727,098,623바이트(필요한 5개 모델은 /models/deepdoc).
+  새 클라이언트 이미지 3개 검사 PASS(5.520초): 모델 해시/비특권 읽기, strict TLS 거부,
+  공개 3페이지 PDF의 네이티브 렌더링→가짜 VL→protocol 2 결과 제출. 실제 모델 추론 없음.
+  MCP 최종 태그를 v1.0.0-lig.20261123으로 일치시키고 현재 소스로 재빌드했다.
+  반입 게이트는 기존 빌드 검사 외 PDF/OCR/설정/계정/재시작/새 색인 전환 증거를 필수로 요구한다.
+  미완료인 shadow-reembedding 증거가 없으면 패키징을 통과시키지 않는다. release unit 14개 PASS(3.442초).
+  로그: recovery-server-model-free-tests.log, recovery-no-models-*.log,
+  recovery-current-client-images.log, recovery-final-mcp-build.log.
+
+읽기 성능·분리 후속(2026-11-23):
+  test-read-performance.py로 격리 스택의 3계정/12동시 클라이언트, 총 72회 읽기 검사 PASS.
+  데이터셋 24회 p50 16.2ms/p95 19.2ms, 모델 24회 p50 7.3ms/p95 9.2ms,
+  MCP 데이터셋 24회 p50 24.8ms/p95 31.5ms. 3계정의 개인·팀 범위와 모델 소유자도 함께 검증했다.
+  Docker exec 시작 비용이 아니라 컨테이너 간 실제 HTTP 시간을 측정했다.
+  소량 fixture 기준이며 실제 회사 모델·대규모 자료·사내 네트워크의 성능 보장이 아니다.
+
+E 기반 구현 진행(아직 자동 전환 기능 완성 아님):
+  knowledgebase에 index_generation(default 0, 외부 JSON 비노출) 필드를 추가했다.
+  model ID/tenant model ID/tenant/dataset/generation을 요청별 불변 snapshot으로 묶는다.
+  동시 agent 분기/다른 계정과 mutable map을 공유하지 않는다. 한 요청의 상충 모델 쌍은 거부한다.
+  Infinity의 생성·삽입·조회·일반/정규식 검색·수정·삭제·존재 확인·drop에 같은 snapshot을 전달한다.
+  기본 generation 0은 기존 테이블을 그대로 사용하고 skill/memory/다른 tenant store는 바꾸지 않는다.
+  실제 Infinity에서 같은 논리 chunk ID의 2차원/3차원 저장소가 독립적인지 검사 PASS(2.825초).
+  dataset 검색, chunk retrieval/get/list/add/update/switch/remove에 SQL 모델과 세대 binding을 연결했다.
+  새 binding 단위 검사 PASS; dataset package 4.350초/chunk 0.869초 PASS.
+  chunk helper 연결 후 chunk 전체 재검사도 0.774초 PASS.
+  확대 검사에서 발견한 과거 팀 멤버 편집 허용 기대값/비소유자 성공 fixture는 현재 read-only 정책에 맞춰
+  소유자/멤버 검사를 분리했다. 제품 권한을 완화하지 않았다. Wiki dirty fixture 테이블도 보완했다.
+  현재 해시 패치 183개/overlay 90개 작업본 재현 PASS.
+  남은 E: writer barrier/작업 대기·재개, durable build 상태/재기동·취소, 전체 청크 재임베딩,
+  검증 후 SQL 모델·활성 세대 원자 전환, chat/agent/background 경로 연결, UI 상태/오류/재시도,
+  기존 세대 정리·삭제 권한과 전체 회귀. 이 기능이 완료되기 전에는 새 반입본을 만들지 않는다.
+  개인 OCR 이미지는 E 기반 변경 전 바이너리다. 서버 후보는 아래 후속 검사에서 다시 빌드했다.
+  E 완료 후 전체 이미지의 Go 바이너리를 다시 일치시키고 검증한다.
+
+2026-11-24 후속:
+  사용자 확정: 기존 검색 유지, 임베딩 전환 중 쓰기 작업은 잠시 대기.
+  새 기반 바이너리/서버 이미지에서 --migrate 실행 정상 exit 0.
+  index_generation은 bigint unsigned NOT NULL DEFAULT 0으로 추가됐고 기존 8개 데이터셋은 모두 0.
+  마이그레이션 전후 knowledgebase 8 / document 7 / tenant_model 3 / user_tenant 6 행 수 동일.
+  기존 fixture 검색 통과. 이후 추가 업로드 fixture는 이 비교 뒤 생성한 별도 시험 자료다.
+  snapshot/Infinity -race 최신 검사 PASS(1.029초/1.148초), Go 바이너리 빌드 PASS.
+  로그: recovery-index-schema-migration.log, recovery-schema-before/after.txt,
+  recovery-index-snapshot-tests4.log, recovery-index-foundation-build2.log.
+  65MiB 파일 업로드·원본 검증 통과 후 129MiB로 확대했을 때 Go의 128MiB 숨은 기본 상한을 재현했다.
+  MAX_DOCUMENT_UPLOAD_SIZE/MAX_MULTIPART_CONTENT_LENGTH의 명시적 0을 업로드 상한 해제로 구현했다.
+  한 바이트 초과 확인에서 int64가 넘치지 않는 값으로 내부 reader에 전달한다.
+  JSON 요청의 0/음수는 계속 보호 기본값이며 파일 정책과 분리했다. 양수 업로드 설정도 유지한다.
+  회사 Kubernetes와 격리 API/admin/worker는 같은 업로드 0 정책을 사용하도록 구성했다.
+  common/router/document/file 전체 검사 PASS(0.153/0.067/5.963/0.716초).
+  새 서버로 129MiB(135,267,026바이트) 업로드·PDF 검사·원본 해시 검증 PASS(업로드 1.922초).
+  OCR/청킹은 실행하지 않았다. 대용량 시험 통과를 필수 반입 게이트에 추가했다.
+  이후 저장한 파서의 별도 worker 반영 및 기존 검색 재검사도 통과했다.
+  release unit 14개 PASS(4.233초), 해시 패치 184개/overlay 91개 작업본 재현 PASS.
+  로그: recovery-upload-128m-baseline.log(예상 거부), recovery-upload-129m-fixed.log,
+  recovery-unlimited-upload-tests.log, recovery-upload-policy-ingestion/search.log.
+  시험 Compose의 가입 설정 이름도 Go의 ENABLE_REGISTER로 맞췄다.
+  자동 임베딩 전환의 작업 대기·저장·재임베딩·전환·UI와 최종 산출물은 여전히 남아 있다.
+
+E 쓰기 barrier·영속 상태 후속(아직 자동 전환 기능 완성 아님):
+  lig_embedding_migration에 대상 모델/세대, 단계, 처리 커서, lease, 검증 digest를 저장한다.
+  활성 데이터셋에 하나의 전환만 허용하며 취소·실패한 세대 번호도 재사용하지 않는다.
+  미완성 색인 활성화·이전 worker 쓰기·검증 후 후보 변경을 거부한다.
+  SQL 모델/활성 세대와 완료 상태를 한 transaction에서 변경하고 실패 시 모두 rollback한다.
+  Infinity 쓰기는 데이터셋 SQL lock 안에서 실행되어 진행 중 쓰기와 전환이 교차하지 않는다.
+  읽기는 그 lock을 기다리지 않고 기존 요청의 불변 모델/색인 binding을 유지한다.
+  작업 시작도 같은 lock 순서로 admission을 검사한다. 전환 전에 실행 중이던 run만 마무리하고,
+  새 작업은 CREATED/SCHEDULED 상태를 유지한 채 worker 슬롯을 반환한다. 취소 후 재개 검사 PASS.
+  실행 작업의 모델 resolver가 전환된 DB 모델을 다시 읽지 않고 같은 snapshot을 사용한다.
+  모델 encoder와 한도·재시도 검사를 internal/embedding 한 경로로 옮겼다. 복제 구현 없음.
+  indexstate -race PASS 1.456초; 엔진 전체 패키지 검사 PASS.
+  admission/기존 작업 상태 검사는 service 1.960초, task 0.101초 PASS.
+  실제 격리 MySQL에서 no-op UPDATE, 진행 중 writer/전환 직렬화, 읽기 비차단,
+  8개 동시 claim 중 단일 소유권, 원자 전환·늦은 이전 모델 쓰기 거부 검사 -race PASS 1.114초.
+  이 검사는 별도 lig_test_index_20261124 DB만 사용했다. 회사 데이터/운영 DB 변경 없음.
+  공통 encoder 및 task 전체 검사 PASS(4.366초/1.238초). 무거운 모델 호출 없음.
+  해시 패치 199개/overlay 103개 작업본 재현 PASS.
+  로그: recovery-index-state-tests.log, recovery-index-guard-engine-tests.log,
+  recovery-index-admission-tests.log, recovery-index-mysql-tests3.log,
+  recovery-shared-encoder-tests2.log. MySQL 최초 fixture의 context 수명·반복 schema 설정을 수정한
+  앞선 실패 로그도 남겼으며 성공 결과로 대체 표시하지 않는다.
+  아직 남은 사항: 실제 재임베딩 runner, 설정 저장/API/UI/MCP 연결, chat/background binding,
+  모델·데이터셋 삭제와 이전 세대 정리, 재기동/취소/검색 유지 통합 검사, 최종 이미지·반입본.
+  현재 실행 중 서버 후보에는 이 새 admission/schema 변경을 아직 배포하지 않았다.
+
+E 실행기·UI·실제 색인 후속(2026-11-24, 전체 목표는 계속 진행 중):
+  worker에 durable 재임베딩 runner를 연결했다. 기존 청크를 128개 스트리밍 단위로 읽고
+  모델의 기존 배치·토큰·재시도 경로를 사용한다. OCR/청킹/LLM 요약을 다시 실행하지 않는다.
+  실패·손상 후보/빈 데이터셋·스트리밍 경계 검사 PASS(-race 2.729초).
+  저장된 fields="text" 형태를 실제 통합 검사에서 발견했다. 개별 schema 변환을 제거하고
+  기존 Tokenizer 생성자의 문자열/배열 처리를 그대로 공유했다. component 17.141초 PASS.
+  조회용 alias를 다시 저장하면 authors/position_int/tag_feas가 달라지는 것을 발견했다.
+  Infinity에 물리 필드 scan/copy를 추가하고 JSON Thrift 바이트 포맷도 정규화했다.
+  실제 Infinity에서 전체 물리 메타데이터를 유지한 2→3차원 복사 검사 PASS 2.667초.
+  최종 벡터 수/차원/유한값과 전체 메타데이터 digest를 확인하기 전에는 전환하지 않는다.
+  실제 API→worker→Infinity에서 기존 검색을 16회 유지하며 12차원으로 전환한 후,
+  8차원 모델로도 재전환 PASS. 다른 계정의 상태 조회·취소는 거부됐다.
+  공개 fixture의 결정적 HTTP 응답만 사용했다. 회사 모델 또는 실제 대형 모델 추론 아님.
+  설정 저장은 활성 모델을 즉시 바꾸지 않고 대상 모델의 전환 작업을 생성한다.
+  동일 저장은 idempotent, 다른 대상의 경합은 409, 관련 없는 메타데이터 저장은 허용한다.
+  상태 조회/소유자 취소 API를 추가했다. 팀 멤버는 공유 상태만 읽고 취소하지 못한다.
+  관련 dataset/handler/router 검사 PASS 4.756/2.818/0.071초; 권한/중복 저장 검사 PASS 0.335초.
+  UI에 기존 검색 유지/쓰기 대기/진행 청크 수/완료/실패/취소/재시도 설명을 추가했다.
+  현재 색인과 차원이 다르다는 이유로 모델 선택을 거부하던 UI 호출을 제거했다.
+  새 UI와 기존 설정 화면 검사 3 suites/18 tests PASS 7.467초, TypeScript 0오류.
+  LIG MCP에 전환 상태/취소 도구와 모델 변경 인자를 추가했다. 새 MCP 이미지 빌드는 진행 중이다.
+  모델/세대 binding은 indexstate 단일 모듈로 옮겨 API 검색·chat·agent·ingestion이 공유한다.
+  관련 service/dataset/chunk/agent/task/indexstate 검사 PASS(10.043/4.510/0.931/0.978/1.349/0.073초).
+  요청 전체의 SQL/객체 저장소 부작용을 보호하기 위한 자동 mutation lease도 보강 중이다.
+  문서 경로와 dataset별 변이 요청에 시작 admission을 연결했다. 이미 승인된 요청은 마무리하며
+  새 요청은 전환 중 409로 잠시 거부한다. 새 청킹 실행 admission은 별도로 대기·재개한다.
+  mutation drain/만료된 요청 재개 차단 -race PASS 1.656초. 관련 backend 회귀 검사 PASS.
+  이 추가 mutation schema/최근 chat binding은 현재 시험 이미지에 아직 반영하지 않았다.
+  남은 E: 데이터셋 전체 삭제·파일 경로 등 모든 mutation 경로의 경합 검증,
+  대상 모델 삭제/수정 fence, 이전/취소 후보 색인 정리, 재시작·취소·동시 요청 통합 확대,
+  MCP 실제 도구 호출, UI 실제 화면/전체 회귀·최종 재빌드 및 모든 반입 게이트.
+  로그: recovery-reembedding-runner-tests.log, recovery-reembedding-params-tests.log,
+  recovery-stored-copy-tests5.log, recovery-shadow-integration3.log, recovery-migration-api-tests.log,
+  recovery-migration-access-tests.log, recovery-migration-ui-typecheck3.log,
+  recovery-migration-ui-tests.log, recovery-shared-read-binding-tests.log,
+  recovery-mutation-admission-tests.log, recovery-api-mutation-race-tests.log.
+  실패 재현 로그도 보관한다. 일반 파일/DB를 먼저 변경하는 경합까지 확인하기 전 완료로 판단하지 않는다.
+
+E 삭제·요청 admission 후속:
+  dataset/documents의 SQL·원본 파일 변경 전 자동 mutation admission을 연결했다.
+  모든 수동 작업이 새 API 키를 받는 방식이 아니라 서버 내부의 만료/갱신 lease이다.
+  전환 전에 승인된 요청만 마무리하고 새 요청은 409, 실행기의 새 청킹은 대기 상태로 남긴다.
+  데이터셋 전체 삭제는 별도 deleting admission으로 설정 저장/새 실행기/다른 쓰기를 차단한다.
+  RUNNING/STOPPING 문서는 먼저 중지한 뒤 삭제해야 한다. 실행기와 삭제의 데이터 재생성 경합을 막는다.
+  Infinity의 현재/이전/취소 후보 세대를 모두 삭제하는 명시적 경로를 추가했다.
+  색인 삭제 실패를 무시하던 경로를 제거했고 빈 데이터셋도 색인을 정리한다.
+  요청된 데이터셋 삭제 시 ingestion task/log, pipeline log와 전환 기록도 함께 정리한다.
+  mutation 관련 backend 검사 PASS; 삭제 경합/모든 세대 대상 검사 -race PASS 1.802초.
+  dataset/Infinity/reembedding/router 후속 검사 PASS(4.456/0.094/0.176/0.051초).
+  새 MCP 후보 이미지 빌드 PASS: b55cd2c052d549f09a5547aefa6e93eb31b0cc3cb2a1935c2968c33bfe24bf4e.
+  위 후속은 아직 새 서버 이미지·실제 HTTP 삭제/파일 관리 경로 통합 검사 전이다.
+  파일 관리·대상 모델 변경/삭제·정상 전환 후 이전 세대의 안전한 회수는 이어서 검토한다.
+  로그: recovery-delete-generation-tests.log, recovery-delete-admission-race-tests.log,
+  recovery-migration-mcp-build.log. 전체 목표 완료나 최종 반입본 판정이 아니다.
+
+E 검증 확대:
+  실제 API/worker/Infinity에서 8→12→8→다른 8차원 모델 전환을 확인했다.
+  같은 차원이라도 모델 ID와 벡터를 새로 만들고 전환한다. building 중 취소·취소 재시도도 통과했다.
+  새 custom MCP 이미지로 상태/취소 도구를 실제 호출했고 개인 키 전달·타인 거부를 확인했다.
+  최근 UI 전체 검사 200 suites/1,505 tests PASS 143.335초. TypeScript 0오류.
+  oxlint는 exit 0이며 기존 upstream 경고가 남아 있다. 새 전환 관련 파일의 경고는 없었다.
+  production Vite 빌드 PASS 1분 20초. 기존 PDF.js eval/큰 번들 경고는 남아 있다.
+  이미지 반영 및 새 mutation HTTP 통합 검사는 아직 남아 있다.
+  로그: recovery-shadow-integration4.log, recovery-shadow-mcp.log,
+  recovery-migration-ui-typecheck4.log, recovery-migration-ui-lint.log,
+  recovery-migration-ui-all-tests.log, recovery-migration-ui-build.log.
+
+사용자 추가 확정(2026-11-24):
+  연결·운영 편의성을 최종 검증 항목에 포함한다. 서버는 Windows WSL 위 Kubernetes,
+  개인 OCR 클라이언트는 일반 Docker Compose 배포로 명확히 분리한다.
+  개인 API 키 1회 입력 외 장치별 토큰/인증서/키링, 클라이언트 인바운드 주소 등록을 요구하지 않는다.
+  HTTPS 서버 인증은 유지하며 자체 CA 환경만 공개 CA 파일 하나를 추가하도록 안내한다.
+  서버 YAML/클라이언트 Compose/한국어 README를 현재 구현과 일치시키고 연결 절차를 실제 검증한다.
+  전체 목표가 달성된 뒤에만 이 PC를 20분 후 종료하도록 예약하고 예약 사실과 취소 명령을 안내한다.
+  미완료 상태나 검증 실패 시 종료 예약하지 않는다. 반입본에 호스트 제어 스크립트는 추가하지 않는다.
+
+E 모델 설정·삭제 경합 보강(2026-11-24):
+  재임베딩 등록/전환은 대상 임베딩 모델 행을 잠그고 존재·활성 상태·모델 유형을 재검사한다.
+  모델/공급자 인스턴스 수정·삭제 경로는 같은 트랜잭션에서 현재 검색 모델과 활성 전환을 검사한다.
+  검색 중인 임베딩 모델의 삭제·비활성화·이름/차원 변경은 409로 거절하며 배치 튜닝은 허용한다.
+  활성 전환 중 공급자 endpoint/인증값 변경도 거절하여 한 후보 색인에 다른 모델이 섞이지 않게 한다.
+  실제 발견한 공급자 편집 회귀를 수정했다: model_info 생략은 기존 모델 유지,
+  명시적인 빈 목록은 삭제 요청이다. 인스턴스 수정+모델 변경 및 공급자 전체 삭제를
+  원자적으로 처리하여 실패했을 때 주소/인증정보만 일부 저장되거나 모델만 삭제되지 않는다.
+  chat 검색은 표시용 합성 이름보다 저장된 tenant model ID를 우선한다.
+  MinerU 마이그레이션 테스트가 PDF 헤더만 보내던 fixture를 유효한 1쪽 PDF로 교체했다.
+  실제 파서의 PDF 검증을 우회하거나 약화하지 않았다.
+  recovery-model-fence-tests4.log: dao/indexstate/reembedding/dataset/service 및 native 검사 PASS.
+  recovery-model-fence-mysql.log: 별도 MySQL fixture DB에서 활성 전환 보호 및
+  전환 전 repeatable-read snapshot에서도 전환 후 serving 모델 삭제 차단 PASS(0.631초).
+  221개 원본 해시 고정 패치, 129개 overlay 재현 검사 PASS.
+  추가 -race 및 Go 바이너리 빌드를 진행 중이다. 새 이미지 반영과 HTTP 통합 검사는 남아 있다.
+  파일 관리의 원본 삭제/이름 변경/commit 경로도 데이터셋 쓰기 대기와 일치하는지 후속 확인한다.
+  위 내용은 전체 완료 선언이 아니며 PC 종료를 예약하지 않는다.
+
+E 파일 관리 경로 및 새 이미지 통합 검증(2026-11-24):
+  파일 관리의 원본 삭제/폴더 삭제/이동/이름 변경은 연결된 전체 데이터셋을
+  먼저 인가·admission한 뒤 수행한다. 한 데이터셋만 전환 중이어도 원본 객체와
+  다른 연결 문서를 먼저 지우거나 이름 변경하지 않는다.
+  파일+연결 문서 이름 변경은 같은 SQL 트랜잭션으로 묶고 중간 실패 시 롤백한다.
+  공급자 HTTP DTO도 model_info 생략(유지)과 [] 명시(삭제)를 구분하도록 일치시켰다.
+  공개 API의 파일 mutation 대기는 400이 아닌 409로 전달한다.
+  recovery-model-fence-race.log: indexstate/dao/service -race PASS(2.439/17.086/139.580초).
+  recovery-file-mutation-race.log: file/handler/indexstate -race PASS(12.985/22.939/2.174초).
+  recovery-model-file-final-tests.log: service/file/handler/router/indexstate 및 native PASS.
+  recovery-model-file-final-build.log: 새 Go 서버·CLI 빌드 PASS.
+  새 격리 이미지 4bc65086073d07ef7efbdff509a85235278552bac99dd15e332fcb6ff7a742f7,
+  서버 바이너리 a924859d0ea0f39d260eea0f8fee5016c56346d9496d94d482ca6c96539df526.
+  API/admin/worker/web를 같은 이미지로 교체했으며 별도 테스트 DB만 --migrate했다.
+  원래 운영 볼륨은 수정/초기화하지 않았다. --help 실행 및 실제 컨테이너 바이너리 해시 일치 PASS.
+  recovery-shadow-integration5.log: 실제 API/worker/Infinity 8→12→8→다른8 전환,
+  모델 수정/삭제·공급자 주소 변경·문서/데이터셋/원본 파일 삭제·이름 변경 409,
+  검색 유지 및 원본 PDF 해시 유지 PASS. 모의 API는 해시 벡터만 생성했다.
+  recovery-model-file-multiuser.log: 3계정/12동시 요청, 개인·팀·모델·공식 MCP 범위 PASS.
+  recovery-model-file-mcp.log: 자체 MCP 전환 상태/취소·타 계정 거부 PASS.
+  해시 고정 226개 패치/132개 overlay 재현 검사 PASS.
+  130개 청크의 실제 worker 부분 checkpoint 후 stop/start 복구 검사는 진행 중이다.
+  전체 목표 완료/최종 번들/PC 종료 예약은 아직 아니다.
+
+F 현재 후보 이미지와 복구 검증 갱신(2026-11-24):
+  recovery-shadow-restart.log: 130개 청크의 실제 API/Infinity 검사에서 128개 checkpoint에
+  worker를 중지·시작했다. 임대를 정상 인계하여 130개 검증·전환을 완료했고,
+  복구 중 92회 검색이 성공했다(재시작 후 69초, 모의 해시 벡터만 사용).
+  현재 서버 후보 b21dd5eedd8e5be1d3dd96d9d5cce1663bd2ceca4e0f3f16579d384becf3e539로
+  API/admin/worker/web를 일치시켰다. 변경은 전환 상태의 내부 ID를 모델/인스턴스 이름으로
+  표시하는 UI 수정이며 Go 바이너리는 위 a924859d...와 동일하다.
+  recovery-migration-label-ui-tests2.log: 해당 UI 6개 검사 PASS. 최초 tests.log는
+  잘못된 상대 복사 경로로 이전 4개 검사만 실행된 기록이므로 새 변경의 근거로 쓰지 않는다.
+  TypeScript 0오류, 변경 파일 oxlint/oxfmt PASS, Vite production build PASS 1분25초.
+  브라우저에서 로그인·홈·130개 청크 목록·모델 전환 완료 상태를 확인했다.
+  이름 표시 수정 후의 최종 시각 검사는 추가 확인 대상이다.
+  최신 개인 runner 후보 8f3592bc8679b1805498cec535ad1440813f0c0a528869e7ffb04e2751ad672b,
+  DeepDOC 후보 93ac35b504d5964710c31d0d96095882490065b452e784833f6cb3fafc0ed315.
+  두 클라이언트와 서버의 Go 바이너리 해시가 일치한다. 비root UID10001,
+  DeepDOC 자원 5개 해시·runner 모델 없음·클라이언트 웹 없음도 확인했다. 추론은 실행하지 않았다.
+  recovery-current-client-regression.log: OCR client/broker/문서 비밀/server client_only 및 native PASS.
+  recovery-current-test-recovery-documents.log: 새 공개 PDF 5종·일반/한국어 암호·원본 해시·타인 거부 PASS.
+  recovery-current-test-large-upload.log: 135,267,026바이트 업로드/원본 다운로드 PASS(5,125ms, 파싱 안 함).
+  recovery-current-test-pull-ingestion.log: 두 엔진의 암호 PDF→pull OCR 계약→청킹/임베딩/색인 PASS.
+  recovery-current-test-settings-propagation.log: 저장한 parser를 별도 worker가 재시작 없이 적용 PASS.
+  recovery-current-test-recovery-search.log: 개인 검색/암호 상태 유지 PASS(51/19ms, 소형 fixture).
+  recovery-label-restart-documents.log: 최신 UI 이미지 재기동 뒤 5개 원본·암호 상태 보존 PASS.
+  클라이언트 Compose 프로젝트 이름을 엔진별로 분리해 서로 실행기를 교체하지 않도록 했다.
+  recovery-current-release-tests2.log: 배포 생성·게이트·분리 검사 15개 PASS(5.116초).
+  README에 전환 중 409/재시도·모델 보호·checkpoint 인계·저장소 추가 사용을 명시했다.
+  이전/취소 색인은 진행 중 검색 안전을 위해 즉시 지우지 않고 데이터셋 삭제 시 모두 정리한다.
+  별도 자동 보존기간 정책은 없음을 문서에 명확히 기록했다.
+  recovery-ui-final-all-tests.log: 최신 UI 전체 200 suites/1,507 tests PASS(139.06초).
+  다음 남은 검증: 최종 UI 시각 확인,
+  모델 변경/삭제와 enqueue/cutover의 실제 동시 MySQL 경합, 전체 A–F 인수표 대조.
+  이후 현재 로그·파일 해시·이미지 ID로 artifacts.json을 만들고 새 반입본을 작성한다.
+  최종 태그/반입본은 아직 갱신하지 않았다. 기존 정상 반입본·운영 데이터는 보존했다.
+  전체 목표는 진행 중이며 PC 종료 예약은 하지 않았다.
+
+F 최종 검증 및 반입본 봉인 단계(2026-11-24):
+  실제 MySQL 모델 삭제/변경과 enqueue/cutover 경합에서 교착을 재현하고 NOWAIT로
+  충돌을 명시적 409로 반환하도록 수정했다. -race 3회/48개 조정된 경합 사례 PASS.
+  개인 실행기의 등록 해제/인증 오류가 Docker unless-stopped로 재등록되는 문제를
+  수정했다. 자원을 닫고 restart_required에서 명시적 재시작을 기다린다.
+  실제 Docker HTTPS 401 검사에서 RestartCount=0, 키 미노출, 모델 미적재 PASS.
+  최종 UI 200 suites/1,507 tests, TypeScript, lint, production build PASS.
+  1440/1280/390px·한국어/영어·라이트/다크에서 전환 모델명과 가로 넘침을 확인했다.
+  최종 이미지 eabd580fa8a7df5b70a9cc489172448cf917040f2ec73cd9f08b53a518bd0450에서
+  3계정/12동시 호출·PDF 5종·129MiB 원본 해시·검색·개인 OCR 계약·설정 전파·
+  새 색인 전환·자체 MCP 상태/취소를 다시 검증했다. 실제 무거운 추론은 하지 않았다.
+  Go 바이너리 SHA256=79ad422d5332f9e8a28c1f4e9d3cfe596f67786b7fcdbc15082e0d82ef6d430d.
+  고정 패치 226개/overlay 134개 및 그 외 공식 파일 5,693개 무변경 검사 PASS.
+  버전 v1.0.0-lig.20261124로 이전 정상 태그와 구분한다. 서버·DeepDOC CPU·VL을
+  분리하고 구형 DeepDOC GPU 메일 항목을 제거했다. 산출물은 artifacts.json과 출력
+  manifest의 검증된 이미지 ID/소스/로그 해시를 기준으로 봉인한다.
+  검증 범위·잔여 회사 현장 인수 항목은 LIG-Release/RECOVERY-RESULT.ko.md에 명시했다.
+  PC 종료 조건은 일부 테스트가 아니라 전체 목표와 산출물 검증 완료 후 20분이다.
+
+완료 판정: 위 전체 요구사항에 대해 코드·실행 결과·테스트·배포 산출물의 근거가
+있는지 항목별 점검한다. 과거 611개 테스트나 과거 데이터 복원 보고서를 새 기능의
+완료 근거로 재사용하지 않는다. 회사에서만 확인할 수 있는 항목은 명확히 표시한다.

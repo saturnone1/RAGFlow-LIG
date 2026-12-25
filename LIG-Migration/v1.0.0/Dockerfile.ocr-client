@@ -1,0 +1,23 @@
+FROM infiniflow/ragflow:v1.0.0@sha256:ed8dff41a7530ed8fb037fe7479a7c535429d42fa8d00aec28b54bcbc056934d AS runtime
+# 클라이언트에는 웹 UI와 사용하지 않는 서버 모델 사본을 반입하지 않습니다.
+RUN ["rm", "-r", "--", "/ragflow/internal/rag/res/deepdoc", "/ragflow/web"]
+COPY --chmod=755 bin/ragflow_server /ragflow/bin/ragflow_server
+
+FROM scratch AS runner
+COPY --from=runtime / /
+WORKDIR /tmp
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+USER 10001:10001
+# 사용자 PC의 인바운드 포트·장치 인증서·토큰 생성 없이 서버에서 작업을 가져옵니다.
+ENTRYPOINT ["/ragflow/bin/ragflow_server"]
+CMD ["--personal-ocr", "--config", "/state/client.json"]
+
+FROM runner AS deepdoc
+USER 0
+COPY --chmod=644 deps/huggingface.co/InfiniFlow/deepdoc/det.ort /models/deepdoc/det.ort
+COPY --chmod=644 deps/huggingface.co/InfiniFlow/deepdoc/rec.ort /models/deepdoc/rec.ort
+COPY --chmod=644 deps/huggingface.co/InfiniFlow/deepdoc/layout.ort /models/deepdoc/layout.ort
+COPY --chmod=644 deps/huggingface.co/InfiniFlow/deepdoc/tsr.ort /models/deepdoc/tsr.ort
+COPY --chmod=644 deps/huggingface.co/InfiniFlow/deepdoc/ocr.res /models/deepdoc/ocr.res
+RUN ["chmod", "0755", "/models", "/models/deepdoc"]
+USER 10001:10001

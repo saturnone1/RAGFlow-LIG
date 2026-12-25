@@ -1,0 +1,3435 @@
+{
+  "version": "v0.27.2",
+  "files": {
+    "admin/server/admin_server.py": {
+      "source_sha256": "8f8c098a22dbddcf3c0583b6707cf52e640bc172859000de22b20df128850af9",
+      "output_sha256": "1182063105d964a4c5fb21b087bc4d76c5ad964895980ffd45643f32afcfc335",
+      "edits": [
+        {
+          "start": 57,
+          "end": 58,
+          "lines": [
+            "    max_content_length = int(os.environ.get(\"MAX_CONTENT_LENGTH\", \"0\"))\n",
+            "    app.config[\"MAX_CONTENT_LENGTH\"] = max_content_length or None\n"
+          ]
+        }
+      ]
+    },
+    "api/apps/__init__.py": {
+      "source_sha256": "a69fbdf8fd18cedde60fcd0245e558ebef8198039aad532576d28a7f7726ba27",
+      "output_sha256": "fef819f156076300dec216e07b3bcb7b0762b8c3f3026e948984fae1d0a7dd96",
+      "edits": [
+        {
+          "start": 73,
+          "end": 74,
+          "lines": [
+            "body_timeout = int(os.environ.get(\"QUART_BODY_TIMEOUT\", \"0\"))\n",
+            "app.config[\"BODY_TIMEOUT\"] = body_timeout or None\n"
+          ]
+        },
+        {
+          "start": 80,
+          "end": 81,
+          "lines": [
+            "max_content_length = int(os.environ.get(\"MAX_CONTENT_LENGTH\", \"0\"))\n",
+            "app.config[\"MAX_CONTENT_LENGTH\"] = max_content_length or None\n"
+          ]
+        },
+        {
+          "start": 207,
+          "end": 208,
+          "lines": [
+            "            if auth_token.count(\".\") == 2:\n",
+            "                logging.warning(f\"load_user from jwt got exception {e_jwt}\")\n",
+            "            else:\n",
+            "                logging.debug(\"Bearer credential is not a JWT; trying API token authentication\")\n"
+          ]
+        },
+        {
+          "start": 377,
+          "end": 377,
+          "lines": [
+            "from lig_runtime.client_ocr import register_routes as register_client_ocr_routes\n",
+            "\n",
+            "register_client_ocr_routes(app)\n",
+            "\n"
+          ]
+        }
+      ]
+    },
+    "api/apps/restful_apis/chunk_api.py": {
+      "source_sha256": "baae73486b9b807984554a162961ab8e344a6efcde3da42017596fd3a7057e26",
+      "output_sha256": "3f3517625c7d04b27af6be398d4601d34260cd994e98217867449fbf4695943d",
+      "edits": [
+        {
+          "start": 20,
+          "end": 20,
+          "lines": [
+            "\n",
+            "from lig_runtime.document_password import sanitize_document_response\n"
+          ]
+        },
+        {
+          "start": 58,
+          "end": 58,
+          "lines": [
+            "from rag.utils.redis_conn import REDIS_CONN\n",
+            "from lig_runtime.dataset_mutation import serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 141,
+          "end": 142,
+          "lines": [
+            "    return sanitize_document_response(renamed_doc)\n"
+          ]
+        },
+        {
+          "start": 200,
+          "end": 200,
+          "lines": [
+            "@manager.route(\"/datasets/<dataset_id>/embedding-transition\", methods=[\"DELETE\"])  # noqa: F821\n",
+            "@login_required\n",
+            "@add_tenant_id_to_kwargs\n",
+            "async def cancel_embedding_transition(tenant_id, dataset_id):\n",
+            "    import copy\n",
+            "    from api.db.db_models import DB, Knowledgebase\n",
+            "\n",
+            "    original = Knowledgebase.get_or_none(id=dataset_id)\n",
+            "    if not original or original.tenant_id != tenant_id:\n",
+            "        return get_error_data_result(message=\"Only the dataset owner can cancel its embedding transition.\")\n",
+            "    pending = (original.parser_config or {}).get(\"_lig_embedding_transition\")\n",
+            "    if not pending:\n",
+            "        return get_result(data={\"status\": \"inactive\"})\n",
+            "    if not REDIS_CONN.set(f\"lig:embedding-cancel:{dataset_id}:{pending['job']}\", \"1\"):\n",
+            "        return get_error_data_result(message=\"Could not deliver the cancellation signal. Retry shortly.\")\n",
+            "    with DB.atomic():\n",
+            "        kb = Knowledgebase.select().where(Knowledgebase.id == dataset_id).for_update().first()\n",
+            "        if not kb or kb.tenant_id != tenant_id:\n",
+            "            return get_error_data_result(message=\"Only the dataset owner can cancel its embedding transition.\")\n",
+            "        config = copy.deepcopy(kb.parser_config or {})\n",
+            "        transition = config.get(\"_lig_embedding_transition\")\n",
+            "        if not transition or transition.get(\"job\") != pending[\"job\"]:\n",
+            "            return get_result(data={\"status\": \"inactive\"})\n",
+            "        transition[\"phase\"] = \"canceling\"\n",
+            "        Knowledgebase.update(parser_config=config).where(Knowledgebase.id == dataset_id).execute()\n",
+            "    return get_result(data={\"status\": \"canceling\"})\n",
+            "\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 203,
+          "end": 203,
+          "lines": [
+            "@serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 212,
+          "end": 212,
+          "lines": [
+            "    if (kb.parser_config or {}).get(\"_lig_embedding_transition\", {}).get(\"phase\") in {\"copying\", \"canceling\"}:\n",
+            "        return get_error_data_result(message=\"Embedding index transition is copying chunks. Existing search remains available; retry parsing after activation.\")\n"
+          ]
+        },
+        {
+          "start": 280,
+          "end": 280,
+          "lines": [
+            "@serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 1025,
+          "end": 1025,
+          "lines": [
+            "@serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 1081,
+          "end": 1081,
+          "lines": [
+            "@serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 1182,
+          "end": 1182,
+          "lines": [
+            "@serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 1235,
+          "end": 1235,
+          "lines": [
+            "@serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 1325,
+          "end": 1325,
+          "lines": [
+            "@serialize_dataset_mutation\n"
+          ]
+        }
+      ]
+    },
+    "api/apps/restful_apis/document_api.py": {
+      "source_sha256": "06364bf4f07dd070ebf0ddac610dc44b52013269a14c314549f0cef2fbc3d4b7",
+      "output_sha256": "bc6a1364180b915253eefa84323a5124a6283768e186c032b0497fef919b28db",
+      "edits": [
+        {
+          "start": 22,
+          "end": 22,
+          "lines": [
+            "\n",
+            "from lig_runtime.document_compatibility import DocumentCompatibilityError, validate_parser_compatibility\n",
+            "from lig_runtime.document_password import (\n",
+            "    DocumentPasswordError,\n",
+            "    normalize_document_password_for_binary,\n",
+            "    sanitize_document_response,\n",
+            "    secure_parser_config,\n",
+            ")\n"
+          ]
+        },
+        {
+          "start": 73,
+          "end": 73,
+          "lines": [
+            "from lig_runtime.dataset_mutation import serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 186,
+          "end": 186,
+          "lines": [
+            "@serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 267,
+          "end": 267,
+          "lines": [
+            "    effective_pipeline_id = req.get(\"pipeline_id\", doc.pipeline_id)\n",
+            "    if not effective_pipeline_id and any(field in req for field in (\"name\", \"chunk_method\", \"parser_id\")):\n",
+            "        try:\n",
+            "            validate_parser_compatibility(\n",
+            "                req.get(\"name\", doc.name),\n",
+            "                req.get(\"chunk_method\") or req.get(\"parser_id\") or doc.parser_id,\n",
+            "            )\n",
+            "        except DocumentCompatibilityError as exc:\n",
+            "            return get_error_data_result(message=str(exc), code=RetCode.ARGUMENT_ERROR)\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 281,
+          "end": 281,
+          "lines": [
+            "    parser_config_template_group_changed = False\n",
+            "    document_password_changed = False\n"
+          ]
+        },
+        {
+          "start": 285,
+          "end": 286,
+          "lines": [
+            "        old_parser_config = dict(doc.parser_config or {})\n",
+            "        req[\"parser_config\"].update(update_doc_req.parser_config.ext)\n",
+            "        try:\n",
+            "            req[\"parser_config\"], document_password_changed = secure_parser_config(\n",
+            "                req[\"parser_config\"], doc.name\n",
+            "            )\n",
+            "            if document_password_changed:\n",
+            "                bucket, storage_name = File2DocumentService.get_storage_address(doc_id=doc.id)\n",
+            "                binary = await thread_pool_exec(settings.STORAGE_IMPL.get, bucket, storage_name)\n",
+            "                req[\"parser_config\"] = normalize_document_password_for_binary(\n",
+            "                    doc.name, binary, req[\"parser_config\"]\n",
+            "                )\n",
+            "                document_password_changed = req[\"parser_config\"] != old_parser_config\n",
+            "        except DocumentPasswordError as exc:\n",
+            "            return get_error_data_result(message=str(exc), code=RetCode.ARGUMENT_ERROR)\n",
+            "        parser_config_template_group_touched = _normalize_parser_config_compilation_template_group_ids(req[\"parser_config\"])\n",
+            "        parser_config_template_group_changed = parser_config_template_group_touched and _compilation_template_group_id_changed(old_parser_config, req[\"parser_config\"])\n"
+          ]
+        },
+        {
+          "start": 296,
+          "end": 296,
+          "lines": [
+            "            return error\n",
+            "        if (parser_config_template_group_changed or document_password_changed) and doc.parser_id.lower() == req[\"chunk_method\"].lower():\n",
+            "            if error := reset_document_for_reparse(doc, tenant_id):\n",
+            "                return error\n",
+            "    elif parser_config_template_group_changed or document_password_changed:\n",
+            "        if error := reset_document_for_reparse(doc, tenant_id):\n"
+          ]
+        },
+        {
+          "start": 361,
+          "end": 361,
+          "lines": [
+            "@serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 443,
+          "end": 443,
+          "lines": [
+            "@serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 681,
+          "end": 681,
+          "lines": [
+            "    document_passwords = None\n",
+            "    raw_document_passwords = form.get(\"document_passwords\")\n",
+            "    if raw_document_passwords:\n",
+            "        try:\n",
+            "            document_passwords = json.loads(raw_document_passwords)\n",
+            "        except (json.JSONDecodeError, TypeError):\n",
+            "            return get_error_data_result(message=\"document_passwords must be a JSON array.\", code=RetCode.ARGUMENT_ERROR)\n",
+            "        if not isinstance(document_passwords, list) or len(document_passwords) != len(file_objs) or any(password is not None and not isinstance(password, str) for password in document_passwords):\n",
+            "            return get_error_data_result(message=\"document_passwords must contain one string or null for each uploaded file.\", code=RetCode.ARGUMENT_ERROR)\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 688,
+          "end": 688,
+          "lines": [
+            "        document_passwords=document_passwords,\n"
+          ]
+        },
+        {
+          "start": 707,
+          "end": 708,
+          "lines": [
+            "        doc_data = [sanitize_document_response(strip_graphrag_raptor_config(doc)) for doc in files]\n"
+          ]
+        },
+        {
+          "start": 843,
+          "end": 843,
+          "lines": [
+            "    if str(request.args.get(\"summary\", \"false\")).lower() in {\"true\", \"1\"}:\n",
+            "        return get_json_result(data={\"total\": total, \"docs\": renamed_doc_list})\n"
+          ]
+        },
+        {
+          "start": 939,
+          "end": 940,
+          "lines": [
+            "        dataset_id, page, page_size, orderby, desc, keywords, run_status_converted, types, suffix, name=doc_name, doc_ids=doc_ids_filter, return_empty_metadata=return_empty_metadata,\n",
+            "        summary=str(q.get(\"summary\", \"false\")).lower() in {\"true\", \"1\"},\n"
+          ]
+        },
+        {
+          "start": 1131,
+          "end": 1131,
+          "lines": [
+            "@serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 1221,
+          "end": 1221,
+          "lines": [
+            "@serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 1290,
+          "end": 1291,
+          "lines": [
+            "    return get_result(data=sanitize_document_response(strip_graphrag_raptor_config(doc.to_dict())))\n"
+          ]
+        },
+        {
+          "start": 1339,
+          "end": 1339,
+          "lines": [
+            "@serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 1543,
+          "end": 1543,
+          "lines": [
+            "@serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 1663,
+          "end": 1663,
+          "lines": [
+            "@serialize_dataset_mutation\n"
+          ]
+        }
+      ]
+    },
+    "api/apps/restful_apis/tenant_api.py": {
+      "source_sha256": "298cf670dada74d95efe56ca005f2a48a968010d707ea43097e336efce58d05d",
+      "output_sha256": "331553e7b1af530b5ab0bc1f539c3636e34860766a37ce466b4f0894c32025b3",
+      "edits": [
+        {
+          "start": 15,
+          "end": 18,
+          "lines": [
+            "import hashlib\n"
+          ]
+        },
+        {
+          "start": 21,
+          "end": 22,
+          "lines": [
+            "from api.db.db_models import DB, UserTenant\n"
+          ]
+        },
+        {
+          "start": 30,
+          "end": 32,
+          "lines": []
+        },
+        {
+          "start": 35,
+          "end": 39,
+          "lines": []
+        },
+        {
+          "start": 71,
+          "end": 75,
+          "lines": [
+            "    member_email = req[\"email\"].strip()\n",
+            "    members = UserService.query(email=member_email, status=StatusEnum.VALID.value)\n",
+            "    if not members:\n",
+            "        return get_data_error_result(message=\"Registered active user not found.\")\n"
+          ]
+        },
+        {
+          "start": 76,
+          "end": 85,
+          "lines": [
+            "    member_id = members[0].id\n",
+            "    lock_digest = hashlib.sha256(f\"{tenant_id}:{member_id}\".encode()).hexdigest()\n",
+            "    with DB.lock(f\"team_member:{lock_digest[:52]}\", timeout=10):\n",
+            "        memberships = UserTenantService.query(user_id=member_id, tenant_id=tenant_id)\n",
+            "        if memberships:\n",
+            "            membership = memberships[0]\n",
+            "            if membership.role == UserTenantRole.NORMAL:\n",
+            "                return get_data_error_result(message=f\"{member_email} is already in the team.\")\n",
+            "            if membership.role == UserTenantRole.OWNER:\n",
+            "                return get_data_error_result(message=f\"{member_email} is the owner of the team.\")\n",
+            "            UserTenantService.filter_update(\n",
+            "                [UserTenant.tenant_id == tenant_id, UserTenant.user_id == member_id],\n",
+            "                {\n",
+            "                    \"role\": UserTenantRole.NORMAL,\n",
+            "                    \"status\": StatusEnum.VALID.value,\n",
+            "                    \"invited_by\": current_user.id,\n",
+            "                },\n",
+            "            )\n",
+            "        else:\n",
+            "            UserTenantService.save(\n",
+            "                id=get_uuid(),\n",
+            "                user_id=member_id,\n",
+            "                tenant_id=tenant_id,\n",
+            "                invited_by=current_user.id,\n",
+            "                role=UserTenantRole.NORMAL,\n",
+            "                status=StatusEnum.VALID.value,\n",
+            "            )\n"
+          ]
+        },
+        {
+          "start": 86,
+          "end": 130,
+          "lines": [
+            "    user = members[0].to_dict()\n"
+          ]
+        },
+        {
+          "start": 140,
+          "end": 140,
+          "lines": [
+            "    if user_id == tenant_id:\n",
+            "        return get_data_error_result(message=\"The team owner cannot be removed from their own team.\")\n"
+          ]
+        },
+        {
+          "start": 170,
+          "end": 170,
+          "lines": [
+            "        memberships = UserTenantService.query(tenant_id=tenant_id, user_id=current_user.id, status=StatusEnum.VALID.value)\n",
+            "        if not memberships or memberships[0].role == UserTenantRole.OWNER:\n",
+            "            return get_data_error_result(message=\"No pending team invitation for this user.\")\n",
+            "        if memberships[0].role == UserTenantRole.NORMAL:\n",
+            "            return get_json_result(data=True)\n"
+          ]
+        },
+        {
+          "start": 171,
+          "end": 172,
+          "lines": [
+            "            [UserTenant.tenant_id == tenant_id, UserTenant.user_id == current_user.id, UserTenant.role == UserTenantRole.INVITE],\n"
+          ]
+        }
+      ]
+    },
+    "api/apps/services/dataset_api_service.py": {
+      "source_sha256": "d4ecc852eb944da5357bc247fb48a8ed7d01ae0a317295d7c83d2df4ab30c239",
+      "output_sha256": "b33b95b5b9c7ae64f748f155053d771df2f14cb5b86f5b4cba16017986e9f857",
+      "edits": [
+        {
+          "start": 17,
+          "end": 17,
+          "lines": [
+            "from datetime import datetime\n"
+          ]
+        },
+        {
+          "start": 21,
+          "end": 22,
+          "lines": [
+            "from api.db.db_models import DB, Connector2Kb, Document, File, SyncLogs\n"
+          ]
+        },
+        {
+          "start": 28,
+          "end": 28,
+          "lines": [
+            "from api.db.services.common_service import retry_db_operation\n",
+            "from lig_runtime.document_password import preserve_document_password_state\n",
+            "from collections import defaultdict\n",
+            "import json\n"
+          ]
+        },
+        {
+          "start": 51,
+          "end": 51,
+          "lines": [
+            "from common.time_utils import current_timestamp, datetime_format\n"
+          ]
+        },
+        {
+          "start": 138,
+          "end": 138,
+          "lines": [
+            "    from lig_runtime.embedding_transition import preserve_index_state\n",
+            "\n",
+            "    embedding_ref = create_dict.get(\"embd_id\") or \"\"\n",
+            "    if re.fullmatch(r\"[0-9a-fA-F]{32}\", embedding_ref):\n",
+            "        create_dict[\"tenant_embd_id\"] = embedding_ref\n",
+            "    elif embedding_ref:\n",
+            "        create_dict[\"tenant_embd_id\"] = resolve_model_id(tenant_id, LLMType.EMBEDDING, embedding_ref)\n",
+            "    if create_dict.get(\"tenant_embd_id\"):\n",
+            "        create_dict[\"embd_id\"] = create_dict[\"tenant_embd_id\"]\n",
+            "    create_dict[\"parser_config\"] = preserve_index_state(create_dict.get(\"parser_config\") or {}, {})\n"
+          ]
+        },
+        {
+          "start": 207,
+          "end": 208,
+          "lines": [
+            "        FileService.filter_delete([File.source_type == FileSource.KNOWLEDGEBASE, File.type == \"folder\", File.name == kb.name, File.tenant_id == kb.tenant_id])\n"
+          ]
+        },
+        {
+          "start": 323,
+          "end": 323,
+          "lines": [
+            "    if kb.tenant_id != tenant_id:\n",
+            "        return False, \"Only the dataset owner can change dataset settings.\"\n"
+          ]
+        },
+        {
+          "start": 344,
+          "end": 345,
+          "lines": [
+            "    connectors = None\n"
+          ]
+        },
+        {
+          "start": 404,
+          "end": 405,
+          "lines": [
+            "    from lig_runtime.embedding_transition import stage_model_change\n",
+            "\n",
+            "    document_update = {}\n",
+            "    if \"parser_config\" in req:\n",
+            "        document_update[\"parser_config\"] = req[\"parser_config\"]\n",
+            "    if \"parser_id\" in req and req[\"parser_id\"]:\n",
+            "        document_update[\"parser_id\"] = req[\"parser_id\"]\n",
+            "    if \"pipeline_id\" in req:\n",
+            "        document_update[\"pipeline_id\"] = req[\"pipeline_id\"]\n",
+            "    # Commit the dataset and the document-owned parser settings together.\n",
+            "    # Workers therefore never observe a partially applied UI save.\n",
+            "    @retry_db_operation\n",
+            "    def persist_dataset_settings():\n",
+            "        dataset_update = dict(req)\n",
+            "        dataset_update[\"update_time\"] = current_timestamp()\n",
+            "        dataset_update[\"update_date\"] = datetime_format(datetime.now())\n",
+            "        with DB.atomic():\n",
+            "            current = KnowledgebaseService.model.select().where(KnowledgebaseService.model.id == kb.id).for_update().get()\n",
+            "            stage_model_change(dataset_update, current)\n",
+            "            if \"parser_config\" in document_update:\n",
+            "                document_update[\"parser_config\"] = {key: value for key, value in dataset_update[\"parser_config\"].items() if key not in (\"_lig_index_generation\", \"_lig_embedding_transition\")}\n",
+            "            updated = KnowledgebaseService.model.update(dataset_update).where(KnowledgebaseService.model.id == kb.id).execute()\n",
+            "            if updated and document_update:\n",
+            "                if \"parser_config\" not in document_update:\n",
+            "                    Document.update(document_update).where(Document.kb_id == kb.id).execute()\n",
+            "                else:\n",
+            "                    groups = defaultdict(list)\n",
+            "                    documents = list(Document.select(Document.id, Document.parser_config).where(Document.kb_id == kb.id).for_update())\n",
+            "                    for document in documents:\n",
+            "                        config = preserve_document_password_state(document.parser_config, document_update[\"parser_config\"])\n",
+            "                        groups[json.dumps(config, sort_keys=True)].append(document.id)\n",
+            "                    for serialized_config, ids in groups.items():\n",
+            "                        values = {**document_update, \"parser_config\": json.loads(serialized_config)}\n",
+            "                        for offset in range(0, len(ids), 500):\n",
+            "                            Document.update(values).where(Document.id.in_(ids[offset:offset + 500])).execute()\n",
+            "            return updated\n",
+            "\n",
+            "    try:\n",
+            "        persisted = persist_dataset_settings()\n",
+            "    except (ValueError, LookupError) as exc:\n",
+            "        return False, str(exc)\n",
+            "    if not persisted:\n"
+          ]
+        },
+        {
+          "start": 412,
+          "end": 413,
+          "lines": [
+            "    errors = Connector2KbService.link_connectors(kb.id, connectors, tenant_id) if connectors is not None else None\n"
+          ]
+        },
+        {
+          "start": 417,
+          "end": 418,
+          "lines": [
+            "    response_data[\"connectors\"] = connectors if connectors is not None else Connector2KbService.list_connectors(kb.id)\n"
+          ]
+        },
+        {
+          "start": 476,
+          "end": 477,
+          "lines": [
+            "    kbs, total = KnowledgebaseService.get_list(tenant_ids, query_user_id, page, page_size, orderby, desc, kb_id, name, keywords, parser_id, kb_ids, summary=args.get(\"summary\", False))\n"
+          ]
+        }
+      ]
+    },
+    "api/apps/services/document_api_service.py": {
+      "source_sha256": "ac43792254aac46d372acaa4bf1a7fb93a4b26df47414ea109983ec7283c6512",
+      "output_sha256": "5b9e08a5c6951154353c7cfaf6d316c65cbcaf13a95f07e74a9ce3f3d218934c",
+      "edits": [
+        {
+          "start": 18,
+          "end": 18,
+          "lines": [
+            "from lig_runtime.document_password import preserve_document_password_state, sanitize_document_response\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 94,
+          "end": 94,
+          "lines": [
+            "        req[\"parser_config\"] = preserve_document_password_state(doc.parser_config, req[\"parser_config\"])\n"
+          ]
+        },
+        {
+          "start": 233,
+          "end": 234,
+          "lines": [
+            "    return sanitize_document_response(renamed_doc)\n"
+          ]
+        },
+        {
+          "start": 254,
+          "end": 255,
+          "lines": [
+            "    return sanitize_document_response(renamed_doc)\n"
+          ]
+        }
+      ]
+    },
+    "api/apps/services/models_api_service.py": {
+      "source_sha256": "7be972915d562ce494e500d9130946c060e1763de282436b1b18ac23a2eb143f",
+      "output_sha256": "05582a8fdc57b4a949ca0be18edc64e75a79331627fcfe05a555867942ad9b03",
+      "edits": [
+        {
+          "start": 18,
+          "end": 19,
+          "lines": [
+            "from api.db.joint_services.tenant_model_service import resolve_model_id\n"
+          ]
+        },
+        {
+          "start": 304,
+          "end": 308,
+          "lines": []
+        },
+        {
+          "start": 321,
+          "end": 322,
+          "lines": [
+            "        instances = [instance for instance in TenantModelInstanceService.get_by_provider_ids(provider_ids) if instance.status == ActiveStatusEnum.ACTIVE.value]\n"
+          ]
+        },
+        {
+          "start": 326,
+          "end": 327,
+          "lines": [
+            "            model_records = [record for record in TenantModelService.get_models_by_provider_ids_and_instance_ids(provider_ids, list({instance.id for instance in instances})) if record.status == ActiveStatusEnum.ACTIVE.value]\n"
+          ]
+        }
+      ]
+    },
+    "api/apps/services/provider_api_service.py": {
+      "source_sha256": "abcacb764075612b2ce0b8539e6a759eda7fb3633b56f31fabf5f0b12c03e0f7",
+      "output_sha256": "459f27f1ec270412189dd0df1c04521d727ad217bdb63cf8e0dc49fc29c2b478",
+      "edits": [
+        {
+          "start": 741,
+          "end": 742,
+          "lines": [
+            "        result = await asyncio.wait_for(coro, timeout=timeout_seconds or None)\n"
+          ]
+        },
+        {
+          "start": 801,
+          "end": 802,
+          "lines": [
+            "            for _type in _factory_model_types(model)\n"
+          ]
+        },
+        {
+          "start": 838,
+          "end": 839,
+          "lines": [
+            "    timeout_seconds = int(os.environ.get(\"LLM_VERIFY_TIMEOUT_SECONDS\", os.environ.get(\"LLM_TIMEOUT_SECONDS\", 180)))\n"
+          ]
+        },
+        {
+          "start": 893,
+          "end": 900,
+          "lines": [
+            "                    from contextlib import aclosing\n",
+            "                    stream = mdl.async_chat_streamly(\n",
+            "                        None, [{\"role\": \"user\", \"content\": \"Reply with OK.\"}],\n",
+            "                        {\"temperature\": temperature, \"max_tokens\": 1024}, with_reasoning=False,\n",
+            "                    )\n",
+            "                    async with aclosing(stream):\n",
+            "                        async for chunk in stream:\n",
+            "                            if chunk and isinstance(chunk, str) and chunk.strip() and \"**ERROR**\" not in chunk:\n",
+            "                                return True\n"
+          ]
+        },
+        {
+          "start": 939,
+          "end": 940,
+          "lines": [
+            "                verify = getattr(mdl, \"verify_connection\", mdl.check_available)\n",
+            "                ok, result = await _run_verification(label, asyncio.to_thread(verify), timeout_seconds)\n"
+          ]
+        }
+      ]
+    },
+    "api/db/db_models.py": {
+      "source_sha256": "65afe20e083f39c7b258fe49a41b74590d1eddd1401fe30229b9b859dd9f6046",
+      "output_sha256": "df1e786f38d4bfac062c67a6c3e5b128a4fe716a6a4ce24a5e06268aeab0c323",
+      "edits": [
+        {
+          "start": 1333,
+          "end": 1334,
+          "lines": [
+            "    progress_msg = LongTextField(null=True, help_text=\"process message\", default=\"\")\n"
+          ]
+        },
+        {
+          "start": 1444,
+          "end": 1448,
+          "lines": [
+            "    progress_msg = EmptyStringLongTextField(null=True, help_text=\"process message\", default=\"\")\n"
+          ]
+        },
+        {
+          "start": 1691,
+          "end": 1692,
+          "lines": [
+            "    progress_msg = LongTextField(null=True, help_text=\"process message\", default=\"\")\n"
+          ]
+        },
+        {
+          "start": 2404,
+          "end": 2404,
+          "lines": [
+            "    alter_db_column_type(migrator, \"document\", \"progress_msg\", EmptyStringLongTextField(null=True, help_text=\"process message\", default=\"\"))\n",
+            "    alter_db_column_type(migrator, \"task\", \"progress_msg\", EmptyStringLongTextField(null=True, help_text=\"process message\", default=\"\"))\n",
+            "    alter_db_column_type(migrator, \"pipeline_operation_log\", \"progress_msg\", EmptyStringLongTextField(null=True, help_text=\"process message\", default=\"\"))\n"
+          ]
+        }
+      ]
+    },
+    "api/db/joint_services/tenant_model_service.py": {
+      "source_sha256": "2156a00303d194dd5398e3d435f5f73d31d9b9e1ccb371fd8596d145e0faf556",
+      "output_sha256": "e6d7f4a26028ecf9d86b5d2bae6e712a0df4865f3e3cd6e7dbf0b86afc520ed1",
+      "edits": [
+        {
+          "start": 19,
+          "end": 19,
+          "lines": [
+            "import time\n",
+            "from urllib.parse import urlsplit\n",
+            "\n",
+            "import requests\n"
+          ]
+        },
+        {
+          "start": 35,
+          "end": 35,
+          "lines": [
+            "from api.db.db_models import DB, Document, Knowledgebase\n"
+          ]
+        },
+        {
+          "start": 109,
+          "end": 109,
+          "lines": [
+            "_OCR_ENDPOINT_HEALTH_CACHE: dict[str, tuple[float, bool]] = {}\n",
+            "\n",
+            "\n",
+            "def _ocr_endpoint_available(base_url: str, cache_seconds: float = 5.0) -> bool:\n",
+            "    now = time.monotonic()\n",
+            "    cached = _OCR_ENDPOINT_HEALTH_CACHE.get(base_url)\n",
+            "    if cached and now - cached[0] < cache_seconds:\n",
+            "        return cached[1]\n",
+            "    parts = urlsplit(base_url)\n",
+            "    if not parts.scheme or not parts.netloc:\n",
+            "        available = False\n",
+            "    else:\n",
+            "        health_url = f\"{parts.scheme}://{parts.netloc}/health\"\n",
+            "        try:\n",
+            "            response = requests.get(health_url, timeout=1.0)\n",
+            "            available = response.ok and response.json().get(\"status\") == \"ok\"\n",
+            "        except (requests.RequestException, ValueError, TypeError):\n",
+            "            available = False\n",
+            "    _OCR_ENDPOINT_HEALTH_CACHE[base_url] = (now, available)\n",
+            "    return available\n",
+            "\n",
+            "\n",
+            "def _set_ocr_profile_status(provider_obj, instance_name: str, active: bool) -> bool:\n",
+            "    instance_obj = TenantModelInstanceService.get_by_provider_id_and_instance_name(provider_obj.id, instance_name)\n",
+            "    if not instance_obj:\n",
+            "        return False\n",
+            "    desired = ActiveStatusEnum.ACTIVE.value if active else ActiveStatusEnum.INACTIVE.value\n",
+            "    changed = False\n",
+            "    if instance_obj.status != desired:\n",
+            "        TenantModelInstanceService.update_by_id(instance_obj.id, {\"status\": desired})\n",
+            "        changed = True\n",
+            "    models = TenantModelService.get_models_by_instance_id(instance_obj.id)\n",
+            "    changed_models = [model.id for model in models if model.status != desired]\n",
+            "    if changed_models:\n",
+            "        TenantModelService.batch_update_model_status(changed_models, desired)\n",
+            "        changed = True\n",
+            "    return changed\n",
+            "\n",
+            "\n",
+            "def _replace_profile_reference(value, old_name: str, new_name: str):\n",
+            "    if isinstance(value, dict):\n",
+            "        replaced = {}\n",
+            "        changed = 0\n",
+            "        for key, item in value.items():\n",
+            "            new_item, item_changed = _replace_profile_reference(item, old_name, new_name)\n",
+            "            replaced[key] = new_item\n",
+            "            changed += item_changed\n",
+            "        return replaced, changed\n",
+            "    if isinstance(value, list):\n",
+            "        replaced = []\n",
+            "        changed = 0\n",
+            "        for item in value:\n",
+            "            new_item, item_changed = _replace_profile_reference(item, old_name, new_name)\n",
+            "            replaced.append(new_item)\n",
+            "            changed += item_changed\n",
+            "        return replaced, changed\n",
+            "    if isinstance(value, str):\n",
+            "        occurrences = value.count(old_name)\n",
+            "        return value.replace(old_name, new_name), occurrences\n",
+            "    return value, 0\n",
+            "\n",
+            "\n",
+            "def _migrate_profile_references(tenant_id: str, provider_name: str, old_instance_name: str, canonical_instance_name: str, model_name: str) -> int:\n",
+            "    old_composite = f\"{model_name}@{old_instance_name}@{provider_name}\"\n",
+            "    new_composite = f\"{model_name}@{canonical_instance_name}@{provider_name}\"\n",
+            "    changed = 0\n",
+            "    knowledgebases = list(Knowledgebase.select().where(Knowledgebase.tenant_id == tenant_id))\n",
+            "    kb_ids = [kb.id for kb in knowledgebases]\n",
+            "    documents = list(Document.select().where(Document.kb_id.in_(kb_ids))) if kb_ids else []\n",
+            "    with DB.atomic():\n",
+            "        for record in [*knowledgebases, *documents]:\n",
+            "            parser_config, count = _replace_profile_reference(record.parser_config or {}, old_composite, new_composite)\n",
+            "            if not count:\n",
+            "                continue\n",
+            "            record.parser_config = parser_config\n",
+            "            record.save(only=[record.__class__.parser_config])\n",
+            "            changed += count\n",
+            "    return changed\n",
+            "\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 119,
+          "end": 120,
+          "lines": [
+            "    instance_obj = TenantModelInstanceService.get_by_provider_id_and_instance_name(provider_obj.id, model_name)\n"
+          ]
+        },
+        {
+          "start": 121,
+          "end": 122,
+          "lines": [
+            "        TenantModelInstanceService.create_instance(\n"
+          ]
+        },
+        {
+          "start": 127,
+          "end": 127,
+          "lines": [
+            "        instance_obj = TenantModelInstanceService.get_by_provider_id_and_instance_name(provider_obj.id, model_name)\n",
+            "        if not instance_obj:\n",
+            "            raise RuntimeError(f\"Failed to create {provider_name} model instance for tenant {tenant_id}\")\n",
+            "    # Existing instances may have been edited in the UI. Do not overwrite\n",
+            "    # their shared database configuration from one container's environment.\n",
+            "    # Retire only legacy auto-suffixed copies that are semantically identical\n",
+            "    # to the canonical bundled profile. Rewrite dataset and document references\n",
+            "    # transactionally before disabling the duplicate rows.\n",
+            "    if model_name in {\"paddleocr-from-env\", \"paddleocr-vl-from-env\"}:\n",
+            "        try:\n",
+            "            canonical_config = json.loads(instance_obj.api_key)\n",
+            "        except (TypeError, ValueError, json.JSONDecodeError):\n",
+            "            canonical_config = None\n",
+            "        if canonical_config is not None:\n",
+            "            duplicate_prefix = f\"{model_name}(\"\n",
+            "            for candidate in TenantModelInstanceService.get_all_by_provider_id(provider_obj.id):\n",
+            "                suffix = candidate.instance_name[len(duplicate_prefix):-1] if (\n",
+            "                    candidate.instance_name.startswith(duplicate_prefix)\n",
+            "                    and candidate.instance_name.endswith(\")\")\n",
+            "                ) else \"\"\n",
+            "                if not suffix.isdigit():\n",
+            "                    continue\n",
+            "                try:\n",
+            "                    candidate_config = json.loads(candidate.api_key)\n",
+            "                except (TypeError, ValueError, json.JSONDecodeError):\n",
+            "                    continue\n",
+            "                canonical_url = str(canonical_config.get(\"PADDLEOCR_BASE_URL\", \"\")).rstrip(\"/\")\n",
+            "                candidate_url = str(candidate_config.get(\"PADDLEOCR_BASE_URL\", \"\")).rstrip(\"/\")\n",
+            "                if candidate_url != canonical_url or candidate_config.get(\"PADDLEOCR_ALGORITHM\") != canonical_config.get(\"PADDLEOCR_ALGORITHM\"):\n",
+            "                    continue\n",
+            "                migrated = _migrate_profile_references(\n",
+            "                    tenant_id, provider_name, candidate.instance_name, instance_obj.instance_name, model_name\n",
+            "                )\n",
+            "                duplicate_models = TenantModelService.get_models_by_instance_id(candidate.id)\n",
+            "                model_ids_to_disable = [\n",
+            "                    duplicate.id for duplicate in duplicate_models\n",
+            "                    if duplicate.status != ActiveStatusEnum.INACTIVE.value\n",
+            "                ]\n",
+            "                status_changed = candidate.status != ActiveStatusEnum.INACTIVE.value or bool(model_ids_to_disable)\n",
+            "                if candidate.status != ActiveStatusEnum.INACTIVE.value:\n",
+            "                    TenantModelInstanceService.update_by_id(\n",
+            "                        candidate.id, {\"status\": ActiveStatusEnum.INACTIVE.value}\n",
+            "                    )\n",
+            "                if model_ids_to_disable:\n",
+            "                    TenantModelService.batch_update_model_status(\n",
+            "                        model_ids_to_disable, ActiveStatusEnum.INACTIVE.value\n",
+            "                    )\n",
+            "                if migrated or status_changed:\n",
+            "                    logging.info(\n",
+            "                        \"Retired duplicate bundled %s model instance %s for tenant %s; migrated references=%d\",\n",
+            "                        provider_name, candidate.instance_name, tenant_id, migrated,\n",
+            "                    )\n"
+          ]
+        },
+        {
+          "start": 156,
+          "end": 157,
+          "lines": [
+            "    if os.environ.get(\"LIG_REMOTE_MODELS_ONLY\", \"false\").lower() == \"true\":\n",
+            "        return None\n",
+            "    normal_model = _ensure_ocr_provider_from_env(\n"
+          ]
+        },
+        {
+          "start": 162,
+          "end": 162,
+          "lines": [
+            "    ensure_paddleocr_vl_from_env(tenant_id)\n",
+            "    return normal_model\n",
+            "\n",
+            "\n",
+            "def ensure_paddleocr_vl_from_env(tenant_id: str) -> str | None:\n",
+            "    if os.environ.get(\"PADDLEOCR_VL_ENABLED\", \"false\").strip().lower() not in {\"1\", \"true\", \"yes\", \"on\"}:\n",
+            "        return None\n",
+            "    base_url = os.environ.get(\"PADDLEOCR_VL_BASE_URL\")\n",
+            "    access_token = os.environ.get(\"PADDLEOCR_VL_ACCESS_TOKEN\")\n",
+            "    if not base_url or not access_token:\n",
+            "        return None\n",
+            "    config = dict(PADDLEOCR_DEFAULT_CONFIG)\n",
+            "    config[\"PADDLEOCR_BASE_URL\"] = base_url\n",
+            "    config[\"PADDLEOCR_ACCESS_TOKEN\"] = access_token\n",
+            "    config[\"PADDLEOCR_ALGORITHM\"] = os.environ.get(\"PADDLEOCR_VL_MODEL\", \"PaddleOCR-VL-1.6\")\n",
+            "    model = _ensure_ocr_provider_from_env(\n",
+            "        tenant_id,\n",
+            "        \"PaddleOCR\",\n",
+            "        \"paddleocr-vl-from-env\",\n",
+            "        config,\n",
+            "    )\n",
+            "    provider_obj = TenantModelProviderService.get_by_tenant_id_and_provider_name(tenant_id, \"PaddleOCR\")\n",
+            "    available = _ocr_endpoint_available(base_url)\n",
+            "    if provider_obj and _set_ocr_profile_status(provider_obj, \"paddleocr-vl-from-env\", available):\n",
+            "        logging.info(\"PaddleOCR-VL bundled profile is now %s for tenant %s\", \"active\" if available else \"inactive\", tenant_id)\n",
+            "    return model if available else None\n"
+          ]
+        },
+        {
+          "start": 302,
+          "end": 302,
+          "lines": [
+            "            \"lig_model_id\": model_obj.id,\n"
+          ]
+        },
+        {
+          "start": 357,
+          "end": 357,
+          "lines": [
+            "        \"lig_model_id\": model_id,\n"
+          ]
+        }
+      ]
+    },
+    "api/db/services/document_service.py": {
+      "source_sha256": "323fc77b4d9405ad0e9812592eab0d3c8f04cee72abd1c163fe0bc0dd4f79275",
+      "output_sha256": "801dad6ccc4be371e1049d4c2e89aaf7562ff10b55fe2318de13b151f0ec056f",
+      "edits": [
+        {
+          "start": 16,
+          "end": 16,
+          "lines": [
+            "import os\n"
+          ]
+        },
+        {
+          "start": 32,
+          "end": 32,
+          "lines": [
+            "from lig_runtime.dataset_mutation import serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 39,
+          "end": 39,
+          "lines": [
+            "\n",
+            "# The LIG schema migrates progress logs to LONGTEXT. Keep a configurable\n",
+            "# recent tail so the UI remains responsive without the old 64 KiB ceiling.\n",
+            "DOC_PROGRESS_MSG_MAX_BYTES = int(os.environ.get(\"DOC_PROGRESS_MSG_MAX_BYTES\", \"4194304\"))\n",
+            "\n",
+            "\n",
+            "def trim_tail_by_bytes(text: str, max_bytes: int) -> str:\n",
+            "    \"\"\"Keep the most recent whole lines of text that fit in max_bytes of UTF-8.\"\"\"\n",
+            "    encoded = text.encode(\"utf-8\")\n",
+            "    if len(encoded) <= max_bytes:\n",
+            "        return text\n",
+            "    tail = encoded[-max_bytes:]\n",
+            "    # \"\\n\" is ASCII, so cutting after one lands on a character boundary.\n",
+            "    newline = tail.find(b\"\\n\")\n",
+            "    if newline >= 0:\n",
+            "        tail = tail[newline + 1 :]\n",
+            "    return tail.decode(\"utf-8\", errors=\"ignore\")\n"
+          ]
+        },
+        {
+          "start": 131,
+          "end": 133,
+          "lines": [
+            "    def get_by_kb_id(cls, kb_id, page_number, items_per_page, orderby, desc, keywords, run_status, types, suffix, name=None, doc_ids=None, return_empty_metadata=False, summary=False):\n",
+            "        fields = [cls.model.id, cls.model.kb_id, cls.model.name, cls.model.run, cls.model.progress, cls.model.chunk_num,\n",
+            "                  cls.model.token_num, cls.model.process_duration, cls.model.process_begin_at, cls.model.create_time,\n",
+            "                  cls.model.update_time, cls.model.parser_id] if summary else cls.get_cls_model_fields()\n"
+          ]
+        },
+        {
+          "start": 178,
+          "end": 178,
+          "lines": [
+            "        if summary:\n",
+            "            return docs_list, count\n"
+          ]
+        },
+        {
+          "start": 462,
+          "end": 462,
+          "lines": [
+            "    @serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 989,
+          "end": 989,
+          "lines": [
+            "                Knowledgebase.tenant_embd_id,\n",
+            "                Knowledgebase.parser_config.alias(\"kb_parser_config\"),\n",
+            "                Knowledgebase.pagerank,\n"
+          ]
+        },
+        {
+          "start": 993,
+          "end": 993,
+          "lines": [
+            "                Tenant.tenant_llm_id,\n"
+          ]
+        },
+        {
+          "start": 1048,
+          "end": 1048,
+          "lines": [
+            "        from lig_runtime.client_ocr import normalize_parser_config\n",
+            "        d.parser_config = normalize_parser_config(d.parser_config, d.parser_id)\n"
+          ]
+        },
+        {
+          "start": 1149,
+          "end": 1150,
+          "lines": [
+            "                    progress_msg = msg\n"
+          ]
+        },
+        {
+          "start": 1155,
+          "end": 1156,
+          "lines": [
+            "                        progress_msg += \"\\n%d tasks are ahead in the queue...\" % queue_ahead\n"
+          ]
+        },
+        {
+          "start": 1158,
+          "end": 1159,
+          "lines": [
+            "                    progress_msg = \"%d tasks are ahead in the queue...\" % queue_ahead\n"
+          ]
+        },
+        {
+          "start": 1161,
+          "end": 1162,
+          "lines": [
+            "                not_canceled = (cls.model.run.is_null(True)) | (cls.model.run != TaskStatus.CANCEL.value)\n",
+            "                cls.model.update(info).where((cls.model.id == d[\"id\"]) & not_canceled).execute()\n",
+            "                # progress_msg concatenates every task's log, so a document split\n",
+            "                # into many page-range tasks produces megabytes of text against a\n",
+            "                # 64 KiB TEXT column. Write it separately from the progress fields\n",
+            "                # and trim it, so an oversized log can never stall progress.\n",
+            "                try:\n",
+            "                    cls.model.update(progress_msg=trim_tail_by_bytes(progress_msg, DOC_PROGRESS_MSG_MAX_BYTES)).where((cls.model.id == d[\"id\"]) & not_canceled).execute()\n",
+            "                except Exception:\n",
+            "                    logging.exception(\"update progress_msg failed for document %s\", d[\"id\"])\n"
+          ]
+        },
+        {
+          "start": 1164,
+          "end": 1165,
+          "lines": [
+            "                    logging.exception(\"update document progress failed for %s: %s\", d[\"id\"], e)\n"
+          ]
+        }
+      ]
+    },
+    "api/db/services/file_service.py": {
+      "source_sha256": "ca4da42d0b25b41854155813539b4b48ee35bece88c920c237334eff03c83c14",
+      "output_sha256": "be5604ab4d265c383fc0fc21295b0de6d66550d4a8fad26b7fd14192ec068d73",
+      "edits": [
+        {
+          "start": 18,
+          "end": 18,
+          "lines": [
+            "\n",
+            "from lig_runtime.document_compatibility import validate_parser_compatibility\n",
+            "from lig_runtime.document_password import is_encrypted_pdf, normalize_document_password_for_binary, secure_parser_config\n"
+          ]
+        },
+        {
+          "start": 41,
+          "end": 41,
+          "lines": [
+            "from lig_runtime.dataset_mutation import serialize_dataset_mutation\n"
+          ]
+        },
+        {
+          "start": 579,
+          "end": 580,
+          "lines": [
+            "    @serialize_dataset_mutation\n",
+            "    def upload_document(self, kb, file_objs, user_id, src=\"local\", parent_path: str | None = None, parser_config_override: dict | None = None, document_passwords: list[str | None] | None = None):\n"
+          ]
+        },
+        {
+          "start": 596,
+          "end": 597,
+          "lines": [
+            "        for file_index, file in enumerate(file_objs):\n",
+            "            file_parser_config = merged_parser_config\n",
+            "            if document_passwords and document_passwords[file_index]:\n",
+            "                file_parser_config, _ = secure_parser_config(\n",
+            "                    {**merged_parser_config, \"document_password\": document_passwords[file_index]}, file.filename\n",
+            "                )\n"
+          ]
+        },
+        {
+          "start": 613,
+          "end": 613,
+          "lines": [
+            "                old_blob = None\n",
+            "                storage_updated = False\n"
+          ]
+        },
+        {
+          "start": 614,
+          "end": 614,
+          "lines": [
+            "                    if str(doc.kb_id) != str(kb.id):\n",
+            "                        logging.warning(\n",
+            "                            \"Existing document id collision detected for %s: belongs to kb_id=%s, incoming kb_id=%s. Skipping update to avoid cross-KB overwrite.\",\n",
+            "                            doc_id,\n",
+            "                            doc.kb_id,\n",
+            "                            kb.id,\n",
+            "                        )\n",
+            "                        user_msg = \"Existing document id collision with another knowledge base; skipping update.\"\n",
+            "                        err.append(file.filename + \": \" + user_msg)\n",
+            "                        continue\n",
+            "                    storage_location = doc.location\n",
+            "                    existing_parser_config = {**base_parser_config, **(doc.parser_config or {})}\n",
+            "                    if parser_config_override and isinstance(parser_config_override, dict):\n",
+            "                        existing_parser_config.update(parser_config_override)\n",
+            "                    submitted_password = (\n",
+            "                        document_passwords[file_index]\n",
+            "                        if document_passwords and document_passwords[file_index]\n",
+            "                        else None\n",
+            "                    )\n",
+            "                    if submitted_password:\n",
+            "                        existing_parser_config[\"document_password\"] = submitted_password\n",
+            "                    file_parser_config, _ = secure_parser_config(existing_parser_config, doc.name)\n",
+            "                    if not doc.pipeline_id:\n",
+            "                        validate_parser_compatibility(doc.name, doc.parser_id)\n"
+          ]
+        },
+        {
+          "start": 615,
+          "end": 615,
+          "lines": [
+            "                    file_parser_config = normalize_document_password_for_binary(\n",
+            "                        doc.name, blob, file_parser_config\n",
+            "                    )\n"
+          ]
+        },
+        {
+          "start": 622,
+          "end": 623,
+          "lines": [
+            "                    config_changed = file_parser_config != (doc.parser_config or {})\n",
+            "                    if new_hash == old_hash and not config_changed:\n",
+            "                        continue\n",
+            "                    old_blob = settings.STORAGE_IMPL.get(kb.id, storage_location)\n",
+            "                    settings.STORAGE_IMPL.put(kb.id, storage_location, blob, kb.tenant_id)\n",
+            "                    storage_updated = True\n"
+          ]
+        },
+        {
+          "start": 625,
+          "end": 625,
+          "lines": [
+            "                    doc.parser_config = file_parser_config\n"
+          ]
+        },
+        {
+          "start": 626,
+          "end": 629,
+          "lines": [
+            "                    if not DocumentService.update_by_id(doc[\"id\"], doc):\n",
+            "                        raise RuntimeError(\"Failed to persist the updated document metadata.\")\n",
+            "                    files.append((doc, blob))\n"
+          ]
+        },
+        {
+          "start": 630,
+          "end": 631,
+          "lines": [
+            "                    if storage_updated and old_blob is not None:\n",
+            "                        try:\n",
+            "                            settings.STORAGE_IMPL.put(kb.id, storage_location, old_blob, kb.tenant_id)\n",
+            "                        except Exception:\n",
+            "                            logging.exception(\"Failed to restore document storage after update failure\")\n",
+            "                    logging.exception(f\"Failed to update document {doc_id}: {exc}\")\n"
+          ]
+        },
+        {
+          "start": 645,
+          "end": 646,
+          "lines": [
+            "                parser_id = self.get_parser(filetype, filename, kb.parser_id)\n",
+            "                if not kb.pipeline_id:\n",
+            "                    validate_parser_compatibility(filename, parser_id)\n",
+            "                file_parser_config = normalize_document_password_for_binary(\n",
+            "                    filename, blob, file_parser_config\n",
+            "                )\n",
+            "                if filetype == FileType.PDF.value and not is_encrypted_pdf(blob):\n"
+          ]
+        },
+        {
+          "start": 659,
+          "end": 660,
+          "lines": [
+            "                    \"parser_id\": parser_id,\n"
+          ]
+        },
+        {
+          "start": 661,
+          "end": 662,
+          "lines": [
+            "                    \"parser_config\": file_parser_config,\n"
+          ]
+        }
+      ]
+    },
+    "api/db/services/knowledgebase_service.py": {
+      "source_sha256": "cb3f777e034a972cda2771aa273dec2fe96d23fd5a566be87d4e0f6e62fcc825",
+      "output_sha256": "0a886c5e2e77640d113e566c13daee8ee313cf770ee86a05ac885356f02fea67",
+      "edits": [
+        {
+          "start": 404,
+          "end": 404,
+          "lines": [
+            "        from lig_runtime.client_ocr import normalize_parser_config\n",
+            "        m.parser_config = normalize_parser_config(m.parser_config, m.parser_id)\n"
+          ]
+        },
+        {
+          "start": 505,
+          "end": 506,
+          "lines": [
+            "    def get_list(cls, joined_tenant_ids, user_id, page_number, items_per_page, orderby, desc, id, name, keywords, parser_id=None, ids=None, summary=False):\n"
+          ]
+        },
+        {
+          "start": 521,
+          "end": 522,
+          "lines": [
+            "        fields = [cls.model.id, cls.model.name, cls.model.description, cls.model.permission, cls.model.tenant_id, cls.model.created_by,\n",
+            "                  cls.model.doc_num, cls.model.chunk_num, cls.model.token_num, cls.model.embd_id, cls.model.parser_id, cls.model.update_time]\n",
+            "        kbs = cls.model.select(*fields) if summary else cls.model.select()\n"
+          ]
+        }
+      ]
+    },
+    "api/db/services/task_service.py": {
+      "source_sha256": "a32cd615b5f14dc918c9c75f8759b54d3f10899cd59934d52f88955574e5d29e",
+      "output_sha256": "6d97f62401ad9a901b41a72b5861f0e4f87f0d148b82dab64621eeeed835d009",
+      "edits": [
+        {
+          "start": 31,
+          "end": 31,
+          "lines": [
+            "from common.parser_config_utils import normalize_layout_recognizer\n",
+            "from lig_runtime.resource_control import adaptive_pdf_task_page_size\n"
+          ]
+        },
+        {
+          "start": 41,
+          "end": 42,
+          "lines": [
+            "TASK_MAX_LOG_LENGTH = int(os.environ.get(\"TASK_MAX_LOG_LENGTH\", \"262144\"))\n",
+            "TASK_MAX_CRASH_RETRIES = int(os.environ.get(\"TASK_MAX_CRASH_RETRIES\", \"0\"))\n"
+          ]
+        },
+        {
+          "start": 191,
+          "end": 191,
+          "lines": [
+            "            cls.model.progress,\n"
+          ]
+        },
+        {
+          "start": 224,
+          "end": 224,
+          "lines": [
+            "        if doc[\"progress\"] >= 1:\n",
+            "            return None\n"
+          ]
+        },
+        {
+          "start": 227,
+          "end": 229,
+          "lines": [
+            "        if TASK_MAX_CRASH_RETRIES > 0 and doc[\"retry_count\"] >= TASK_MAX_CRASH_RETRIES:\n",
+            "            msg = f\"\\nERROR: Task is abandoned after {TASK_MAX_CRASH_RETRIES} crash retries.\"\n"
+          ]
+        },
+        {
+          "start": 237,
+          "end": 238,
+          "lines": [
+            "        if TASK_MAX_CRASH_RETRIES > 0 and docs[0][\"retry_count\"] >= TASK_MAX_CRASH_RETRIES:\n"
+          ]
+        },
+        {
+          "start": 467,
+          "end": 467,
+          "lines": [
+            "    # Read document and dataset settings together before calculating page ranges.\n",
+            "    chunking_config = DocumentService.get_chunking_config(doc[\"id\"])\n",
+            "    if not chunking_config:\n",
+            "        raise LookupError(\"Document disappeared before task creation\")\n",
+            "    doc = {**doc, \"parser_id\": chunking_config[\"parser_id\"], \"parser_config\": chunking_config[\"parser_config\"]}\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 481,
+          "end": 482,
+          "lines": [
+            "        from lig_runtime.document_password import encrypted_pdf_page_count\n",
+            "\n",
+            "        pages = encrypted_pdf_page_count(doc[\"name\"], file_bin, doc.get(\"parser_config\"))\n",
+            "        if pages is None:\n",
+            "            pages = PdfParser.total_page_number(doc[\"name\"], file_bin)\n"
+          ]
+        },
+        {
+          "start": 484,
+          "end": 485,
+          "lines": [
+            "        page_size = max(1, int(doc[\"parser_config\"].get(\"task_page_size\") or os.environ.get(\"PDF_TASK_PAGE_SIZE\", \"40\")))\n"
+          ]
+        },
+        {
+          "start": 486,
+          "end": 487,
+          "lines": [
+            "            page_size = max(1, int(doc[\"parser_config\"].get(\"task_page_size\") or os.environ.get(\"PDF_TASK_PAGE_SIZE\", \"40\")))\n"
+          ]
+        },
+        {
+          "start": 502,
+          "end": 502,
+          "lines": [
+            "        layout_recognizer, _ = normalize_layout_recognizer(doc[\"parser_config\"].get(\"layout_recognize\", \"DeepDOC\"))\n",
+            "        if layout_recognizer == \"PaddleOCR\":\n",
+            "            paddleocr_page_size = max(1, int(os.environ.get(\"PADDLEOCR_TASK_PAGE_SIZE\", \"40\")))\n",
+            "            page_size = min(page_size, paddleocr_page_size)\n",
+            "        page_size = adaptive_pdf_task_page_size(page_size)\n"
+          ]
+        },
+        {
+          "start": 519,
+          "end": 520,
+          "lines": [
+            "        from lig_runtime.document_password import prepare_document_for_parsing\n",
+            "\n",
+            "        prepared_name, file_bin, _ = prepare_document_for_parsing(\n",
+            "            doc[\"name\"], file_bin, doc.get(\"parser_config\")\n",
+            "        )\n",
+            "        rn = RAGFlowExcelParser.row_number(prepared_name, file_bin)\n"
+          ]
+        },
+        {
+          "start": 531,
+          "end": 532,
+          "lines": []
+        },
+        {
+          "start": 572,
+          "end": 572,
+          "lines": [
+            "            # One document run owns one immutable setting snapshot, also on reclaim.\n",
+            "            message[\"lig_config_snapshot\"] = chunking_config\n"
+          ]
+        }
+      ]
+    },
+    "api/utils/api_utils.py": {
+      "source_sha256": "9ce257675afb49a2c687abbec42781d471bab02cbb31f85c3c4462effd91dae4",
+      "output_sha256": "7acfe17358749be51a9d18181d45cdd21388e80e0875ead5d2222ae82bd928af",
+      "edits": [
+        {
+          "start": 420,
+          "end": 421,
+          "lines": [
+            "    from lig_runtime.client_ocr import normalize_parser_config\n",
+            "\n",
+            "    return normalize_parser_config(merged_config, chunk_method)\n"
+          ]
+        }
+      ]
+    },
+    "api/utils/file_utils.py": {
+      "source_sha256": "b69bbe26cde54dff88302339faba2ca2778ea62bf390202fa9b0afe82f4d16f0",
+      "output_sha256": "c6186cca839d3598eae689472ed7239738ce5e1d456a676d5c74e2c7d734d0a2",
+      "edits": [
+        {
+          "start": 67,
+          "end": 68,
+          "lines": [
+            "        r\".*\\.(msg|eml|doc|docx|ppt|pptx|yml|xml|htm|json|jsonl|ldjson|csv|txt|ini|xls|xlsx|wps|rtf|hlp|pages|numbers|key|md|mdx|py|js|java|c|cpp|h|php|go|ts|sh|cs|kt|html|sql|epub|hwp|hwpx)$\", filename\n"
+          ]
+        },
+        {
+          "start": 214,
+          "end": 214,
+          "lines": [
+            "    if blob_len > MAX_BLOB_SIZE_PDF:\n",
+            "        return blob\n"
+          ]
+        },
+        {
+          "start": 225,
+          "end": 228,
+          "lines": []
+        }
+      ]
+    },
+    "api/utils/validation_utils.py": {
+      "source_sha256": "3f1d8b689cb3b34cb39e3f7e66a390227dee46d35344db0918f68d954cca0b85",
+      "output_sha256": "c259471c2b7e36c8d6657ff2df15a66420958e52ab37e9462018bd791417911e",
+      "edits": [
+        {
+          "start": 994,
+          "end": 994,
+          "lines": [
+            "    summary: Annotated[bool, Field(default=False)]\n"
+          ]
+        }
+      ]
+    },
+    "common/doc_store/infinity_conn_base.py": {
+      "source_sha256": "4eb5b8b3bf7d7d8bb68b37be2f7e1cb703a32b31cd474c78705e930180c6350d",
+      "output_sha256": "96fac6eb904732e3fef240d2ae2da4f2880933b59ca26bf19230ef3966a569d8",
+      "edits": [
+        {
+          "start": 700,
+          "end": 702,
+          "lines": [
+            "            return table_name in db_instance.list_tables().table_names\n"
+          ]
+        },
+        {
+          "start": 703,
+          "end": 704,
+          "lines": [
+            "            self.logger.warning(f\"INFINITY index_exist {str(e)}\")\n"
+          ]
+        }
+      ]
+    },
+    "common/settings.py": {
+      "source_sha256": "44bf33d77c72fe359a854a09193bb549e6c19b9f621272a4976c9fd461aa12d6",
+      "output_sha256": "72d530c9d34d0d4809837026dec79e52324bd04824c665e2cca9f78b65fcefa6",
+      "edits": [
+        {
+          "start": 25,
+          "end": 26,
+          "lines": []
+        },
+        {
+          "start": 425,
+          "end": 425,
+          "lines": [
+            "    if DOC_ENGINE_INFINITY:\n",
+            "        from lig_runtime.index_generation import GenerationStore\n",
+            "\n",
+            "        docStoreConn = GenerationStore(docStoreConn)\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 509,
+          "end": 512,
+          "lines": [
+            "    from lig_runtime.gpu_detection import onnx_cuda_device_count\n"
+          ]
+        },
+        {
+          "start": 513,
+          "end": 517,
+          "lines": [
+            "    PARALLEL_DEVICES = onnx_cuda_device_count()\n",
+            "    logging.info(\"found %s ONNX CUDA device(s)\", PARALLEL_DEVICES)\n"
+          ]
+        }
+      ]
+    },
+    "deepdoc/parser/paddleocr_parser.py": {
+      "source_sha256": "3b75abecf9d1cdc5e0532c43a1cc934de305960b05e5a2601cc0de85cd9ae13a",
+      "output_sha256": "14f179fbc8c5785b6d1950b41974d3917da0f111859a4ba4badcd414d432a1e7",
+      "edits": [
+        {
+          "start": 17,
+          "end": 17,
+          "lines": [
+            "import hashlib\n"
+          ]
+        },
+        {
+          "start": 22,
+          "end": 22,
+          "lines": [
+            "import threading\n"
+          ]
+        },
+        {
+          "start": 23,
+          "end": 23,
+          "lines": [
+            "from concurrent.futures import ThreadPoolExecutor\n"
+          ]
+        },
+        {
+          "start": 34,
+          "end": 34,
+          "lines": [
+            "from pypdf import PdfReader\n"
+          ]
+        },
+        {
+          "start": 36,
+          "end": 36,
+          "lines": [
+            "from lig_runtime.pdf_range import _PDFIUM_LOCK\n"
+          ]
+        },
+        {
+          "start": 46,
+          "end": 46,
+          "lines": [
+            "\n",
+            "\n",
+            "_OUTLINE_CACHE_LOCK = threading.Lock()\n",
+            "_OUTLINE_CACHE: dict[str, list] = {}\n",
+            "\n",
+            "\n",
+            "def cached_pdf_outlines(source):\n",
+            "    \"\"\"Extract PDF outlines once per document instead of once per page-range task.\n",
+            "\n",
+            "    pypdf resolves every outline entry with a linear scan over the page list, so\n",
+            "    a long document costs O(outlines x pages) each time. The result depends only\n",
+            "    on the bytes and is an immutable list of tuples, so it is safe to share.\n",
+            "    \"\"\"\n",
+            "    if not isinstance(source, (bytes, bytearray)):\n",
+            "        return extract_pdf_outlines(source)\n",
+            "    key = hashlib.sha256(source).hexdigest()\n",
+            "    with _OUTLINE_CACHE_LOCK:\n",
+            "        cached = _OUTLINE_CACHE.get(key)\n",
+            "    if cached is not None:\n",
+            "        return cached\n",
+            "    outlines = extract_pdf_outlines(source)\n",
+            "    with _OUTLINE_CACHE_LOCK:\n",
+            "        # Tasks run one document at a time, so a single entry is all that hits.\n",
+            "        _OUTLINE_CACHE.clear()\n",
+            "        _OUTLINE_CACHE[key] = outlines\n",
+            "    return outlines\n"
+          ]
+        },
+        {
+          "start": 148,
+          "end": 148,
+          "lines": [
+            "    api_mode: Literal[\"auto\", \"job\", \"direct-image\", \"company-image\"] = \"auto\"\n",
+            "    direct_workers: int = 2\n",
+            "    direct_render_dpi: int = 144\n"
+          ]
+        },
+        {
+          "start": 168,
+          "end": 168,
+          "lines": [
+            "        api_mode = cfg.get(\"api_mode\", \"auto\")\n",
+            "        if api_mode not in {\"auto\", \"job\", \"direct-image\", \"company-image\"}:\n",
+            "            raise ValueError(f\"Unsupported PaddleOCR API mode: {api_mode}\")\n",
+            "        try:\n",
+            "            cfg[\"direct_workers\"] = max(1, int(cfg.get(\"direct_workers\", 2)))\n",
+            "        except (TypeError, ValueError):\n",
+            "            raise ValueError(\"PaddleOCR direct_workers must be a positive integer\")\n",
+            "        try:\n",
+            "            cfg[\"direct_render_dpi\"] = int(cfg.get(\"direct_render_dpi\", 144))\n",
+            "            if cfg[\"direct_render_dpi\"] < 1:\n",
+            "                raise ValueError\n",
+            "        except (TypeError, ValueError):\n",
+            "            raise ValueError(\"PaddleOCR direct_render_dpi must be a positive integer\")\n"
+          ]
+        },
+        {
+          "start": 245,
+          "end": 245,
+          "lines": [
+            "    _ALGORITHM_FIELD_MAPPINGS: ClassVar[dict[str, dict[str, str]]] = {\n",
+            "        \"PaddleOCR-VL\": _VL_FIELD_MAPPING,\n",
+            "        \"PaddleOCR-VL-1.6\": _VL_FIELD_MAPPING,\n",
+            "        \"PP-OCRv5\": _VL_FIELD_MAPPING,\n",
+            "        \"PP-StructureV3\": _VL_FIELD_MAPPING,\n",
+            "        \"PaddleOCR-VL-1.5\": _VL_FIELD_MAPPING,\n",
+            "    }\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 251,
+          "end": 251,
+          "lines": [
+            "        api_mode: Literal[\"auto\", \"job\", \"direct-image\", \"company-image\"] = \"auto\",\n",
+            "        direct_workers: int = 2,\n",
+            "        direct_render_dpi: int = 144,\n"
+          ]
+        },
+        {
+          "start": 256,
+          "end": 257,
+          "lines": [
+            "        self.access_token = access_token if base_url is not None else (access_token or os.getenv(\"PADDLEOCR_ACCESS_TOKEN\"))\n"
+          ]
+        },
+        {
+          "start": 258,
+          "end": 258,
+          "lines": [
+            "        self.api_mode = api_mode\n",
+            "        self.direct_workers = max(1, int(direct_workers))\n",
+            "        self.direct_render_dpi = int(direct_render_dpi)\n",
+            "        if self.direct_render_dpi < 1:\n",
+            "            raise ValueError(\"PaddleOCR direct_render_dpi must be a positive integer\")\n",
+            "        if request_timeout < 0:\n",
+            "            raise ValueError(\"PaddleOCR request_timeout must be zero (unlimited) or positive\")\n"
+          ]
+        },
+        {
+          "start": 289,
+          "end": 289,
+          "lines": [
+            "        from_page: int = 0,\n",
+            "        to_page: int = MAXIMUM_PAGE_NUMBER,\n"
+          ]
+        },
+        {
+          "start": 302,
+          "end": 303,
+          "lines": [
+            "        self.outlines = cached_pdf_outlines(binary if binary is not None else filepath)\n"
+          ]
+        },
+        {
+          "start": 307,
+          "end": 307,
+          "lines": [
+            "            \"api_mode\": kwargs.get(\"api_mode\", self.api_mode),\n",
+            "            \"direct_workers\": kwargs.get(\"direct_workers\", self.direct_workers),\n",
+            "            \"direct_render_dpi\": kwargs.get(\"direct_render_dpi\", self.direct_render_dpi),\n"
+          ]
+        },
+        {
+          "start": 331,
+          "end": 331,
+          "lines": [
+            "        data_bytes = self._slice_pdf_data(data_bytes, from_page, to_page)\n"
+          ]
+        },
+        {
+          "start": 332,
+          "end": 334,
+          "lines": [
+            "        # Generate page images for cropping functionality. Feeding the sliced\n",
+            "        # range keeps this off the full document: otherwise every page-range\n",
+            "        # task of a large PDF re-parses the whole file to render a few pages.\n"
+          ]
+        },
+        {
+          "start": 335,
+          "end": 336,
+          "lines": [
+            "            self.__images__(data_bytes, page_from=from_page, page_to=to_page, callback=callback)\n"
+          ]
+        },
+        {
+          "start": 345,
+          "end": 346,
+          "lines": [
+            "            callback(0.78, f\"[PaddleOCR] done, sections: {len(sections)}\")\n"
+          ]
+        },
+        {
+          "start": 349,
+          "end": 350,
+          "lines": [
+            "            callback(0.79, f\"[PaddleOCR] done, tables: {len(tables)}\")\n"
+          ]
+        },
+        {
+          "start": 377,
+          "end": 377,
+          "lines": [
+            "            \"api_mode\": kwargs.get(\"api_mode\", self.api_mode),\n",
+            "            \"direct_workers\": kwargs.get(\"direct_workers\", self.direct_workers),\n",
+            "            \"direct_render_dpi\": kwargs.get(\"direct_render_dpi\", self.direct_render_dpi),\n"
+          ]
+        },
+        {
+          "start": 438,
+          "end": 438,
+          "lines": [
+            "    @staticmethod\n",
+            "    def _slice_pdf_data(data: bytes, from_page: int, to_page: int) -> bytes:\n",
+            "        from lig_runtime.pdf_range import slice_pdf\n",
+            "\n",
+            "        started = time.monotonic()\n",
+            "        result = slice_pdf(data, from_page, to_page)\n",
+            "        logging.info(\"[PaddleOCR] PDF range %s..%s extracted in %.3fs (%s bytes)\", from_page, to_page, time.monotonic() - started, len(result))\n",
+            "        return result\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 439,
+          "end": 440,
+          "lines": [
+            "        \"\"\"Build optionalPayload for async Job API request.\"\"\"\n"
+          ]
+        },
+        {
+          "start": 464,
+          "end": 464,
+          "lines": [
+            "    def _resolved_api_mode(self, config: PaddleOCRConfig) -> str:\n",
+            "        if config.api_mode not in {\"auto\", \"job\", \"direct-image\", \"company-image\"}:\n",
+            "            raise ValueError(f\"Unsupported PaddleOCR API mode: {config.api_mode}\")\n",
+            "        if config.api_mode != \"auto\":\n",
+            "            return config.api_mode\n",
+            "        host = requests.utils.urlparse(config.base_url).hostname or \"\"\n",
+            "        return \"job\" if host in {\"paddleocr\", \"paddleocr-vl\", \"127.0.0.1\", \"localhost\"} or _is_hosted_service(config.base_url) else \"direct-image\"\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 465,
+          "end": 468,
+          "lines": [
+            "    def _is_pdf_data(data: bytes) -> bool:\n",
+            "        if b\"%PDF-\" in data[:1024]:\n",
+            "            return True\n",
+            "        image_signatures = (b\"\\xff\\xd8\\xff\", b\"\\x89PNG\\r\\n\\x1a\\n\", b\"GIF87a\", b\"GIF89a\", b\"II*\\x00\", b\"MM\\x00*\", b\"BM\")\n",
+            "        if data.startswith(image_signatures) or (data.startswith(b\"RIFF\") and data[8:12] == b\"WEBP\"):\n",
+            "            return False\n",
+            "        try:\n",
+            "            return bool(PdfReader(BytesIO(data), strict=False).pages)\n",
+            "        except Exception:\n",
+            "            return False\n"
+          ]
+        },
+        {
+          "start": 469,
+          "end": 472,
+          "lines": [
+            "    def _send_direct_images(self, data: bytes, config: PaddleOCRConfig, callback: Optional[Callable[[float, str], None]]) -> dict[str, Any]:\n",
+            "        self._ZOOMIN = config.direct_render_dpi / 72\n",
+            "        headers = {\"Client-Platform\": \"ragflow\"}\n",
+            "        if config.access_token:\n",
+            "            headers[\"Authorization\"] = f\"Bearer {config.access_token}\"\n",
+            "        completed = 0\n",
+            "        progress_lock = threading.Lock()\n"
+          ]
+        },
+        {
+          "start": 473,
+          "end": 480,
+          "lines": [
+            "        def submit(index_and_image, total_pages):\n",
+            "            nonlocal completed\n",
+            "            index, image = index_and_image\n",
+            "            output = BytesIO()\n",
+            "            image.convert(\"RGB\").save(output, format=\"JPEG\", quality=92)\n",
+            "            encoded = base64.b64encode(output.getvalue()).decode(\"ascii\")\n",
+            "            company = config.api_mode == \"company-image\"\n",
+            "            payload = {\"image\": encoded} if company else {**self._build_payload(config), \"file\": encoded, \"fileType\": 1}\n",
+            "            started = time.monotonic()\n",
+            "            # No redirects: a saved credential may only reach its selected endpoint.\n",
+            "            response = requests.post(config.base_url, json=payload, headers=headers, timeout=(10, config.request_timeout or None), allow_redirects=False)\n",
+            "            if response.status_code != 200:\n",
+            "                raise RuntimeError(f\"[PaddleOCR] direct page {index + 1} failed: HTTP {response.status_code}\")\n",
+            "            body = response.json()\n",
+            "            if company:\n",
+            "                from lig_runtime.company_ocr import convert_response\n",
+            "                result = convert_response(body)\n",
+            "            else:\n",
+            "                result = body.get(\"result\", body)\n",
+            "                if not isinstance(result, dict) or not any(k in result for k in (\"layoutParsingResults\", \"ocrResults\")):\n",
+            "                    raise ValueError(\"Unsupported PaddleX OCR response\")\n",
+            "            self.logger.info(\"[PaddleOCR] page=%s mode=%s seconds=%.3f cache_hit=%s\", index + 1, config.api_mode, time.monotonic() - started, body.get(\"cache_hit\", False))\n",
+            "            if body.get(\"errorCode\") not in (None, 0):\n",
+            "                raise RuntimeError(f\"[PaddleOCR] direct page {index + 1} failed: {body.get('errorMsg')}\")\n",
+            "            with progress_lock:\n",
+            "                completed += 1\n",
+            "                if callback:\n",
+            "                    callback(0.1 + 0.6 * completed / total_pages, f\"[PaddleOCR] direct pages: {completed}/{total_pages}\")\n",
+            "            return index, result\n"
+          ]
+        },
+        {
+          "start": 481,
+          "end": 544,
+          "lines": [
+            "        page_results = []\n",
+            "        if self._is_pdf_data(data):\n",
+            "            render_dpi = config.direct_render_dpi\n",
+            "            with pdfplumber.open(BytesIO(data)) as pdf:\n",
+            "                total_pages = len(pdf.pages)\n",
+            "                if total_pages < 1:\n",
+            "                    raise ValueError(\"[PaddleOCR] PDF contains no pages\")\n",
+            "                workers = min(config.direct_workers, total_pages)\n",
+            "                for start in range(0, total_pages, workers):\n",
+            "                    stop = min(start + workers, total_pages)\n",
+            "                    with _PDFIUM_LOCK:\n",
+            "                        images = [pdf.pages[index].to_image(resolution=render_dpi, antialias=True).original for index in range(start, stop)]\n",
+            "                    try:\n",
+            "                        indexed = list(zip(range(start, stop), images))\n",
+            "                        with ThreadPoolExecutor(max_workers=len(indexed), thread_name_prefix=\"paddleocr-direct\") as executor:\n",
+            "                            page_results.extend(executor.map(lambda item: submit(item, total_pages), indexed))\n",
+            "                    finally:\n",
+            "                        for image in images:\n",
+            "                            image.close()\n",
+            "        else:\n",
+            "            with Image.open(BytesIO(data)) as image:\n",
+            "                page_image = image.convert(\"RGB\").copy()\n",
+            "            try:\n",
+            "                page_results.append(submit((0, page_image), 1))\n",
+            "            finally:\n",
+            "                page_image.close()\n",
+            "        page_results.sort(key=lambda item: item[0])\n",
+            "        combined = {\"layoutParsingResults\": [], \"ocrResults\": []}\n",
+            "        for _, result in page_results:\n",
+            "            combined[\"layoutParsingResults\"].extend(result.get(\"layoutParsingResults\", []))\n",
+            "            combined[\"ocrResults\"].extend(result.get(\"ocrResults\", []))\n",
+            "        return combined\n"
+          ]
+        },
+        {
+          "start": 546,
+          "end": 554,
+          "lines": [
+            "        \"\"\"Send a local Job API request or page images to a direct PaddleX API.\"\"\"\n",
+            "        mode = self._resolved_api_mode(config)\n",
+            "        self.logger.info(\"[PaddleOCR] API mode=%s endpoint=%s\", mode, config.base_url)\n",
+            "        if mode in {\"direct-image\", \"company-image\"}:\n",
+            "            return self._send_direct_images(data, config, callback)\n"
+          ]
+        },
+        {
+          "start": 559,
+          "end": 563,
+          "lines": [
+            "            headers[\"Authorization\"] = f\"Bearer {config.access_token}\"\n"
+          ]
+        },
+        {
+          "start": 565,
+          "end": 566,
+          "lines": [
+            "        deadline = time.monotonic() + config.request_timeout if config.request_timeout else float(\"inf\")\n"
+          ]
+        },
+        {
+          "start": 567,
+          "end": 568,
+          "lines": [
+            "        def _remaining():\n",
+            "            if not config.request_timeout:\n",
+            "                return (10, None)\n"
+          ]
+        },
+        {
+          "start": 586,
+          "end": 586,
+          "lines": [
+            "                \"renderDpi\": str(config.direct_render_dpi),\n"
+          ]
+        },
+        {
+          "start": 626,
+          "end": 626,
+          "lines": [
+            "            if callback:\n",
+            "                try:\n",
+            "                    callback(None, \"\")\n",
+            "                except BaseException:\n",
+            "                    try:\n",
+            "                        requests.delete(poll_url, headers=headers, timeout=5)\n",
+            "                    except requests.RequestException as cancel_error:\n",
+            "                        self.logger.warning(f\"[PaddleOCR] failed to cancel remote job {job_id}: {cancel_error}\")\n",
+            "                    raise\n"
+          ]
+        },
+        {
+          "start": 648,
+          "end": 648,
+          "lines": [
+            "            elif state in {\"canceled\", \"cancelled\"}:\n",
+            "                raise RuntimeError(f\"[PaddleOCR] job {job_id} was canceled\")\n"
+          ]
+        },
+        {
+          "start": 664,
+          "end": 665,
+          "lines": [
+            "            result_resp = requests.get(result_json_url, timeout=_remaining(), stream=True)\n"
+          ]
+        },
+        {
+          "start": 670,
+          "end": 671,
+          "lines": []
+        },
+        {
+          "start": 672,
+          "end": 676,
+          "lines": [
+            "        try:\n",
+            "            for raw_line in result_resp.iter_lines(decode_unicode=True):\n",
+            "                line = (raw_line or \"\").strip()\n",
+            "                if line:\n"
+          ]
+        },
+        {
+          "start": 677,
+          "end": 679,
+          "lines": [
+            "        except ValueError as exc:\n",
+            "            raise RuntimeError(f\"[PaddleOCR] result JSONL parse error: {exc}\") from exc\n",
+            "        finally:\n",
+            "            result_resp.close()\n"
+          ]
+        },
+        {
+          "start": 753,
+          "end": 754,
+          "lines": [
+            "        \"\"\"Generate page images from PDF for cropping.\n",
+            "\n",
+            "        fnm holds only the pages of the current task, so it is indexed from 0\n",
+            "        while page_from stays the absolute page number the position tags need.\n",
+            "        \"\"\"\n"
+          ]
+        },
+        {
+          "start": 759,
+          "end": 760,
+          "lines": [
+            "                with _PDFIUM_LOCK:\n",
+            "                    self.page_images = [p.to_image(resolution=72, antialias=True).original for p in self.pdf.pages[: page_to - page_from]]\n"
+          ]
+        }
+      ]
+    },
+    "deepdoc/parser/pdf_parser.py": {
+      "source_sha256": "7c41cd19d38d4a42ebd2d50ab128f31bbb0aa34ed8876ca6bf9ee9f55ded282a",
+      "output_sha256": "0e91f819cea70b09e6081d83356c8dfdb649106ca980cb09ee935a08d70296aa",
+      "edits": [
+        {
+          "start": 69,
+          "end": 69,
+          "lines": [
+            "        from lig_runtime.model_lifecycle import mark_deepdoc_models\n",
+            "\n",
+            "        mark_deepdoc_models()\n",
+            "        if os.environ.get(\"LIG_CLIENT_OCR_ONLY\", \"false\").lower() == \"true\":\n",
+            "            raise ValueError(\"이 서버는 개인 PC OCR 전용입니다. 문서를 데이터셋에 업로드하고 '내 PC' 파서를 선택하십시오. 에이전트 임시 첨부의 서버 DeepDOC 실행은 지원하지 않습니다.\")\n"
+          ]
+        }
+      ]
+    },
+    "deepdoc/vision/ocr.py": {
+      "source_sha256": "1b5a1585f38516fce2c7a436c35ada1ceea925ef1f861b05d7759934c658d500",
+      "output_sha256": "52dc1eaa85dd8c852de59bccd5f25313faa5f035f301d137a3b7ccfb99d34be3",
+      "edits": [
+        {
+          "start": 24,
+          "end": 25,
+          "lines": [
+            "from lig_runtime.gpu_detection import onnx_cuda_available\n"
+          ]
+        },
+        {
+          "start": 83,
+          "end": 93,
+          "lines": [
+            "        target_id = 0 if device_id is None else device_id\n",
+            "        return onnx_cuda_available(target_id)\n"
+          ]
+        },
+        {
+          "start": 105,
+          "end": 106,
+          "lines": [
+            "        gpu_mem_limit_mb = int(os.environ.get(\"OCR_GPU_MEM_LIMIT_MB\", \"0\"))\n"
+          ]
+        },
+        {
+          "start": 109,
+          "end": 112,
+          "lines": [
+            "            \"device_id\": provider_device_id,\n",
+            "            \"arena_extend_strategy\": arena_strategy,\n"
+          ]
+        },
+        {
+          "start": 113,
+          "end": 113,
+          "lines": [
+            "        if gpu_mem_limit_mb > 0:\n",
+            "            cuda_provider_options[\"gpu_mem_limit\"] = gpu_mem_limit_mb * 1024 * 1024\n"
+          ]
+        },
+        {
+          "start": 118,
+          "end": 119,
+          "lines": [
+            "        logging.info(f\"load_model {model_file_path} uses GPU (device {provider_device_id}, gpu_mem_limit={cuda_provider_options.get('gpu_mem_limit', 'unlimited')}, arena_strategy={arena_strategy})\")\n"
+          ]
+        }
+      ]
+    },
+    "mcp/server/server.py": {
+      "source_sha256": "906c3e4c357be295e602fa58cf60b1b6d653906613bef723c83146029b984421",
+      "output_sha256": "a451955df98b719e7fa916a37946e4a2d073a2909599f0a231a7af58dfe04e4e",
+      "edits": [
+        {
+          "start": 17,
+          "end": 17,
+          "lines": [
+            "import hashlib\n"
+          ]
+        },
+        {
+          "start": 355,
+          "end": 356,
+          "lines": [
+            "                cache_key = hashlib.sha256(api_key.encode()).hexdigest() + \":\" + dataset_id\n",
+            "                dataset_meta = None if force_refresh else self._get_cached_dataset_metadata(cache_key)\n"
+          ]
+        },
+        {
+          "start": 364,
+          "end": 365,
+          "lines": [
+            "                            self._set_cached_dataset_metadata(cache_key, dataset_meta)\n"
+          ]
+        },
+        {
+          "start": 368,
+          "end": 369,
+          "lines": [
+            "                docs = None if force_refresh else self._get_cached_document_metadata_by_dataset(cache_key)\n"
+          ]
+        },
+        {
+          "start": 415,
+          "end": 416,
+          "lines": [
+            "                        self._set_cached_document_metadata_by_dataset(cache_key, doc_id_meta_list)\n"
+          ]
+        }
+      ]
+    },
+    "rag/app/email.py": {
+      "source_sha256": "c472e6c1309f91c7caa78c41b01218eed5630c3c1ad82ed05f39f96c9eaca45e",
+      "output_sha256": "0ecb59c65d0a1cf87cdd6f1d5423a93e0ba50f8ef65c0baeba6fc484308f5e94",
+      "edits": [
+        {
+          "start": 41,
+          "end": 45,
+          "lines": [
+            "    parser_config = {\n",
+            "        \"chunk_token_num\": 512,\n",
+            "        \"delimiter\": DEFAULT_DELIMITER,\n",
+            "        \"layout_recognize\": \"DeepDOC\",\n",
+            "        **(kwargs.get(\"parser_config\") or {}),\n",
+            "    }\n"
+          ]
+        }
+      ]
+    },
+    "rag/app/naive.py": {
+      "source_sha256": "27ba3a64ffc19f145dee19dbc53b174fd11e6e069c84926c09acf206dce0cf82",
+      "output_sha256": "5ddfcf5c01d4a3b247e651477a1d5168e199eb36ae7e891788b487a35cd554b2",
+      "edits": [
+        {
+          "start": 53,
+          "end": 53,
+          "lines": [
+            "from lig_runtime.client_ocr import parse_on_device\n"
+          ]
+        },
+        {
+          "start": 169,
+          "end": 169,
+          "lines": [
+            "\n",
+            "    if not sections and not tables:\n",
+            "        if callback:\n",
+            "            callback(0.3, \"[DeepDoc] no OCR sections found; trying embedded PDF text.\")\n",
+            "        fallback_kwargs = dict(kwargs)\n",
+            "        fallback_kwargs.pop(\"layout_recognizer\", None)\n",
+            "        try:\n",
+            "            plain_sections, plain_tables, plain_parser = by_plaintext(\n",
+            "                filename=filename,\n",
+            "                binary=binary,\n",
+            "                from_page=from_page,\n",
+            "                to_page=to_page,\n",
+            "                callback=callback,\n",
+            "                layout_recognizer=\"Plain Text\",\n",
+            "                **fallback_kwargs,\n",
+            "            )\n",
+            "            if plain_sections or plain_tables:\n",
+            "                if callback:\n",
+            "                    callback(0.4, \"[DeepDoc] fallback succeeded with embedded PDF text.\")\n",
+            "                return plain_sections, plain_tables, plain_parser\n",
+            "        except Exception as exc:\n",
+            "            logging.warning(\"Embedded PDF text fallback after DeepDoc failed: %s\", exc)\n"
+          ]
+        },
+        {
+          "start": 392,
+          "end": 392,
+          "lines": [
+            "    def fallback(reason: str):\n",
+            "        logging.warning(\"PaddleOCR could not build PDF sections; continuing with fallback parsers: %s\", reason)\n",
+            "        if callback:\n",
+            "            callback(0.15, f\"[PaddleOCR] {reason}; trying embedded PDF text.\")\n",
+            "\n",
+            "        fallback_kwargs = dict(kwargs)\n",
+            "        fallback_kwargs.pop(\"layout_recognizer\", None)\n",
+            "        fallback_kwargs.pop(\"parse_method\", None)\n",
+            "        fallback_kwargs.pop(\"paddleocr_llm_name\", None)\n",
+            "\n",
+            "        try:\n",
+            "            sections, tables, parser = by_plaintext(\n",
+            "                filename=filename,\n",
+            "                binary=binary,\n",
+            "                from_page=from_page,\n",
+            "                to_page=to_page,\n",
+            "                callback=callback,\n",
+            "                layout_recognizer=\"Plain Text\",\n",
+            "                **fallback_kwargs,\n",
+            "            )\n",
+            "            if sections or tables:\n",
+            "                if callback:\n",
+            "                    callback(0.3, \"[PaddleOCR] fallback succeeded with embedded PDF text.\")\n",
+            "                return sections, tables, parser\n",
+            "        except Exception as exc:\n",
+            "            logging.warning(\"Embedded PDF text fallback failed: %s\", exc)\n",
+            "\n",
+            "        if callback:\n",
+            "            callback(0.3, \"[PaddleOCR] no embedded text found; continuing with DeepDoc.\")\n",
+            "        try:\n",
+            "            return by_deepdoc(\n",
+            "                filename=filename,\n",
+            "                binary=binary,\n",
+            "                from_page=from_page,\n",
+            "                to_page=to_page,\n",
+            "                lang=lang,\n",
+            "                callback=callback,\n",
+            "                pdf_cls=pdf_cls,\n",
+            "                **fallback_kwargs,\n",
+            "            )\n",
+            "        except Exception as exc:\n",
+            "            logging.warning(\"DeepDoc fallback after PaddleOCR failed: %s\", exc)\n",
+            "            if callback:\n",
+            "                callback(0.4, f\"[PaddleOCR] all PDF parsers returned no content: {exc}\")\n",
+            "            return [], [], None\n",
+            "\n",
+            "    explicit_paddleocr_model = bool(paddleocr_llm_name)\n"
+          ]
+        },
+        {
+          "start": 396,
+          "end": 397,
+          "lines": [
+            "                paddleocr_llm_name = ensure_paddleocr_from_env(tenant_id) or get_first_provider_model_name(tenant_id, \"PaddleOCR\", LLMType.OCR)\n"
+          ]
+        },
+        {
+          "start": 409,
+          "end": 409,
+          "lines": [
+            "                    from_page=from_page,\n",
+            "                    to_page=to_page,\n"
+          ]
+        },
+        {
+          "start": 412,
+          "end": 413,
+          "lines": [
+            "                if sections or tables:\n",
+            "                    return sections, tables, pdf_parser\n",
+            "                return fallback(\"the OCR result contained no text sections\")\n"
+          ]
+        },
+        {
+          "start": 415,
+          "end": 415,
+          "lines": [
+            "                if explicit_paddleocr_model:\n",
+            "                    raise RuntimeError(f\"Configured PaddleOCR model {paddleocr_llm_name!r} is unavailable: {e}\") from e\n",
+            "                return fallback(f\"request failed: {e}\")\n"
+          ]
+        },
+        {
+          "start": 416,
+          "end": 417,
+          "lines": [
+            "        return fallback(\"no PaddleOCR model is configured\")\n"
+          ]
+        },
+        {
+          "start": 418,
+          "end": 421,
+          "lines": [
+            "    return fallback(\"tenant information is unavailable\")\n"
+          ]
+        },
+        {
+          "start": 550,
+          "end": 550,
+          "lines": [
+            "    \"client-paddleocr-vl\": parse_on_device,\n",
+            "    \"client-deepdoc\": parse_on_device,\n"
+          ]
+        },
+        {
+          "start": 1112,
+          "end": 1112,
+          "lines": [
+            "            if not re.search(r\"\\.(docx|pdf|csv|xlsx?|txt|py|js|java|c|cpp|h|php|go|ts|sh|cs|kt|sql|md|markdown|mdx|json|html?|doc|pptx?)$\", embed_filename, re.IGNORECASE):\n",
+            "                logging.debug(\"Skipping unsupported embedded stream: %s\", embed_filename)\n",
+            "                continue\n"
+          ]
+        }
+      ]
+    },
+    "rag/app/picture.py": {
+      "source_sha256": "edce8d24872a07ceed63d503404ca7b59404dfef9ed6fc4a3185dcab1d025e4e",
+      "output_sha256": "ff0f056bf10023335ecb951370f39fe59b38a653803494362cc8e56b0281a008",
+      "edits": [
+        {
+          "start": 86,
+          "end": 86,
+          "lines": [
+            "        paddleocr_selected = _is_paddleocr_selected(parser_config)\n"
+          ]
+        },
+        {
+          "start": 88,
+          "end": 89,
+          "lines": [
+            "        if not txt and not paddleocr_selected:\n"
+          ]
+        },
+        {
+          "start": 90,
+          "end": 92,
+          "lines": [
+            "            txt = _try_local_ocr_text(img)\n"
+          ]
+        },
+        {
+          "start": 93,
+          "end": 95,
+          "lines": [
+            "        if txt:\n",
+            "            ocr_engine = \"PaddleOCR\" if paddleocr_selected else \"local DeepDoc OCR\"\n",
+            "            callback(0.4, f\"Finish {ocr_engine}: ({txt[:12]} ...)\")\n",
+            "        elif paddleocr_selected:\n",
+            "            callback(0.4, \"PaddleOCR produced no text; continuing with the CV LLM fallback.\")\n"
+          ]
+        },
+        {
+          "start": 113,
+          "end": 113,
+          "lines": [
+            "            logging.warning(\"CV LLM image description failed; preserving OCR fallback: %s\", e)\n",
+            "            if not txt and paddleocr_selected:\n",
+            "                callback(0.6, \"CV LLM fallback unavailable; continuing with local DeepDoc OCR.\")\n",
+            "                txt = _try_local_ocr_text(img)\n"
+          ]
+        },
+        {
+          "start": 114,
+          "end": 116,
+          "lines": [
+            "                callback(0.8, f\"Using OCR text after CV LLM fallback: ({txt[:12]} ...)\")\n"
+          ]
+        },
+        {
+          "start": 117,
+          "end": 119,
+          "lines": [
+            "            else:\n",
+            "                callback(0.8, \"No OCR text was recognized; creating an image chunk using its file name.\")\n",
+            "                tokenize(doc, filename, eng, language=lang)\n",
+            "            return attach_media_context([doc], 0, image_ctx)\n"
+          ]
+        },
+        {
+          "start": 121,
+          "end": 121,
+          "lines": [
+            "\n",
+            "\n",
+            "def _try_local_ocr_text(image):\n",
+            "    try:\n",
+            "        boxes = ocr(np.array(image))\n",
+            "        return \"\\n\".join([text[0] for _, text in boxes if text[0]])\n",
+            "    except Exception:\n",
+            "        logging.exception(\"Local DeepDoc image OCR failed; continuing with fallback processing\")\n",
+            "        return \"\"\n",
+            "\n",
+            "\n",
+            "def _is_paddleocr_selected(parser_config):\n",
+            "    layout_recognize = parser_config.get(\"layout_recognize\", \"\")\n",
+            "    if not layout_recognize:\n",
+            "        return False\n",
+            "    layout_recognizer, _ = normalize_layout_recognizer(layout_recognize)\n",
+            "    return layout_recognizer == \"PaddleOCR\"\n"
+          ]
+        },
+        {
+          "start": 141,
+          "end": 142,
+          "lines": [
+            "            paddleocr_llm_name = ensure_paddleocr_from_env(tenant_id) or get_first_provider_model_name(tenant_id, \"PaddleOCR\", LLMType.OCR)\n"
+          ]
+        },
+        {
+          "start": 144,
+          "end": 144,
+          "lines": [
+            "            callback(0.2, \"PaddleOCR is selected but no model is configured; continuing with fallback processing.\")\n"
+          ]
+        },
+        {
+          "start": 151,
+          "end": 152,
+          "lines": [
+            "            logging.warning(\"[PaddleOCR] parse_image is unavailable; continuing with fallback processing\")\n",
+            "            callback(0.2, \"PaddleOCR image parsing is unavailable; continuing with fallback processing.\")\n"
+          ]
+        },
+        {
+          "start": 164,
+          "end": 165,
+          "lines": [
+            "        logging.exception(\"[PaddleOCR] image parsing failed\")\n",
+            "        callback(0.2, f\"PaddleOCR failed; continuing with fallback processing: {e}\")\n",
+            "        return \"\"\n"
+          ]
+        }
+      ]
+    },
+    "rag/flow/parser/parser.py": {
+      "source_sha256": "7af0e68682104f612cc256146a979aa974369001bed25546b771c079a788217f",
+      "output_sha256": "864fecf72b213fb963251a1d1d984fe75ecd154f0e32483e520008c789ade2d1",
+      "edits": [
+        {
+          "start": 667,
+          "end": 668,
+          "lines": [
+            "                return ensure_paddleocr_from_env(tenant_id) or get_first_provider_model_name(tenant_id, \"PaddleOCR\", LLMType.OCR)\n"
+          ]
+        },
+        {
+          "start": 1434,
+          "end": 1434,
+          "lines": [
+            "            from api.db.services.document_service import DocumentService\n",
+            "            from lig_runtime.document_password import prepare_document_for_parsing\n",
+            "\n",
+            "            found, document = DocumentService.get_by_id(self._canvas._doc_id)\n",
+            "            if found:\n",
+            "                name, blob, _ = prepare_document_for_parsing(name, blob, document.parser_config)\n"
+          ]
+        },
+        {
+          "start": 1439,
+          "end": 1440,
+          "lines": [
+            "            if name.split(\".\")[-1].lower() not in conf.get(\"suffix\", []):\n"
+          ]
+        }
+      ]
+    },
+    "rag/flow/parser/pdf_chunk_metadata.py": {
+      "source_sha256": "937fd0262f53bfb4011555a7654b0927be3038f69a9936497cfc4f6cd0a0f1eb",
+      "output_sha256": "af9964a8af2c2921da110ab529d254d22e0d7803ba0e3f5bc98139402c558594",
+      "edits": [
+        {
+          "start": 193,
+          "end": 194,
+          "lines": [
+            "        blob = settings.STORAGE_IMPL.get(bucket, name)\n",
+            "        from api.db.services.document_service import DocumentService\n",
+            "        from lig_runtime.document_password import prepare_document_for_parsing\n",
+            "\n",
+            "        found, document = DocumentService.get_by_id(canvas._doc_id)\n",
+            "        if found:\n",
+            "            _, blob, _ = prepare_document_for_parsing(document.name, blob, document.parser_config)\n",
+            "        return blob\n"
+          ]
+        }
+      ]
+    },
+    "rag/llm/embedding_model.py": {
+      "source_sha256": "0efdebf67db6ab4dd48a6be561bc7ba6db30c93fa02e465a2bd429005a0898b3",
+      "output_sha256": "dc27a977a7a56b61b7ce8ba8cb112b5e60de62305ba248e8da67feda48bc4b27",
+      "edits": [
+        {
+          "start": 18,
+          "end": 18,
+          "lines": [
+            "import time\n"
+          ]
+        },
+        {
+          "start": 946,
+          "end": 946,
+          "lines": [
+            "    def _call(self, batch):\n",
+            "        res = self.client.embeddings.create(input=batch, model=self.model_name, encoding_format=\"float\")\n",
+            "        ordered = _sorted_by_index(res.data)\n",
+            "        if len(ordered) != len(batch) or [row.index for row in ordered] != list(range(len(batch))):\n",
+            "            raise EmbeddingError(\"Embedding response count/index mismatch\")\n",
+            "        vectors = [row.embedding for row in ordered]\n",
+            "        if self.model_name == \"/home/work/AILAB/EmbeddingModels/Qwen3-Embedding-8B\" and any(len(v) != 4096 for v in vectors):\n",
+            "            raise EmbeddingError(\"Company Qwen3 embedding must return 4096 dimensions\")\n",
+            "        return vectors, total_token_count_from_response(res)\n",
+            "\n",
+            "    def encode(self, texts: list):\n",
+            "        # Compatible endpoints own their input limits; do not impose OpenAI's 8191-token limit.\n",
+            "        batch_size = max(1, int(os.environ.get(\"EMBEDDING_BATCH_SIZE\", \"8\")))\n",
+            "        return self._batched_encode(texts, self._call, batch_size=batch_size)\n",
+            "\n",
+            "    def encode_queries(self, text):\n",
+            "        if self.model_name == \"/home/work/AILAB/EmbeddingModels/Qwen3-Embedding-8B\":\n",
+            "            instruction = os.environ.get(\"LIG_QWEN_QUERY_INSTRUCTION\", \"Retrieve internal document passages relevant to the user's question.\").strip()\n",
+            "            prefix = f\"Instruct: {instruction}\\nQuery:\"\n",
+            "            if instruction and not text.startswith(prefix):\n",
+            "                text = prefix + text\n",
+            "        vectors, tokens = self._batched_encode([text], self._call, batch_size=1)\n",
+            "        return vectors[0], tokens\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 1230,
+          "end": 1230,
+          "lines": [
+            "        self.fail_fast = False\n",
+            "\n",
+            "    def _request(self, payload, max_retries=None):\n",
+            "        if max_retries is None:\n",
+            "            max_retries = max(0, int(os.environ.get(\"HUGGINGFACE_EMBEDDING_MAX_RETRIES\", \"0\")))\n",
+            "        attempt = 0\n",
+            "        while True:\n",
+            "            try:\n",
+            "                response = requests.post(\n",
+            "                    f\"{self.base_url}/embed\",\n",
+            "                    json=payload,\n",
+            "                    headers={\"Content-Type\": \"application/json\"},\n",
+            "                    timeout=float(os.environ.get(\"HUGGINGFACE_EMBEDDING_TIMEOUT_SECONDS\", \"300\")),\n",
+            "                )\n",
+            "                if response.status_code not in (408, 429) and response.status_code < 500:\n",
+            "                    return response\n",
+            "                if self.fail_fast:\n",
+            "                    return response\n",
+            "                detail = f\"HTTP {response.status_code}\"\n",
+            "                if max_retries and attempt >= max_retries:\n",
+            "                    return response\n",
+            "            except requests.RequestException as error:\n",
+            "                if self.fail_fast:\n",
+            "                    raise ModelException(\"Embedding transition endpoint is unavailable\", retryable=True) from error\n",
+            "                detail = str(error)\n",
+            "                if max_retries and attempt >= max_retries:\n",
+            "                    raise ModelException(f\"Embedding service unavailable after retries: {error}\", retryable=True) from error\n",
+            "            attempt += 1\n",
+            "            delay = min(30, 2 ** min(attempt - 1, 5))\n",
+            "            logger.warning(\"Embedding service unavailable (%s); retrying in %ss\", detail, delay)\n",
+            "            time.sleep(delay)\n"
+          ]
+        },
+        {
+          "start": 1232,
+          "end": 1233,
+          "lines": [
+            "        response = self._request({\"inputs\": texts})\n"
+          ]
+        },
+        {
+          "start": 1238,
+          "end": 1239,
+          "lines": [
+            "        query_retries = max(0, int(os.environ.get(\"HUGGINGFACE_EMBEDDING_QUERY_MAX_RETRIES\", \"3\")))\n",
+            "        response = self._request({\"inputs\": text}, query_retries)\n"
+          ]
+        }
+      ]
+    },
+    "rag/llm/ocr_model.py": {
+      "source_sha256": "0b6b41d1cca286941a502fd0ae7306797c12b880fdcafda21f4bb9d7d0472b1e",
+      "output_sha256": "65f9c0050dc03e091e3a5e8e31b1b66c355818a1687c651834e5c829bd40086a",
+      "edits": [
+        {
+          "start": 106,
+          "end": 107,
+          "lines": [
+            "        if isinstance(key, dict):\n",
+            "            raw_config = key\n",
+            "        elif key:\n"
+          ]
+        },
+        {
+          "start": 120,
+          "end": 121,
+          "lines": [
+            "            from lig_runtime.ocr_config import resolve\n",
+            "            return resolve(config, key, env_key, default=default)\n"
+          ]
+        },
+        {
+          "start": 122,
+          "end": 123,
+          "lines": [
+            "        from lig_runtime.ocr_config import access_token, resolve\n",
+            "        self.paddleocr_base_url = resolve(config, \"paddleocr_base_url\", \"paddleocr_api_url\", \"PADDLEOCR_BASE_URL\", \"PADDLEOCR_API_URL\", default=\"\")\n"
+          ]
+        },
+        {
+          "start": 124,
+          "end": 125,
+          "lines": [
+            "        self.paddleocr_access_token = access_token(config)\n",
+            "        self.paddleocr_api_mode = _resolve_config(\"paddleocr_api_mode\", \"PADDLEOCR_API_MODE\", \"auto\")\n",
+            "        self.paddleocr_direct_workers = int(_resolve_config(\"paddleocr_direct_workers\", \"PADDLEOCR_DIRECT_WORKERS\", 2))\n",
+            "        self.paddleocr_direct_render_dpi = int(_resolve_config(\"paddleocr_direct_render_dpi\", \"PADDLEOCR_DIRECT_RENDER_DPI\", 144))\n",
+            "        self.paddleocr_request_timeout = int(_resolve_config(\"paddleocr_request_timeout\", \"PADDLEOCR_REQUEST_TIMEOUT\", 0))\n"
+          ]
+        },
+        {
+          "start": 140,
+          "end": 140,
+          "lines": [
+            "            api_mode=self.paddleocr_api_mode,\n",
+            "            direct_workers=self.paddleocr_direct_workers,\n",
+            "            direct_render_dpi=self.paddleocr_direct_render_dpi,\n",
+            "            request_timeout=self.paddleocr_request_timeout,\n"
+          ]
+        },
+        {
+          "start": 145,
+          "end": 145,
+          "lines": [
+            "    def verify_connection(self) -> tuple[bool, str]:\n",
+            "        ok, reason = self.check_installation()\n",
+            "        if not ok or self.paddleocr_api_mode != \"company-image\":\n",
+            "            return ok, reason\n",
+            "        from io import BytesIO\n",
+            "        from PIL import Image, ImageDraw, ImageFont\n",
+            "        image = Image.new(\"RGB\", (640, 160), \"white\")\n",
+            "        try:\n",
+            "            ImageDraw.Draw(image).text((20, 50), \"OCR TEST 12345\", font=ImageFont.load_default(size=36), fill=\"black\")\n",
+            "            binary = BytesIO()\n",
+            "            image.save(binary, format=\"JPEG\")\n",
+            "        finally:\n",
+            "            image.close()\n",
+            "        # Verification is finite even when document OCR deliberately waits forever.\n",
+            "        budget = int(os.environ.get(\"LLM_VERIFY_TIMEOUT_SECONDS\", \"180\")) or 180\n",
+            "        text = PaddleOCRParser.parse_image(self, \"synthetic-verification.jpg\", binary=binary.getvalue(), request_timeout=max(1, budget - 10))\n",
+            "        return bool(text.strip()), \"Company OCR returned no text\" if not text.strip() else \"\"\n",
+            "\n",
+            "    def _apply_dataset_overrides(self, kwargs: dict) -> dict:\n",
+            "        # Dataset settings are stored with paddleocr_* names, while the\n",
+            "        # parser accepts generic names. Translate them for every task so\n",
+            "        # all executor containers consume the shared DB value.\n",
+            "        resolved = dict(kwargs)\n",
+            "        for source, target in {\n",
+            "            \"paddleocr_api_url\": \"base_url\",\n",
+            "            \"paddleocr_base_url\": \"base_url\",\n",
+            "            \"paddleocr_access_token\": \"access_token\",\n",
+            "            \"paddleocr_algorithm\": \"algorithm\",\n",
+            "            \"paddleocr_api_mode\": \"api_mode\",\n",
+            "            \"paddleocr_direct_workers\": \"direct_workers\",\n",
+            "            \"paddleocr_direct_render_dpi\": \"direct_render_dpi\",\n",
+            "            \"paddleocr_request_timeout\": \"request_timeout\",\n",
+            "        }.items():\n",
+            "            if source in resolved and resolved[source] not in (None, \"\"):\n",
+            "                resolved[target] = resolved.pop(source)\n",
+            "        if \"base_url\" in resolved and resolved[\"base_url\"].rstrip(\"/\") != self.base_url.rstrip(\"/\") and \"access_token\" not in resolved:\n",
+            "            resolved[\"access_token\"] = \"\"\n",
+            "        return resolved\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 146,
+          "end": 146,
+          "lines": [
+            "        kwargs = self._apply_dataset_overrides(kwargs)\n"
+          ]
+        },
+        {
+          "start": 154,
+          "end": 154,
+          "lines": [
+            "        kwargs = self._apply_dataset_overrides(kwargs)\n"
+          ]
+        }
+      ]
+    },
+    "rag/nlp/search.py": {
+      "source_sha256": "e11c2aa749db1a44d0698f3cdda9b85c0519a5919e05d173fec793dfca3b9387",
+      "output_sha256": "c6c2853befe92de89314eff05db13cb89a90d4129cbc748e137fea361130f5f2",
+      "edits": [
+        {
+          "start": 33,
+          "end": 33,
+          "lines": [
+            "from lig_runtime.index_generation import pin_search_generation\n"
+          ]
+        },
+        {
+          "start": 177,
+          "end": 177,
+          "lines": [
+            "    @pin_search_generation\n"
+          ]
+        },
+        {
+          "start": 592,
+          "end": 592,
+          "lines": [
+            "    @pin_search_generation\n"
+          ]
+        }
+      ]
+    },
+    "rag/svr/task_executor.py": {
+      "source_sha256": "fc1ba17dd60427a5a5258f5845d52412023a4dfe25233a674aeb1d0af1ecf0b0",
+      "output_sha256": "f09bb1ae7d9230f34dc2a5cab9684957dba3f948eedf41edca886804eae2ef90",
+      "edits": [
+        {
+          "start": 15,
+          "end": 15,
+          "lines": [
+            "from lig_runtime.client_ocr import ClientOcrPending\n",
+            "from pathlib import Path\n"
+          ]
+        },
+        {
+          "start": 99,
+          "end": 100,
+          "lines": [
+            "from common.constants import PAGERANK_FLD, TAG_FLD, SVR_CONSUMER_GROUP_NAME, TaskStatus\n"
+          ]
+        },
+        {
+          "start": 202,
+          "end": 202,
+          "lines": [
+            "TASK_LEASE_SECONDS = int(os.environ.get(\"TASK_LEASE_SECONDS\", \"180\"))\n",
+            "TASK_LEASE_REFRESH_SECONDS = max(5, min(60, TASK_LEASE_SECONDS // 3))\n",
+            "TASK_CANCEL_GRACE_SECONDS = max(1.0, float(os.environ.get(\"TASK_CANCEL_GRACE_SECONDS\", \"5\")))\n",
+            "TASK_CANCEL_POLL_SECONDS = max(0.25, float(os.environ.get(\"TASK_CANCEL_POLL_SECONDS\", \"1\")))\n",
+            "TASK_PENDING_CLAIM_IDLE_SECONDS = max(\n",
+            "    float(WORKER_HEARTBEAT_TIMEOUT) * 2,\n",
+            "    float(os.environ.get(\"TASK_PENDING_CLAIM_IDLE_SECONDS\", \"300\")),\n",
+            ")\n"
+          ]
+        },
+        {
+          "start": 259,
+          "end": 259,
+          "lines": [
+            "            redis_msg = REDIS_CONN.claim_stale_message(\n",
+            "                svr_queue_names,\n",
+            "                SVR_CONSUMER_GROUP_NAME,\n",
+            "                CONSUMER_NAME,\n",
+            "                int(TASK_PENDING_CLAIM_IDLE_SECONDS * 1000),\n",
+            "            )\n"
+          ]
+        },
+        {
+          "start": 260,
+          "end": 260,
+          "lines": [
+            "                if redis_msg:\n",
+            "                    break\n"
+          ]
+        },
+        {
+          "start": 265,
+          "end": 266,
+          "lines": [
+            "        return None, None, None\n"
+          ]
+        },
+        {
+          "start": 268,
+          "end": 269,
+          "lines": [
+            "        return None, None, None\n"
+          ]
+        },
+        {
+          "start": 273,
+          "end": 274,
+          "lines": [
+            "        return None, None, None\n",
+            "\n",
+            "    if has_canceled(msg[\"id\"]):\n",
+            "        DONE_TASKS += 1\n",
+            "        logging.info(\"Acknowledging canceled pending task %s before lease acquisition\", msg[\"id\"])\n",
+            "        redis_msg.ack()\n",
+            "        return redis_msg, None, None\n",
+            "\n",
+            "    task_lease = RedisDistributedLock(\n",
+            "        f\"task_lease:{msg['id']}\", timeout=TASK_LEASE_SECONDS, blocking_timeout=0\n",
+            "    )\n",
+            "    try:\n",
+            "        lease_acquired = task_lease.acquire()\n",
+            "    except Exception:\n",
+            "        logging.exception(\"Failed to acquire task lease for %s\", msg['id'])\n",
+            "        lease_acquired = False\n",
+            "    if not lease_acquired:\n",
+            "        logging.info(\"Task %s is already running; leaving the message pending\", msg['id'])\n",
+            "        return redis_msg, None, None\n"
+          ]
+        },
+        {
+          "start": 293,
+          "end": 294,
+          "lines": [
+            "        if canceled:\n",
+            "            DONE_TASKS += 1\n"
+          ]
+        },
+        {
+          "start": 296,
+          "end": 297,
+          "lines": [
+            "        task_lease.release()\n",
+            "        return redis_msg, None, None\n"
+          ]
+        },
+        {
+          "start": 321,
+          "end": 322,
+          "lines": [
+            "    from lig_runtime.task_snapshot import apply_snapshot\n",
+            "\n",
+            "    apply_snapshot(task, msg.get(\"lig_config_snapshot\"))\n",
+            "    return redis_msg, task, task_lease\n"
+          ]
+        },
+        {
+          "start": 331,
+          "end": 333,
+          "lines": [
+            "    document_max_bytes = int(os.environ.get(\"LIG_DOCUMENT_MAX_BYTES\", \"0\"))\n",
+            "    if document_max_bytes > 0 and task[\"size\"] > document_max_bytes:\n"
+          ]
+        },
+        {
+          "start": 334,
+          "end": 335,
+          "lines": [
+            "        raise ValueError(\"File size exceeds configured LIG_DOCUMENT_MAX_BYTES (%dMb)\" % (int(document_max_bytes / 1024 / 1024)))\n"
+          ]
+        },
+        {
+          "start": 368,
+          "end": 368,
+          "lines": [
+            "    from lig_runtime.document_password import DocumentPasswordError, prepare_document_for_parsing\n",
+            "\n",
+            "    try:\n",
+            "        parser_filename, binary, parser_config_for_chunk = prepare_document_for_parsing(\n",
+            "            task[\"name\"], binary, parser_config_for_chunk\n",
+            "        )\n",
+            "    except DocumentPasswordError as exc:\n",
+            "        progress_callback(-1, str(exc))\n",
+            "        raise\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 369,
+          "end": 369,
+          "lines": [
+            "    from lig_runtime.client_ocr import run_document_chunker\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 391,
+          "end": 391,
+          "lines": [
+            "                run_document_chunker,\n"
+          ]
+        },
+        {
+          "start": 392,
+          "end": 393,
+          "lines": [
+            "                parser_filename,\n",
+            "                document_id=task[\"doc_id\"],\n",
+            "                task_id=task[\"id\"],\n"
+          ]
+        },
+        {
+          "start": 403,
+          "end": 404,
+          "lines": [
+            "    except (TaskCanceledException, ClientOcrPending):\n"
+          ]
+        },
+        {
+          "start": 764,
+          "end": 765,
+          "lines": [
+            "    @timeout(float(os.environ.get(\"HUGGINGFACE_EMBEDDING_TIMEOUT_SECONDS\", \"300\")))\n"
+          ]
+        },
+        {
+          "start": 775,
+          "end": 776,
+          "lines": [
+            "        callback(prog=0.7 + 0.2 * min(i + settings.EMBEDDING_BATCH_SIZE, len(cnts)) / len(cnts), msg=\"\")\n"
+          ]
+        },
+        {
+          "start": 882,
+          "end": 883,
+          "lines": [
+            "            @timeout(float(os.environ.get(\"HUGGINGFACE_EMBEDDING_TIMEOUT_SECONDS\", \"300\")))\n"
+          ]
+        },
+        {
+          "start": 1610,
+          "end": 1611,
+          "lines": [
+            "            logging.info(f\"GraphRAG task result for task {task.get('id', '')}:\\n{result}\")\n"
+          ]
+        },
+        {
+          "start": 1779,
+          "end": 1779,
+          "lines": [
+            "async def _refresh_task_lease(task_lease, task_id):\n",
+            "    while True:\n",
+            "        await asyncio.sleep(TASK_LEASE_REFRESH_SECONDS)\n",
+            "        if not task_lease.refresh():\n",
+            "            logging.error(\"Task lease ownership is uncertain for %s; stopping executor without acknowledging the task\", task_id)\n",
+            "            os._exit(76)\n",
+            "\n",
+            "\n",
+            "async def _watch_canceled_tasks():\n",
+            "    canceled_since = {}\n",
+            "    while True:\n",
+            "        active_task_ids = set(CURRENT_TASKS)\n",
+            "        now = time.monotonic()\n",
+            "        for task_id in active_task_ids:\n",
+            "            if not has_canceled(task_id):\n",
+            "                canceled_since.pop(task_id, None)\n",
+            "                continue\n",
+            "            first_seen = canceled_since.setdefault(task_id, now)\n",
+            "            if now - first_seen >= TASK_CANCEL_GRACE_SECONDS:\n",
+            "                logging.error(\n",
+            "                    \"Task %s ignored cancellation for %.1fs; restarting isolated executor process\",\n",
+            "                    task_id,\n",
+            "                    now - first_seen,\n",
+            "                )\n",
+            "                os._exit(75)\n",
+            "        for task_id in set(canceled_since) - active_task_ids:\n",
+            "            canceled_since.pop(task_id, None)\n",
+            "        await asyncio.sleep(TASK_CANCEL_POLL_SECONDS)\n",
+            "\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 1787,
+          "end": 1788,
+          "lines": [
+            "    redis_msg, task, task_lease = await collect()\n"
+          ]
+        },
+        {
+          "start": 1789,
+          "end": 1790,
+          "lines": [
+            "        from lig_runtime.model_lifecycle import recycle_idle_gpu_executor\n",
+            "\n",
+            "        if recycle_idle_gpu_executor(len(CURRENT_TASKS)):\n",
+            "            logging.info(\"Recycling idle GPU executor to release cached DeepDoc models\")\n",
+            "            os._exit(0)\n",
+            "        # Clean terminal messages inherited from dead consumers promptly.\n",
+            "        await asyncio.sleep(0.05 if redis_msg else 5)\n"
+          ]
+        },
+        {
+          "start": 1791,
+          "end": 1793,
+          "lines": []
+        },
+        {
+          "start": 1798,
+          "end": 1798,
+          "lines": [
+            "    lease_refresh_task = asyncio.create_task(_refresh_task_lease(task_lease, task_id))\n",
+            "    deferred = False\n"
+          ]
+        },
+        {
+          "start": 1822,
+          "end": 1823,
+          "lines": [
+            "        logging.info(f\"handle_task done for task {task_id}, doc id:{task.get('doc_id', '')}\")\n",
+            "    except ClientOcrPending as e:\n",
+            "        deferred = True\n",
+            "        CURRENT_TASKS.pop(task_id, None)\n",
+            "        TaskService.update_by_id(task_id, {\"retry_count\": max(0, task.get(\"retry_count\", 1) - 1)})\n",
+            "        set_progress(task_id, prog=0.1, msg=f\"[개인 OCR 대기] {e}\")\n",
+            "        logging.info(\"Deferring offline OCR task %s without acknowledging its queue message\", task_id)\n"
+          ]
+        },
+        {
+          "start": 1826,
+          "end": 1826,
+          "lines": [
+            "        try:\n",
+            "            document_tasks = list(TaskService.query(doc_id=task[\"doc_id\"]))\n",
+            "            has_new_run = any(\n",
+            "                (document_task.progress or 0) < 1 and not has_canceled(document_task.id)\n",
+            "                for document_task in document_tasks\n",
+            "            )\n",
+            "            if not has_new_run:\n",
+            "                DocumentService.update_by_id(\n",
+            "                    task[\"doc_id\"], {\"run\": TaskStatus.CANCEL.value, \"progress\": -1}\n",
+            "                )\n",
+            "        except Exception:\n",
+            "            logging.exception(\"Failed to converge canceled document state for task %s\", task_id)\n"
+          ]
+        },
+        {
+          "start": 1839,
+          "end": 1840,
+          "lines": [
+            "        logging.exception(f\"handle_task got exception for task {task_id}, doc id:{task.get('doc_id', '')}\")\n"
+          ]
+        },
+        {
+          "start": 1842,
+          "end": 1843,
+          "lines": [
+            "        if not deferred and not task.get(\"dataflow_id\", \"\"):\n"
+          ]
+        },
+        {
+          "start": 1849,
+          "end": 1853,
+          "lines": [
+            "            try:\n",
+            "                ret = PipelineOperationLogService.record_pipeline_operation(\n",
+            "                    document_id=task[\"doc_id\"], pipeline_id=\"\", task_type=pipeline_task_type, task_id=task_id, referred_document_id=referred_document_id\n",
+            "                )\n",
+            "                get_recording_context().save_func_return_value(\"PipelineOperationLogService.record_pipeline_operation\", ret)\n",
+            "            except Exception:\n",
+            "                logging.exception(\"Failed to record pipeline operation for task %s\", task_id)\n"
+          ]
+        },
+        {
+          "start": 1854,
+          "end": 1855,
+          "lines": [
+            "    lease_refresh_task.cancel()\n",
+            "    await asyncio.gather(lease_refresh_task, return_exceptions=True)\n",
+            "    try:\n",
+            "        task_lease.release()\n",
+            "    finally:\n",
+            "        if not deferred:\n",
+            "            redis_msg.ack()\n"
+          ]
+        },
+        {
+          "start": 1912,
+          "end": 1912,
+          "lines": [
+            "            heartbeat_directory = Path(\"/tmp/lig-worker-heartbeats\")\n",
+            "            heartbeat_directory.mkdir(exist_ok=True)\n",
+            "            (heartbeat_directory / str(pid)).write_text(os.environ.get(\"LIG_WORKER_BOOT_ID\", \"\"), encoding=\"ascii\")\n"
+          ]
+        },
+        {
+          "start": 2003,
+          "end": 2003,
+          "lines": [
+            "    cancel_watchdog_task = asyncio.create_task(_watch_canceled_tasks())\n"
+          ]
+        },
+        {
+          "start": 2031,
+          "end": 2032,
+          "lines": [
+            "        cancel_watchdog_task.cancel()\n",
+            "        await asyncio.gather(report_task, cancel_watchdog_task, return_exceptions=True)\n"
+          ]
+        }
+      ]
+    },
+    "rag/svr/task_executor_limiter.py": {
+      "source_sha256": "9d71b0c22e56b5c7e6b333a80aa83ce9de844f3c0a5ef4e65755660b67d54354",
+      "output_sha256": "44df9e99e0de5f9d7a3a65d135eda012f182a7247e6c0711bb70ee3ad6e3aa13",
+      "edits": [
+        {
+          "start": 22,
+          "end": 22,
+          "lines": [
+            "# Parser concurrency and embedding concurrency pull in opposite directions: the\n",
+            "# first divides the memory budget for page batching, the second decides how many\n",
+            "# requests the embedding backend can group into one forward pass. Defaulting to\n",
+            "# the parser value keeps the previous behaviour when this is not set.\n",
+            "MAX_CONCURRENT_EMBEDDERS = int(os.environ.get(\"MAX_CONCURRENT_EMBEDDERS\", str(MAX_CONCURRENT_CHUNK_BUILDERS)))\n"
+          ]
+        },
+        {
+          "start": 25,
+          "end": 26,
+          "lines": [
+            "embed_limiter = LoopLocalSemaphore(MAX_CONCURRENT_EMBEDDERS)\n"
+          ]
+        }
+      ]
+    },
+    "rag/svr/task_executor_refactor/chunk_builder.py": {
+      "source_sha256": "3cdde4dd9978b5a48af7cd608f0c5f103c6ddfe3df107f72125c423e27633c7d",
+      "output_sha256": "8c13333329d199f43a50e125a61202dba7c78bda883bc875888de9acd90099df",
+      "edits": [
+        {
+          "start": 30,
+          "end": 30,
+          "lines": [
+            "from lig_runtime.client_ocr import ClientOcrPending\n"
+          ]
+        },
+        {
+          "start": 88,
+          "end": 89,
+          "lines": [
+            "        # Merge table parser config and prepare protected documents before parsing.\n"
+          ]
+        },
+        {
+          "start": 90,
+          "end": 90,
+          "lines": [
+            "        from lig_runtime.document_password import prepare_document_for_parsing\n",
+            "\n",
+            "        parser_filename, binary, parser_config = prepare_document_for_parsing(\n",
+            "            ctx.name, binary, parser_config\n",
+            "        )\n"
+          ]
+        },
+        {
+          "start": 92,
+          "end": 92,
+          "lines": [
+            "        from lig_runtime.client_ocr import run_document_chunker\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 96,
+          "end": 96,
+          "lines": [
+            "                run_document_chunker,\n"
+          ]
+        },
+        {
+          "start": 97,
+          "end": 98,
+          "lines": [
+            "                parser_filename,\n",
+            "                document_id=ctx.doc_id,\n",
+            "                task_id=ctx.id,\n"
+          ]
+        },
+        {
+          "start": 110,
+          "end": 111,
+          "lines": [
+            "    except (TaskCanceledException, ClientOcrPending):\n"
+          ]
+        }
+      ]
+    },
+    "rag/svr/task_executor_refactor/chunk_service.py": {
+      "source_sha256": "7e3287050f64e702f72cd7e7cdcddc7d514d5c26b78f90014b4ffa92a6bd6318",
+      "output_sha256": "3391d4b22c3c8e2534fdd63cc891c006feeac25c497a03eb7ec695c5dfd9bcf9",
+      "edits": [
+        {
+          "start": 29,
+          "end": 29,
+          "lines": [
+            "import os\n"
+          ]
+        },
+        {
+          "start": 158,
+          "end": 160,
+          "lines": [
+            "        document_max_bytes = int(os.environ.get(\"LIG_DOCUMENT_MAX_BYTES\", \"0\"))\n",
+            "        if document_max_bytes > 0 and ctx.size > document_max_bytes:\n"
+          ]
+        },
+        {
+          "start": 161,
+          "end": 162,
+          "lines": [
+            "            raise ValueError(\"File size exceeds configured LIG_DOCUMENT_MAX_BYTES (%dMb)\" % (int(document_max_bytes / 1024 / 1024)))\n"
+          ]
+        }
+      ]
+    },
+    "rag/svr/task_executor_refactor/dataflow_service.py": {
+      "source_sha256": "ddc5870fb9723a9199f06b4650a887074e4b4615edb87d7f2b50e94b07fa14d3",
+      "output_sha256": "d17bd023b60aa4b77bb23c1a7d56f1bc15f13732f66ca95c6b03934b43f7f4d6",
+      "edits": [
+        {
+          "start": 244,
+          "end": 245,
+          "lines": []
+        }
+      ]
+    },
+    "rag/svr/task_executor_refactor/embedding_service.py": {
+      "source_sha256": "7937e5de77f8badc953fb476b0f81e986532a9d8f8da17de10818182ec9a3ea2",
+      "output_sha256": "1455902bdb27c51860e9f1f1ba2a556fb3ff3b39c19f1b49cbeb8496d3ca72ec",
+      "edits": [
+        {
+          "start": 21,
+          "end": 21,
+          "lines": [
+            "import asyncio\n"
+          ]
+        },
+        {
+          "start": 89,
+          "end": 93,
+          "lines": [
+            "        # Batch encode contents using EmbeddingUtils. Batches are dispatched\n",
+            "        # together so the backend can group them into one forward pass;\n",
+            "        # embed_limiter bounds how many are actually in flight, and at 1 this\n",
+            "        # behaves exactly like the sequential loop it replaces.\n",
+            "        embedded = 0\n",
+            "\n",
+            "        async def encode_at(start: int):\n",
+            "            nonlocal embedded\n",
+            "            batch = contents[start : start + self._embedding_batch_size]\n"
+          ]
+        },
+        {
+          "start": 99,
+          "end": 101,
+          "lines": [
+            "            embedded += len(batch)\n"
+          ]
+        },
+        {
+          "start": 102,
+          "end": 103,
+          "lines": [
+            "                self._task_context.progress_cb(prog=0.7 + 0.2 * embedded / len(contents), msg=\"\")\n",
+            "            return vts, c\n",
+            "\n",
+            "        # Let the first failure propagate rather than collecting exceptions:\n",
+            "        # gather marks the siblings' exceptions retrieved on its own, and the\n",
+            "        # encode itself runs in a thread pool that a cancellation cannot\n",
+            "        # interrupt, so waiting for them only delays unwinding past the\n",
+            "        # cancellation grace period.\n",
+            "        results = await asyncio.gather(*[encode_at(start) for start in range(0, len(contents), self._embedding_batch_size)])\n",
+            "        vects_batches = [vts for vts, _ in results]\n",
+            "        tk_count += sum(c for _, c in results)\n"
+          ]
+        }
+      ]
+    },
+    "rag/svr/task_executor_refactor/task_handler.py": {
+      "source_sha256": "fe449dc598245d33b703371913c95516307b3b6608b9beed4893d932593b9e55",
+      "output_sha256": "56de6663578a38921305b6e1300a79adf82653c79bc88ef7ac32839e2f9f75b9",
+      "edits": [
+        {
+          "start": 51,
+          "end": 51,
+          "lines": [
+            "from lig_runtime.client_ocr import ClientOcrPending\n"
+          ]
+        },
+        {
+          "start": 170,
+          "end": 170,
+          "lines": [
+            "        except ClientOcrPending:\n",
+            "            raise\n"
+          ]
+        },
+        {
+          "start": 568,
+          "end": 569,
+          "lines": [
+            "                logging.info(f\"GraphRAG task result for task {ctx.id}:\\n{result}\")\n"
+          ]
+        },
+        {
+          "start": 581,
+          "end": 581,
+          "lines": [
+            "        except ClientOcrPending:\n",
+            "            raise\n"
+          ]
+        }
+      ]
+    },
+    "rag/utils/infinity_conn.py": {
+      "source_sha256": "0cf72c7822c5ac85ad71ef584d045e255bf9a713b4fc5eac9ddf52b202d92cc5",
+      "output_sha256": "bde284355dcaa6ea494723222425d5cf8964e27a8b53d3a2771fb068214e1fe6",
+      "edits": [
+        {
+          "start": 474,
+          "end": 480,
+          "lines": [
+            "            if table_name not in db_instance.list_tables().table_names:\n"
+          ]
+        },
+        {
+          "start": 499,
+          "end": 501,
+          "lines": [
+            "                # init_kb() normally creates the table before any insert reaches here.\n",
+            "                self.logger.warning(f\"Creating missing table {table_name} with base schema, parser_id: {parser_id}\")\n"
+          ]
+        },
+        {
+          "start": 502,
+          "end": 503,
+          "lines": [
+            "            table_instance = db_instance.get_table(table_name)\n"
+          ]
+        },
+        {
+          "start": 507,
+          "end": 507,
+          "lines": [
+            "            json_columns = {name for name, column_type, _, _ in clmns if str(column_type).lower().startswith(\"json\")}\n"
+          ]
+        },
+        {
+          "start": 523,
+          "end": 523,
+          "lines": [
+            "                        d[k] = \"###\".join(v) if isinstance(v, list) else v\n"
+          ]
+        },
+        {
+          "start": 595,
+          "end": 595,
+          "lines": [
+            "                    elif k in json_columns:\n",
+            "                        # Full-row copies include JSON defaults such as aliases=[].\n",
+            "                        # The thrift list encoder cannot encode an empty list.\n",
+            "                        d[k] = json.dumps(v, ensure_ascii=False) if not isinstance(v, str) else v\n"
+          ]
+        },
+        {
+          "start": 622,
+          "end": 622,
+          "lines": [
+            "            for document in docs:\n",
+            "                empty_fields = [key for key, value in document.items() if isinstance(value, list) and not value]\n",
+            "                if empty_fields:\n",
+            "                    raise ValueError(f\"Unencoded empty lists for Infinity fields: {', '.join(empty_fields)}\")\n"
+          ]
+        }
+      ]
+    },
+    "rag/utils/redis_conn.py": {
+      "source_sha256": "ae876a6ad5b8829c7eed558dd123aa3ebcaba2e29f89844ef575d89016770362",
+      "output_sha256": "bdc4583f07087f6266e67840a28110c61ff8ad538acef77a7f3d813806bafc87",
+      "edits": [
+        {
+          "start": 479,
+          "end": 479,
+          "lines": [
+            "    def claim_stale_message(self, queue_names, group_name, consumer_name, min_idle_time_ms):\n",
+            "        \"\"\"Claim one message abandoned by an inactive or replaced consumer.\"\"\"\n",
+            "        for queue_name in queue_names:\n",
+            "            try:\n",
+            "                group_info = self.REDIS.xinfo_groups(queue_name)\n",
+            "                if not any(gi[\"name\"] == group_name for gi in group_info):\n",
+            "                    continue\n",
+            "                claimed = self.REDIS.xautoclaim(\n",
+            "                    queue_name, group_name, consumer_name, min_idle_time_ms,\n",
+            "                    start_id=\"0-0\", count=1,\n",
+            "                )\n",
+            "                messages = claimed[1] if len(claimed) > 1 else []\n",
+            "                if not messages:\n",
+            "                    continue\n",
+            "                msg_id, payload = messages[0]\n",
+            "                logging.warning(\n",
+            "                    \"Claimed stale queue message %s from %s for consumer %s\",\n",
+            "                    msg_id, queue_name, consumer_name,\n",
+            "                )\n",
+            "                return RedisMsg(self.REDIS, queue_name, group_name, msg_id, payload)\n",
+            "            except Exception as e:\n",
+            "                if \"no such key\" not in str(e).lower():\n",
+            "                    logging.warning(\n",
+            "                        \"RedisDB.claim_stale_message %s got exception: %s\", queue_name, e\n",
+            "                    )\n",
+            "                    self.__open__()\n",
+            "        return None\n",
+            "\n"
+          ]
+        },
+        {
+          "start": 563,
+          "end": 563,
+          "lines": [
+            "    def refresh(self):\n",
+            "        try:\n",
+            "            return bool(REDIS_CONN.REDIS.eval(\n",
+            "                \"if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) else return 0 end\",\n",
+            "                1, self.lock_key, self.lock_value, int(self.timeout * 1000),\n",
+            "            ))\n",
+            "        except Exception:\n",
+            "            logging.exception(\"Failed to refresh Redis lock %s\", self.lock_key)\n",
+            "            return False\n",
+            "\n"
+          ]
+        }
+      ]
+    }
+  }
+}

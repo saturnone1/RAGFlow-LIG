@@ -1,0 +1,52 @@
+name: ${OCR_PROJECT_NAME:-lig-private-ocr-unconfigured}
+services:
+  ocr:
+    image: ${OCR_CLIENT_IMAGE:-lig/ocr-client:v0.27.2-2}
+    environment:
+      OCR_ENGINE: ${OCR_ENGINE:-deepdoc}
+      # 작업 동시 수: PC의 CPU/RAM/VRAM을 측정한 뒤 조정합니다. 자원 상한은 아닙니다.
+      OCR_WORKERS: ${OCR_WORKERS:-1}
+    volumes:
+      - ./state:/state:ro
+    ports:
+      - "${OCR_BIND_IP:-0.0.0.0}:42320:42320"
+    restart: unless-stopped
+    networks: [ocr]
+
+  paddleocr-vl-vlm:
+    profiles: [paddleocr-vl]
+    image: lig/paddleocr-vl-vlm:1.6-2
+    environment:
+      PADDLEOCR_VL_GPU_MEMORY_UTILIZATION: ${PADDLEOCR_VL_GPU_MEMORY_UTILIZATION:-0.60}
+      PADDLEOCR_VL_MAX_MODEL_LEN: ${PADDLEOCR_VL_MAX_MODEL_LEN:-16384}
+      PADDLEOCR_VL_MAX_NUM_BATCHED_TOKENS: ${PADDLEOCR_VL_MAX_NUM_BATCHED_TOKENS:-16384}
+      PADDLEOCR_VL_MAX_NUM_SEQS: ${PADDLEOCR_VL_MAX_NUM_SEQS:-8}
+      PADDLEOCR_VL_API_SERVER_COUNT: 1
+    gpus: all
+    shm_size: 64gb
+    healthcheck:
+      test: [CMD, curl, -f, http://127.0.0.1:8080/health]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+      start_period: 300s
+    restart: unless-stopped
+    networks:
+      ocr:
+        aliases: [paddleocr-vlm-server]
+
+  paddleocr-vl-api:
+    profiles: [paddleocr-vl]
+    image: lig/paddleocr-vl-pipeline-cpu:1.6-1
+    environment:
+      VLM_BACKEND: vllm
+      PADDLEOCR_VL_PIPELINE_DEVICE: cpu
+    depends_on:
+      paddleocr-vl-vlm: {condition: service_healthy}
+    # 레이아웃 전처리는 CPU, VLM 추론만 GPU입니다. API 컨테이너에는 GPU를 노출하지 않습니다.
+    shm_size: 64gb
+    restart: unless-stopped
+    networks: [ocr]
+
+networks:
+  ocr: {}

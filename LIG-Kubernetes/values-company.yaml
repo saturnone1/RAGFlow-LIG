@@ -1,0 +1,18 @@
+# 회사 원격 모델 전용 설정. gateway·embedding 키는 사용자/팀 모델 설정에 등록합니다.
+config:
+  remoteModelsOnly: true
+  clientOcrOnly: true
+  clientOcrNetworks: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+  embeddingBatchSize: "8"
+ragflow:
+  api:
+    ingress:
+      enabled: true
+      host: ragflow.mits3.internal
+      tlsSecret: ragflow-company-tls
+paddleocr:
+  enabled: false
+paddleocrVl:
+  enabled: false
+embedding:
+  enabled: false

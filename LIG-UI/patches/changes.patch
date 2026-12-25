@@ -1,0 +1,2084 @@
+--- a/index.html
++++ b/index.html
+@@ -2,9 +2,10 @@
+ <html lang="en">
+   <head>
+     <meta charset="UTF-8" />
+-    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
++    <link rel="icon" type="image/png" href="/brand/lig-signature-blue.png" />
++    <meta name="theme-color" content="#002f6d" />
+     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+-    <title>RAGFlow</title>
++    <title>LIG AI Knowledge Hub</title>
+     <script src="/iconfont.js" defer></script>
+   </head>
+   <body>
+--- a/src/app.tsx
++++ b/src/app.tsx
+@@ -94,7 +94,7 @@
+     <TooltipProvider>
+       <QueryClientProvider client={queryClient}>
+         <ThemeProvider
+-          defaultTheme={ThemeEnum.Dark}
++          defaultTheme={ThemeEnum.Light}
+           storageKey="ragflow-ui-theme"
+         >
+           <Root>{children}</Root>
+--- a/src/components/api-service/chat-overview-modal/backend-service-api.tsx
++++ b/src/components/api-service/chat-overview-modal/backend-service-api.tsx
+@@ -27,7 +27,7 @@
+     <Card>
+       <CardHeader>
+         <div className="flex items-center gap-4">
+-          <CardTitle>RAGFlow API</CardTitle>
++          <CardTitle>LIG AI Knowledge Hub API</CardTitle>
+           <Button onClick={show}>{t('apiKey')}</Button>
+         </div>
+       </CardHeader>
+--- a/src/components/chunk-method-dialog/index.tsx
++++ b/src/components/chunk-method-dialog/index.tsx
+@@ -14,6 +14,7 @@
+  *  limitations under the License.
+  */
+ 
++import { documentPasswordSchema, supportsPasswordExtension } from '@/brand/document-password';
+ import {
+   Dialog,
+   DialogContent,
+@@ -61,6 +62,7 @@
+ import { ParseTypeItem } from '../parse-type-form-field';
+ import { ButtonLoading } from '../ui/button';
+ import { Input } from '../ui/input';
++import { Switch } from '../ui/switch';
+ import { DynamicPageRange } from './dynamic-page-range';
+ import { useShowAutoKeywords } from './hooks';
+ import {
+@@ -119,6 +121,8 @@
+       pipeline_id: z.string().optional(),
+       parser_config: z.object({
+         task_page_size: z.coerce.number().optional(),
++        document_password: documentPasswordSchema.optional(),
++        clear_document_password: z.boolean().optional(),
+         layout_recognize: z.string().optional(),
+         chunk_token_num: z.coerce.number().optional(),
+         delimiter: z.string().optional(),
+@@ -245,7 +249,11 @@
+   const showAutoKeywords = useShowAutoKeywords();
+ 
+   async function onSubmit(data: z.infer<typeof FormSchema>) {
+-    const parserConfig = data.parser_config;
++    const {
++      document_password: documentPassword,
++      clear_document_password: clearDocumentPassword,
++      ...parserConfig
++    } = data.parser_config;
+     const imageTableContextWindow = Number(
+       parserConfig?.image_table_context_window || 0,
+     );
+@@ -262,6 +270,11 @@
+           ? parserConfig.children_delimiter
+           : '',
+         pages: parserConfig?.pages?.map((x: any) => [x.from, x.to]) ?? [],
++        ...(clearDocumentPassword
++          ? { document_password: null, clear_document_password: true }
++          : documentPassword
++            ? { document_password: documentPassword }
++            : {}),
+       },
+     };
+     const ret = await onOk?.(nextData);
+@@ -280,7 +293,9 @@
+         parseType: pipelineId ? ParseType.Pipeline : ParseType.BuiltIn,
+         parser_config: fillDefaultParserValue({
+           pages: pages.length > 0 ? pages : [{ from: 1, to: 100000 }],
+-          ...omit(parserConfig, 'pages'),
++          ...omit(parserConfig, ['pages', 'document_password_configured']),
++          document_password: '',
++          clear_document_password: false,
+           image_table_context_window:
+             parserConfig?.image_table_context_window ??
+             parserConfig?.image_context_size ??
+@@ -332,6 +347,55 @@
+               <ParseTypeItem />
+               {parseType === ParseType.BuiltIn && <ChunkMethodItem />}
+ 
++              {supportsPasswordExtension(documentExtension) && (
++                <div className="space-y-3 rounded-md border p-3">
++                  <FormField
++                    control={form.control}
++                    name="parser_config.document_password"
++                    render={({ field }) => (
++                      <FormItem>
++                        <FormLabel>{t('fileManager.documentPassword')}</FormLabel>
++                        <FormControl>
++                          <Input
++                            {...field}
++                            value={field.value || ''}
++                            type="password"
++                            autoComplete="new-password"
++                            disabled={form.watch(
++                              'parser_config.clear_document_password',
++                            )}
++                            placeholder={
++                              parserConfig?.document_password_configured
++                                ? t('fileManager.documentPasswordKeepPlaceholder')
++                                : t('fileManager.documentPasswordPlaceholder')
++                            }
++                          />
++                        </FormControl>
++                        <p className="text-sm text-muted-foreground">
++                          {t('fileManager.documentPasswordUpdateTip')}
++                        </p>
++                        <FormMessage />
++                      </FormItem>
++                    )}
++                  />
++                  {parserConfig?.document_password_configured && (
++                    <FormField
++                      control={form.control}
++                      name="parser_config.clear_document_password"
++                      render={({ field }) => (
++                        <FormItem className="flex items-center justify-between gap-4">
++                          <FormLabel>{t('fileManager.documentPasswordClear')}</FormLabel>
++                          <Switch
++                            checked={field.value}
++                            onCheckedChange={field.onChange}
++                          />
++                        </FormItem>
++                      )}
++                    />
++                  )}
++                </div>
++              )}
++
+               {showPages && parseType === ParseType.BuiltIn && (
+                 <DynamicPageRange />
+               )}
+@@ -364,7 +428,7 @@
+                 <div className="space-y-6 border-t-0.5 border-border-button pt-6 empty:hidden">
+                   {showOne && (
+                     <>
+-                      <LayoutRecognizeFormField showMineruOptions={false} />
++                      <LayoutRecognizeFormField allowClientOCR showMineruOptions={false} />
+                       {isMineruSelected && <MinerUOptionsFormField />}
+                     </>
+                   )}
+--- a/src/components/embed-dialog/index.tsx
++++ b/src/components/embed-dialog/index.tsx
+@@ -460,13 +460,13 @@
+                       name="widgetFooterText"
+                       label="Footer text"
+                     >
+-                      <Input placeholder="Powered by RAGFlow"></Input>
++                      <Input placeholder="LIG AI Knowledge Hub"></Input>
+                     </RAGFlowFormItem>
+                     <RAGFlowFormItem
+                       name="widgetFooterLink"
+                       label="Footer redirect link"
+                     >
+-                      <Input placeholder="https://ragflow.io"></Input>
++                      <Input placeholder="https://"></Input>
+                     </RAGFlowFormItem>
+                     <FormField
+                       control={form.control}
+--- a/src/components/file-upload-dialog/index.tsx
++++ b/src/components/file-upload-dialog/index.tsx
+@@ -14,6 +14,7 @@
+  *  limitations under the License.
+  */
+ 
++import { documentPasswordsSchema, getUploadFile, getUploadFilePasswordKey, supportsDocumentPassword } from '@/brand/document-password';
+ import { ButtonLoading } from '@/components/ui/button';
+ import {
+   Dialog,
+@@ -43,6 +44,7 @@
+ import { Label } from '../ui/label';
+ import { RadioGroup, RadioGroupItem } from '../ui/radio-group';
+ import { Switch } from '../ui/switch';
++import { Input } from '../ui/input';
+ 
+ const ROLE_OPTIONS = [
+   { value: 'both', labelKey: 'knowledgeConfiguration.tableColumnRoleBoth' },
+@@ -72,6 +74,7 @@
+         ),
+       )
+       .min(1, { message: t('fileManager.pleaseUploadAtLeastOneFile') }),
++    documentPasswords: documentPasswordsSchema,
+     tableColumnMode: z.enum(['auto', 'manual']).optional(),
+     tableColumnRoles: z
+       .record(z.enum(['indexing', 'metadata', 'both']))
+@@ -106,10 +109,14 @@
+     defaultValues: {
+       parseOnCreation: false,
+       fileList: [],
++      documentPasswords: {},
+       tableColumnMode: 'auto',
+       tableColumnRoles: {},
+     },
+   });
++
++  const selectedFiles = form.watch('fileList');
++  const passwordDocuments = selectedFiles.filter(supportsDocumentPassword);
+ 
+   const [extractedColumns, setExtractedColumns] = useState<string[]>([]);
+   const [columnMode, setColumnMode] = useState<'auto' | 'manual'>('auto');
+@@ -198,6 +205,40 @@
+             />
+           )}
+         </RAGFlowFormItem>
++
++        {passwordDocuments.length > 0 && (
++          <div className="space-y-3 rounded-md border p-3">
++            <div>
++              <Label className="text-sm font-medium">
++                {t('fileManager.documentPasswords')}
++              </Label>
++              <p className="text-sm text-muted-foreground">
++                {t('fileManager.documentPasswordsTip')}
++              </p>
++            </div>
++            {passwordDocuments.map((value) => {
++              const file = getUploadFile(value);
++              const passwordKey = getUploadFilePasswordKey(value);
++              return (
++                <RAGFlowFormItem
++                  key={passwordKey}
++                  name={`documentPasswords.${passwordKey}`}
++                  label={file.name}
++                >
++                  {(field) => (
++                    <Input
++                      {...field}
++                      value={field.value || ''}
++                      type="password"
++                      autoComplete="new-password"
++                      placeholder={t('fileManager.documentPasswordPlaceholder')}
++                    />
++                  )}
++                </RAGFlowFormItem>
++              );
++            })}
++          </div>
++        )}
+ 
+         {showColumnConfig && (
+           <div className="space-y-3 border rounded-md p-3">
+--- a/src/components/layout-recognize-form-field.tsx
++++ b/src/components/layout-recognize-form-field.tsx
+@@ -18,11 +18,15 @@
+ import { useFetchAllAddedModels } from '@/hooks/use-llm-request';
+ import { cn } from '@/lib/utils';
+ import { camelCase } from 'lodash';
+-import { ReactNode, useMemo } from 'react';
+-import { useFormContext } from 'react-hook-form';
++import { ReactNode, useMemo, useEffect } from 'react';
++import { useFormContext, useWatch } from 'react-hook-form';
++import { useTranslation } from 'react-i18next';
++import { useOcrPolicy } from '@/brand/use-ocr-policy';
++import { normalizeOcrSelection, ocrLabel, isCompanyOcrSelection } from '@/brand/ocr-policy';
+ import { MinerUOptionsFormField } from './mineru-options-form-field';
+ import { buildModelTree } from './model-tree-select';
+ import { PaddleOCROptionsFormField } from './paddleocr-options-form-field';
++import { ClientOcrDevices } from '@/brand/client-ocr-devices';
+ import { TreeSelect, TreeSelectNode } from './tree-select';
+ import {
+   FormControl,
+@@ -50,6 +54,7 @@
+   showPaddleocrOptions = true,
+   testId,
+   ownerTenantId,
++  allowClientOCR = false,
+ }: {
+   name?: string;
+   horizontal?: boolean;
+@@ -59,8 +64,18 @@
+   showPaddleocrOptions?: boolean;
+   testId?: string;
+   ownerTenantId?: string;
++  allowClientOCR?: boolean;
+ }) {
+   const form = useFormContext();
++  const { data: policy, isError: policyError } = useOcrPolicy();
++  const { i18n } = useTranslation();
++  const korean = (i18n.resolvedLanguage ?? i18n.language).startsWith('ko');
++  const selected = useWatch({ control: form.control, name });
++  useEffect(() => {
++    if (!policy) return;
++    const next = normalizeOcrSelection(selected, policy.client_only, allowClientOCR);
++    if (next !== selected) form.setValue(name, next, { shouldDirty: true, shouldValidate: true });
++  }, [policy, selected, allowClientOCR, form, name]);
+ 
+   const { t } = useTranslate('knowledgeDetails');
+   const {
+@@ -84,13 +99,18 @@
+           value: x,
+         }));
+ 
+-    const prependNodes: TreeSelectNode[] = list.map((x) => ({
++    const availableList = !policy ? [] : policy.client_only
++      ? list.filter((item) => item.value === 'Plain Text') : list;
++    const prependNodes: TreeSelectNode[] = [...(allowClientOCR && policy ? [
++      { value: 'Client-DeepDOC', label: ocrLabel('Client-DeepDOC', korean) },
++      { value: 'Client-PaddleOCR-VL', label: ocrLabel('Client-PaddleOCR-VL', korean) },
++    ] : []), ...availableList].map((x) => ({
+       id: x.value,
+-      title: x.label,
++      title: ocrLabel(x.value, korean) === x.value ? x.label : ocrLabel(x.value, korean),
+     }));
+ 
+     const modelTree = buildModelTree(
+-      allAddedModels,
++      !policy || policy.client_only ? [] : allAddedModels,
+       ['image2text', 'ocr'],
+       (node) => (
+         <div className="flex justify-between items-center gap-2 w-full">
+@@ -105,7 +125,7 @@
+     );
+ 
+     return [...prependNodes, ...modelTree];
+-  }, [allAddedModels, optionsWithoutLLM, t]);
++  }, [allAddedModels, optionsWithoutLLM, t, allowClientOCR, policy, korean]);
+ 
+   return (
+     <FormField
+@@ -133,12 +153,16 @@
+                   <FormControl>
+                     <TreeSelect
+                       {...field}
++                      onChange={(value) => {
++                        if (policy && (!policy.client_only || isCompanyOcrSelection(String(value)))) field.onChange(value);
++                      }}
+                       data={treeData}
+                       testId={testId}
+                       showSearch
+                       defaultExpandAll
+-                      loading={!modelsFetched || modelsError}
++                      loading={!policy || (!policy.client_only && (!modelsFetched || modelsError))}
+                       renderSelected={(node) => {
++                        if (!node && typeof field.value === 'string') return ocrLabel(field.value, korean);
+                         if (!node) return null;
+                         return node.label ?? node.title;
+                       }}
+@@ -151,8 +175,13 @@
+                 <FormMessage />
+               </div>
+             </FormItem>
++            {policyError && <p role="alert" className="text-state-error text-sm">{korean ? 'OCR 운영 정책을 불러오지 못했습니다. 서버 연결을 확인하고 화면을 다시 여십시오.' : 'OCR policy unavailable. Check the server connection and reload.'}</p>}
++            {policy?.client_only && <p className="text-sm text-text-secondary">{korean
++              ? (allowClientOCR ? '회사 배포: OCR은 문서 업로더 본인의 PC에서만 실행합니다. 서버 DeepDOC은 제공하지 않습니다.' : '이 화면은 OCR 없는 텍스트 추출만 지원합니다. 스캔 PDF는 데이터셋에서 내 PC OCR로 처리한 뒤 검색하십시오.')
++              : (allowClientOCR ? 'Company deployment: OCR runs only on the document uploader’s PC. Server DeepDOC is unavailable.' : 'This screen supports text extraction only. Process scanned PDFs with personal OCR in a dataset first.')}</p>}
+             {showMineruOptions && <MinerUOptionsFormField />}
+-            {showPaddleocrOptions && <PaddleOCROptionsFormField />}
++            {allowClientOCR && <ClientOcrDevices selectionName={name} />}
++            {showPaddleocrOptions && <PaddleOCROptionsFormField selectionName={name} namePrefix={name.includes('.') ? name.slice(0, name.lastIndexOf('.')) : ''} ownerTenantId={ownerTenantId} />}
+           </>
+         );
+       }}
+--- a/src/components/paddleocr-options-form-field.tsx
++++ b/src/components/paddleocr-options-form-field.tsx
+@@ -1,23 +1,8 @@
+-/*
+- *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
+- *
+- *  Licensed under the Apache License, Version 2.0 (the "License");
+- *  you may not use this file except in compliance with the License.
+- *  You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- *  Unless required by applicable law or agreed to in writing, software
+- *  distributed under the License is distributed on an "AS IS" BASIS,
+- *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- *  See the License for the specific language governing permissions and
+- *  limitations under the License.
+- */
+-
+ import { RAGFlowFormItem } from '@/components/ragflow-form';
+ import { Input } from '@/components/ui/input';
+ import { RAGFlowSelect } from '@/components/ui/select';
+-import { LLMFactory } from '@/constants/llm';
++import { useFetchAllAddedModels } from '@/hooks/use-llm-request';
++import { resolvePaddleOcrSelection } from '@/brand/ocr-selection';
+ import { buildOptions } from '@/utils/form';
+ import { useFormContext, useWatch } from 'react-hook-form';
+ import { useTranslation } from 'react-i18next';
+@@ -31,32 +16,59 @@
+   'PP-StructureV3',
+ ]);
+ 
++const apiModeOptions = [
++  { label: 'Auto', value: 'auto' },
++  { label: 'RAGFlow Job API', value: 'job' },
++  { label: 'PaddleX Image API', value: 'direct-image' },
++  { label: '사내 이미지 OCR API', value: 'company-image' },
++];
++
+ export function PaddleOCROptionsFormField({
+   namePrefix = 'parser_config',
++  selectionName = 'parser_config.layout_recognize',
++  ownerTenantId,
+ }: {
+   namePrefix?: string;
++  selectionName?: string;
++  ownerTenantId?: string;
+ }) {
+   const form = useFormContext();
+-  const { t } = useTranslation();
++  const { i18n, t } = useTranslation();
++  const { data: models } = useFetchAllAddedModels(undefined, ownerTenantId);
+   const buildName = (field: string) =>
+     namePrefix ? `${namePrefix}.${field}` : field;
+ 
+   const layoutRecognize = useWatch({
+     control: form.control,
+-    name: 'parser_config.layout_recognize',
++    name: selectionName,
+   });
+-
+-  // Check if PaddleOCR is selected (the value contains 'PaddleOCR' or matches the factory name)
+-  const isPaddleOCRSelected =
+-    layoutRecognize?.includes(LLMFactory.PaddleOCR) ||
+-    layoutRecognize?.toLowerCase()?.includes('paddleocr');
++  const { selected: isPaddleOCRSelected, managed: isManagedPaddleOCR } = resolvePaddleOcrSelection(layoutRecognize, models);
+ 
+   if (!isPaddleOCRSelected) {
+     return null;
+   }
+ 
++  if (isManagedPaddleOCR) {
++    const isKorean = i18n.resolvedLanguage?.toLowerCase().startsWith('ko');
++
++    return (
++      <div className="ml-2 border-l-2 border-primary/30 pl-4">
++        <div className="text-sm font-medium text-text-secondary">
++          {isKorean
++            ? '내부 OCR 모델이 자동 구성되었습니다.'
++            : 'The internal OCR model is configured automatically.'}
++        </div>
++        <div className="mt-1 text-xs leading-5 text-text-sub-title-invert">
++          {isKorean
++            ? '일반 PaddleOCR와 PaddleOCR-VL은 서로 다른 내부 URL·토큰·알고리즘으로 저장됩니다. 이 화면에서 별도 값을 입력할 필요가 없습니다.'
++            : 'PaddleOCR and PaddleOCR-VL keep separate internal URLs, tokens, and algorithms; no additional value is required here.'}
++        </div>
++      </div>
++    );
++  }
++
+   return (
+-    <div className="space-y-4 border-l-2 border-primary/30 pl-4 ml-2">
++    <div className="ml-2 space-y-4 border-l-2 border-primary/30 pl-4">
+       <div className="text-sm font-medium text-text-secondary">
+         {t('knowledgeConfiguration.paddleocrOptions', 'PaddleOCR Options')}
+       </div>
+@@ -121,6 +133,65 @@
+           />
+         )}
+       </RAGFlowFormItem>
++
++      <RAGFlowFormItem
++        name={buildName('paddleocr_api_mode')}
++        label={
++          i18n.resolvedLanguage?.startsWith('ko') ? 'API 방식' : 'API Mode'
++        }
++        tooltip={
++          i18n.resolvedLanguage?.startsWith('ko')
++            ? '자동은 번들 내부 주소에 Job API, 외부 주소에 PaddleX 이미지 API를 사용합니다.'
++            : 'Auto uses the Job API for bundled endpoints and the PaddleX image API for external endpoints.'
++        }
++        horizontal={true}
++      >
++        {(field) => (
++          <RAGFlowSelect
++            value={field.value || 'auto'}
++            onChange={field.onChange}
++            options={apiModeOptions}
++          />
++        )}
++      </RAGFlowFormItem>
++
++      <RAGFlowFormItem
++        name={buildName('paddleocr_direct_workers')}
++        label={
++          i18n.resolvedLanguage?.startsWith('ko')
++            ? '이미지 API 동시 요청'
++            : 'Concurrent Image Requests'
++        }
++        tooltip={
++          i18n.resolvedLanguage?.startsWith('ko')
++            ? 'PaddleX 이미지 API에 동시에 보낼 페이지 수입니다. Job API에는 적용되지 않습니다.'
++            : 'Pages sent concurrently to the PaddleX image API. This does not affect the Job API.'
++        }
++        horizontal={true}
++      >
++        {(field) => (
++          <Input {...field} type="number" min={1} value={field.value || 8} />
++        )}
++      </RAGFlowFormItem>
++
++      <RAGFlowFormItem
++        name={buildName('paddleocr_direct_render_dpi')}
++        label={
++          i18n.resolvedLanguage?.startsWith('ko')
++            ? 'PDF 이미지 해상도(DPI)'
++            : 'PDF Image Resolution (DPI)'
++        }
++        tooltip={
++          i18n.resolvedLanguage?.startsWith('ko')
++            ? 'PaddleX 이미지 API로 보내기 전에 PDF 페이지를 렌더링하는 해상도입니다. 기본 144 DPI이며 작은 글자가 많은 스캔 문서는 216 DPI를 시험하십시오.'
++            : 'Resolution used to render PDF pages before sending them to the PaddleX image API. The default is 144 DPI; try 216 DPI for scans with very small text.'
++        }
++        horizontal={true}
++      >
++        {(field) => (
++          <Input {...field} type="number" min={1} value={field.value || 144} />
++        )}
++      </RAGFlowFormItem>
+     </div>
+   );
+ }
+--- a/src/conf.json
++++ b/src/conf.json
+@@ -1,3 +1,3 @@
+ {
+-  "appName": "RAGFlow"
++  "appName": "LIG AI Knowledge Hub"
+ }
+--- a/src/constants/agent.tsx
++++ b/src/constants/agent.tsx
+@@ -35,7 +35,7 @@
+   [ProgrammingLanguage.Javascript]: `const axios = require('axios');
+ async function main({}) {
+   try {
+-    const response = await axios.get('https://github.com/infiniflow/ragflow');
++    const response = await axios.get('https://example.internal/api');
+     return 'Body:' + response.data;
+   } catch (error) {
+     return 'Error:' + error.message;
+--- a/src/hooks/use-document-request.ts
++++ b/src/hooks/use-document-request.ts
+@@ -14,6 +14,7 @@
+  *  limitations under the License.
+  */
+ 
++import { getUploadFile, getUploadFilePasswordKey, type UploadFileValue } from '@/brand/document-password';
+ import { useHandleFilterSubmit } from '@/components/list-filter-bar/use-handle-filter-submit';
+ 
+ import message from '@/components/ui/message';
+@@ -113,19 +114,25 @@
+   } = useMutation<
+     ResponseType<IDocumentInfo[]>,
+     Error,
+-    { fileList: File[]; parserConfig?: Record<string, any> }
++    { fileList: UploadFileValue[]; parserConfig?: Record<string, any>; documentPasswords?: Record<string, string> }
+   >({
+     mutationKey: [DocumentApiAction.UploadDocument],
+-    mutationFn: async ({ fileList, parserConfig }) => {
++    mutationFn: async ({ fileList, parserConfig, documentPasswords }) => {
+       if (!id) {
+         return { code: 500, message: 'Dataset ID is required' };
+       }
+       const formData = new FormData();
+-      fileList.forEach((file: any) => {
+-        formData.append('file', file);
++      fileList.forEach((file) => {
++        formData.append('file', getUploadFile(file));
+       });
+       if (parserConfig) {
+         formData.append('parser_config', JSON.stringify(parserConfig));
++      }
++      if (documentPasswords) {
++        const passwords = fileList.map(
++          (file) => documentPasswords[getUploadFilePasswordKey(file)] || null,
++        );
++        formData.append('document_passwords', JSON.stringify(passwords));
+       }
+ 
+       try {
+@@ -153,8 +160,11 @@
+   });
+ 
+   const upload = useCallback(
+-    (fileList: File[], parserConfig?: Record<string, any>) =>
+-      mutateAsync({ fileList, parserConfig }),
++    (
++      fileList: UploadFileValue[],
++      parserConfig?: Record<string, any>,
++      documentPasswords?: Record<string, string>,
++    ) => mutateAsync({ fileList, parserConfig, documentPasswords }),
+     [mutateAsync],
+   );
+ 
+--- a/src/hooks/use-knowledge-request.ts
++++ b/src/hooks/use-knowledge-request.ts
+@@ -327,6 +327,11 @@
+   return { data, loading, deleteKnowledge: mutateAsync };
+ };
+ 
++export const DatasetConfigurationKeys = {
++  all: () => [KnowledgeApiAction.FetchKnowledgeDetail] as const,
++  detail: (id?: string) => [KnowledgeApiAction.FetchKnowledgeDetail, id] as const,
++};
++
+ export const useUpdateKnowledge = (shouldFetchList = false) => {
+   const knowledgeBaseId = useKnowledgeBaseId();
+   const queryClient = useQueryClient();
+@@ -379,14 +384,16 @@
+ 
+       const { data = {} } = await updateKb(kbId, requestBody);
+       if (data.code === 0) {
+-        message.success(i18n.t(`message.updated`));
+         if (shouldFetchList) {
+-          queryClient.invalidateQueries({
++          await queryClient.invalidateQueries({
+             queryKey: [KnowledgeApiAction.FetchKnowledgeListByPage],
+           });
+         } else {
+-          queryClient.invalidateQueries({ queryKey: ['fetchKnowledgeDetail'] });
++          await queryClient.invalidateQueries({
++            queryKey: DatasetConfigurationKeys.detail(kbId),
++          });
+         }
++        message.success(i18n.t(`message.updated`));
+       }
+       return data;
+     },
+@@ -404,7 +411,12 @@
+   const knowledgeBaseId = searchParams.get('id') || id;
+ 
+   const { data, isFetching: loading } = useQuery<IDataset>({
+-    queryKey: [KnowledgeApiAction.FetchKnowledgeDetail, knowledgeBaseId],
++    queryKey: DatasetConfigurationKeys.detail(knowledgeBaseId),
++    refetchInterval: (query) => {
++      const config = query.state.data?.parser_config as unknown as Record<string, unknown> | undefined;
++      const transition = config?._lig_embedding_transition as { phase?: string } | undefined;
++      return transition && transition.phase !== 'failed' ? 5000 : false;
++    },
+     initialData: {} as IDataset,
+     gcTime: 0,
+     enabled: !!knowledgeBaseId && isEdit,
+--- a/src/hooks/use-llm-request.tsx
++++ b/src/hooks/use-llm-request.tsx
+@@ -51,6 +51,14 @@
+   parseModelValue,
+ } from '@/utils/llm-util';
+ import { useWarnEmptyModel } from './use-warn-empty-model';
++import storage from '@/utils/authorization-util';
++
++// Include account identity, never its token, in cached model-list keys.
++const modelScope = () => {
++  try { return String(storage.getUserInfoObject()?.id || 'anonymous'); }
++  catch { return 'anonymous'; }
++};
++const modelQueryPolicy = { staleTime: 10_000, gcTime: 300_000, refetchOnWindowFocus: 'always' as const };
+ 
+ export const enum LLMApiAction {
+   AllModels = 'allModels',
+@@ -71,29 +79,31 @@
+ }
+ 
+ export const LlmKeys = {
+-  availableProviders: () => [LLMApiAction.AvailableProviders] as const,
+-  addedProviders: () => [LLMApiAction.AddedProviders] as const,
++  availableProviders: () => [LLMApiAction.AvailableProviders, modelScope()] as const,
++  addedProviders: () => [LLMApiAction.AddedProviders, modelScope()] as const,
+   allModels: (modelType?: string) =>
+-    [LLMApiAction.AllModels, modelType] as const,
++    modelType ? [LLMApiAction.AllModels, modelScope(), modelType] as const : [LLMApiAction.AllModels, modelScope()] as const,
+   providerInstances: (providerName: string) =>
+-    [LLMApiAction.AddedProviders, providerName, 'instances'] as const,
++    [LLMApiAction.AddedProviders, modelScope(), providerName, 'instances'] as const,
+   providerInstance: (providerName: string, id: string) =>
+-    [LLMApiAction.AddedProviders, providerName, id, 'instance'] as const,
++    [LLMApiAction.AddedProviders, modelScope(), providerName, id, 'instance'] as const,
+   instanceModels: (providerName: string, instanceName: string) =>
+     [
+       LLMApiAction.AddedProviders,
++      modelScope(),
+       providerName,
+       instanceName,
+       'models',
+     ] as const,
+-  defaultModels: () => [LLMApiAction.ListDefaultModels] as const,
++  defaultModels: () => [LLMApiAction.ListDefaultModels, modelScope()] as const,
+ };
+ 
+ export const useFetchAvailableProviders = () => {
+   const { data, isFetching: loading } = useQuery<IAvailableProvider[]>({
+     queryKey: LlmKeys.availableProviders(),
+     initialData: [],
+-    gcTime: 0,
++    ...modelQueryPolicy,
++    initialDataUpdatedAt: 0,
+     queryFn: async () => {
+       const params: IListProvidersRequestParams = { available: true };
+       const { data } = await llmService.listProviders({ params }, true);
+@@ -102,14 +112,15 @@
+     },
+   });
+ 
+-  return { data, loading };
++  return { data, loading: loading && !data?.length };
+ };
+ 
+ export const useFetchAddedProviders = () => {
+   const { data, isFetching: loading } = useQuery<IAvailableProvider[]>({
+     queryKey: LlmKeys.addedProviders(),
+     initialData: [],
+-    gcTime: 0,
++    ...modelQueryPolicy,
++    initialDataUpdatedAt: 0,
+     queryFn: async () => {
+       const { data } = await llmService.listProviders({ params: {} }, true);
+ 
+@@ -117,7 +128,7 @@
+     },
+   });
+ 
+-  return { data, loading };
++  return { data, loading: loading && !data?.length };
+ };
+ 
+ export const useFetchAllAddedModels = (
+@@ -132,7 +143,8 @@
+   } = useQuery<IAddedModel[]>({
+     queryKey: [...LlmKeys.allModels(modelType), ownerTenantId],
+     initialData: [],
+-    gcTime: 0,
++    ...modelQueryPolicy,
++    initialDataUpdatedAt: 0,
+     queryFn: async () => {
+       const params: IListAllModelsRequestParams = {};
+       if (modelType) {
+@@ -150,7 +162,7 @@
+   // `data` is seeded with `initialData: []`, so it can't tell a real empty
+   // result apart from "fetch hasn't completed yet" — `isFetched` stays false
+   // until a genuine response (or error) arrives.
+-  return { data, loading, isFetched, isError };
++  return { data, loading: loading && !data?.length, isFetched, isError };
+ };
+ 
+ /**
+@@ -195,7 +207,8 @@
+   const { data, isFetching: loading } = useQuery<IProviderInstance[]>({
+     queryKey: LlmKeys.providerInstances(providerName),
+     initialData: [],
+-    gcTime: 0,
++    ...modelQueryPolicy,
++    initialDataUpdatedAt: 0,
+     enabled: !!providerName,
+     queryFn: async () => {
+       const { data } = await llmService.listProviderInstances(
+@@ -206,14 +219,15 @@
+     },
+   });
+ 
+-  return { data, loading };
++  return { data, loading: loading && !data?.length };
+ };
+ 
+ export const useFetchProviderInstance = (providerName: string, id: string) => {
+   return useQuery<IProviderInstance>({
+     queryKey: LlmKeys.providerInstance(providerName, id),
+     initialData: undefined as unknown as IProviderInstance,
+-    gcTime: 0,
++    ...modelQueryPolicy,
++    initialDataUpdatedAt: 0,
+     enabled: false,
+     queryFn: async () => {
+       const { data } = await llmService.showProviderInstance(
+@@ -236,7 +250,8 @@
+   } = useQuery<IInstanceModel[]>({
+     queryKey: LlmKeys.instanceModels(providerName, instanceName),
+     initialData: [],
+-    gcTime: 0,
++    ...modelQueryPolicy,
++    initialDataUpdatedAt: 0,
+     enabled: !!providerName && !!instanceName && instanceName !== '__draft__',
+     queryFn: async () => {
+       const { data } = await llmService.listInstanceModels(
+@@ -250,7 +265,7 @@
+     },
+   });
+ 
+-  return { data, loading, isSuccess };
++  return { data, loading: loading && !data?.length, isSuccess };
+ };
+ 
+ export type LlmItem = { name: string; logo: string } & IMyLlmValue;
+@@ -523,6 +538,9 @@
+             params.instance_name,
+           ),
+         });
++        queryClient.invalidateQueries({
++          queryKey: LlmKeys.allModels(),
++        });
+       }
+       return data;
+     },
+@@ -645,14 +663,15 @@
+   const { data, isFetching: loading } = useQuery<IDefaultModel[]>({
+     queryKey: LlmKeys.defaultModels(),
+     initialData: [],
+-    gcTime: 0,
++    ...modelQueryPolicy,
++    initialDataUpdatedAt: 0,
+     queryFn: async () => {
+       const { data } = await llmService.listDefaultModels({}, true);
+       return data?.data?.models ?? [];
+     },
+   });
+ 
+-  return { data, loading };
++  return { data, loading: loading && !data?.length };
+ };
+ 
+ export const useFetchDefaultModelDictionary = (showEmptyModelWarn = false) => {
+--- a/src/interfaces/database/document.ts
++++ b/src/interfaces/database/document.ts
+@@ -61,6 +61,9 @@
+   }>;
+   enable_metadata?: boolean;
+   compilation_template_group_id?: string[];
++  document_password_configured?: boolean;
++  document_password?: string;
++  clear_document_password?: boolean;
+ }
+ 
+ interface Raptor {
+--- a/src/interfaces/request/document.ts
++++ b/src/interfaces/request/document.ts
+@@ -34,6 +34,8 @@
+     enum?: string[];
+   }>;
+   enable_metadata?: boolean;
++  document_password?: string | null;
++  clear_document_password?: boolean;
+ }
+ 
+ export interface IChangeParserRequestBody {
+--- a/src/layouts/components/global-navbar.tsx
++++ b/src/layouts/components/global-navbar.tsx
+@@ -1,3 +1,4 @@
++import { BrandSignature } from '@/brand/brand-logo';
+ import { useId, useMemo, useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import { Link, useLocation } from 'react-router';
+@@ -267,7 +268,8 @@
+         className="flex w-[min(85vw,18rem)] flex-col gap-0 p-0 sm:w-72"
+       >
+         <div className="flex shrink-0 justify-center py-5">
+-          <img src="/logo.svg" alt="RAGFlow logo" className="size-9" />
++          <BrandSignature className="w-40 lig-logo-light" />
++          <BrandSignature inverse className="w-40 lig-logo-dark" />
+         </div>
+ 
+         <nav className="min-h-0 flex-1 overflow-y-auto py-3">
+--- a/src/layouts/components/header.tsx
++++ b/src/layouts/components/header.tsx
+@@ -1,4 +1,4 @@
+-import { IconFontFill } from '@/components/icon-font';
++import { BrandHeaderLogo } from '@/brand/brand-logo';
+ import { RAGFlowAvatar } from '@/components/ragflow-avatar';
+ import { Button } from '@/components/ui/button';
+ import {
+@@ -17,7 +17,6 @@
+ import { Routes } from '@/routes';
+ import {
+   LucideChevronDown,
+-  LucideCircleHelp,
+   LucideLanguages,
+ } from 'lucide-react';
+ import React, { useMemo } from 'react';
+@@ -78,9 +77,9 @@
+             <Link
+               to={Routes.Root}
+               aria-current={pathname === Routes.Root ? 'page' : undefined}
+-              className="flex size-10 shrink-0 items-center justify-center"
++              className="flex shrink-0 items-center"
+             >
+-              <img src={'/logo.svg'} alt="RAGFlow logo" className="size-10" />
++              <BrandHeaderLogo />
+             </Link>
+           </div>
+         </div>
+@@ -100,28 +99,6 @@
+           )}
+           data-testid="auth-status"
+         >
+-          {!isCompact && (
+-            <>
+-              <a
+-                className="inline-flex p-2 text-text-secondary hover:text-text-primary focus-visible:text-text-primary"
+-                target="_blank"
+-                href="https://discord.com/invite/NjYzJD3GM3"
+-                rel="noreferrer noopener"
+-              >
+-                <IconFontFill name="a-DiscordIconSVGVectorIcon" />
+-              </a>
+-
+-              <a
+-                className="inline-flex p-2 text-text-secondary hover:text-text-primary focus-visible:text-text-primary"
+-                target="_blank"
+-                href="https://github.com/infiniflow/ragflow"
+-                rel="noreferrer noopener"
+-              >
+-                <IconFontFill name="GitHub" />
+-              </a>
+-            </>
+-          )}
+-
+           <DropdownMenu>
+             <DropdownMenuTrigger asChild>
+               <Button
+@@ -156,18 +133,6 @@
+ 
+           {!isCompact && (
+             <>
+-              <Button
+-                asLink
+-                variant="ghost"
+-                size="icon"
+-                className="size-8"
+-                to="https://ragflow.io/docs/dev/category/user-guides"
+-                target="_blank"
+-                rel="noreferrer noopener"
+-              >
+-                <LucideCircleHelp className="size-[1em]" />
+-              </Button>
+-
+               {hasNotification && <BellButton className="!size-8" />}
+             </>
+           )}
+@@ -203,18 +168,9 @@
+           ref={expandedRightMeasureRef}
+           className="inline-flex shrink-0 items-center justify-end gap-4 text-text-badge"
+         >
+-          <a className="inline-flex p-2">
+-            <IconFontFill name="a-DiscordIconSVGVectorIcon" />
+-          </a>
+-          <a className="inline-flex p-2">
+-            <IconFontFill name="GitHub" />
+-          </a>
+           <Button variant="ghost" className="size-auto gap-1 px-4">
+             {currentLanguage?.displayName}
+             <LucideChevronDown className="size-[1em]" />
+-          </Button>
+-          <Button variant="ghost" size="icon" className="size-8">
+-            <LucideCircleHelp className="size-[1em]" />
+           </Button>
+           <ThemeButton className="!size-8" />
+           {hasNotification && <BellButton className="!size-8" />}
+--- a/src/layouts/components/mobile-menu-footer.tsx
++++ b/src/layouts/components/mobile-menu-footer.tsx
+@@ -1,72 +1,19 @@
+-import { useTranslation } from 'react-i18next';
+-
+-function FooterDivider() {
+-  return <span className="text-border-button select-none">|</span>;
+-}
+-
+-function FooterLink({
+-  children,
+-  onClick,
+-  href,
+-  target,
+-  rel,
+-}: {
+-  children: React.ReactNode;
+-  onClick?: () => void;
+-  href: string;
+-  target?: string;
+-  rel?: string;
+-}) {
+-  return (
+-    <a
+-      href={href}
+-      target={target}
+-      rel={rel}
+-      onClick={onClick}
+-      className="text-text-secondary transition-colors hover:text-text-primary"
+-    >
+-      {children}
+-    </a>
+-  );
+-}
++import { LIG_BRAND } from '@/brand/config';
+ 
+ type MobileMenuFooterProps = {
+   onClose: () => void;
+ };
+ 
+ export function MobileMenuFooter({ onClose }: MobileMenuFooterProps) {
+-  const { t } = useTranslation();
+-
+   return (
+     <div className="shrink-0 border-t border-border-button px-4 py-4">
+-      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm">
+-        <FooterLink
+-          href="https://discord.com/invite/NjYzJD3GM3"
+-          target="_blank"
+-          rel="noreferrer noopener"
+-          onClick={onClose}
+-        >
+-          {t('header.discord')}
+-        </FooterLink>
+-        <FooterDivider />
+-        <FooterLink
+-          href="https://github.com/infiniflow/ragflow"
+-          target="_blank"
+-          rel="noreferrer noopener"
+-          onClick={onClose}
+-        >
+-          {t('header.github')}
+-        </FooterLink>
+-        <FooterDivider />
+-        <FooterLink
+-          href="https://ragflow.io/docs/dev/category/user-guides"
+-          target="_blank"
+-          rel="noreferrer noopener"
+-          onClick={onClose}
+-        >
+-          {t('header.help')}
+-        </FooterLink>
+-      </div>
++      <button
++        type="button"
++        onClick={onClose}
++        className="w-full text-center text-xs font-semibold text-text-secondary transition-colors hover:text-text-primary"
++      >
++        {LIG_BRAND.productName}
++      </button>
+     </div>
+   );
+ }
+--- a/src/locales/en.ts
++++ b/src/locales/en.ts
+@@ -498,7 +498,7 @@
+       testSetting: 'Setting',
+       retrievalTesting: 'Retrieval testing',
+       retrievalTestingDescription:
+-        'Conduct a retrieval test to check if RAGFlow can recover the intended content for the LLM.',
++        'Conduct a retrieval test to check if LIG AI Knowledge Hub can recover the intended content for the LLM.',
+       Parse: 'Parse',
+       dataset: 'Dataset',
+       testing: 'Retrieval testing',
+@@ -534,10 +534,10 @@
+       noTestResultsForNotRuned:
+         'No test has been run yet. Results will appear here.',
+       testingDescription:
+-        'Conduct a retrieval test to check if RAGFlow can recover the intended content for the LLM. If you have adjusted the default settings, such as keyword similarity weight or similarity threshold, to achieve the optimal results, be aware that these changes will not be automatically saved. You must apply them to your chat assistant settings or the Retrieval agent component settings.',
++        'Conduct a retrieval test to check if LIG AI Knowledge Hub can recover the intended content for the LLM. If you have adjusted the default settings, such as keyword similarity weight or similarity threshold, to achieve the optimal results, be aware that these changes will not be automatically saved. You must apply them to your chat assistant settings or the Retrieval agent component settings.',
+       similarityThreshold: 'Similarity threshold',
+       similarityThresholdTip:
+-        'RAGFlow employs either a combination of weighted keyword similarity and weighted vector cosine similarity, or a combination of weighted keyword similarity and weighted reranking score during retrieval. This parameter sets the threshold for similarities between the user query and chunks. Any chunk with a similarity score below this threshold will be excluded from the results. By default, the threshold is set to 20. This means that only chunks with hybrid similarity score of 20 or higher will be retrieved.',
++        'LIG AI Knowledge Hub employs either a combination of weighted keyword similarity and weighted vector cosine similarity, or a combination of weighted keyword similarity and weighted reranking score during retrieval. This parameter sets the threshold for similarities between the user query and chunks. Any chunk with a similarity score below this threshold will be excluded from the results. By default, the threshold is set to 20. This means that only chunks with hybrid similarity score of 20 or higher will be retrieved.',
+       vectorSimilarityWeight: 'Vector similarity weight',
+       vectorSimilarityWeightTip:
+         'This sets the weight of keyword similarity in the combined similarity score, either used with vector cosine similarity or with reranking score. The total of the two weights must equal 1.0.',
+@@ -585,14 +585,14 @@
+       changeSpecificCategory: 'Change specific category',
+       uploadTitle: 'Drag and drop your file here to upload',
+       uploadDescription:
+-        'Supports single or batch file upload. For a locally deployed RAGFlow: the total file size limit per upload is 1GB, with a batch upload limit of 32 files. There is no cap on the total number of files per account. For cloud.ragflow.io, the total file size limit per upload is 10MB, with each file not exceeding 10MB and a maximum of 128 files per account.',
++        'Supports single or batch file upload. For a locally deployed LIG AI Knowledge Hub: the total file size limit per upload is 1GB, with a batch upload limit of 32 files. There is no cap on the total number of files per account. For cloud.ragflow.io, the total file size limit per upload is 10MB, with each file not exceeding 10MB and a maximum of 128 files per account.',
+       chunk: 'Chunk',
+       bulk: 'Bulk',
+       cancel: 'Cancel',
+       close: 'Close',
+       rerankModel: 'Rerank model',
+       rerankPlaceholder: 'Select value',
+-      rerankTip: `Optional. If left empty, RAGFlow will use a combination of weighted keyword similarity and weighted vector cosine similarity; if a rerank model is selected, a weighted reranking score will replace the weighted vector cosine similarity. Please be aware that using a rerank model will significantly increase the system's response time. If you wish to use a rerank model, ensure you use a SaaS reranker; if you prefer a locally deployed rerank model, ensure you start RAGFlow with docker-compose-gpu.yml.`,
++      rerankTip: `Optional. If left empty, LIG AI Knowledge Hub will use a combination of weighted keyword similarity and weighted vector cosine similarity; if a rerank model is selected, a weighted reranking score will replace the weighted vector cosine similarity. Please be aware that using a rerank model will significantly increase the system's response time. If you wish to use a rerank model, ensure you use a SaaS reranker; if you prefer a locally deployed rerank model, ensure you start LIG AI Knowledge Hub with docker-compose-gpu.yml.`,
+       topK: 'Top-K',
+       topKTip: `Used together with the Rerank model, this setting defines the number of text chunks to be sent to the specified reranking model.`,
+       delimiter: `Delimiter for text`,
+@@ -749,7 +749,7 @@
+       tableColumnModeAuto: 'Auto',
+       tableColumnModeManual: 'Manual',
+       tableColumnModeAutoDescription:
+-        'All columns are included in chunk text and stored as metadata (RAGFlow default).',
++        'All columns are included in chunk text and stored as metadata (LIG AI Knowledge Hub default).',
+       tableColumnRoles: 'Column roles',
+       tableColumnRolesTip:
+         'Choose which columns to include in chunk text (indexed for vector and full-text search), in metadata only (filterable), or both. Changes apply to new parses; re-parse existing documents for roles to take effect.',
+@@ -1077,7 +1077,7 @@
+       rerankCandidatesCountValidation:
+         'Rerank candidates must be greater than or equal to Top N.',
+       variable: 'Variable',
+-      variableTip: `Used together with RAGFlow's chat assistant management APIs, variables can help develop more flexible system prompt strategies. The defined variables will be used by 'System prompt' as part of the prompts for the LLM. {knowledge} is a reserved special variable representing chunks retrieved from specified dataset(s), and all variables should be enclosed in curly braces {} in the 'System prompt'. See https://ragflow.io/docs/chat_configuration#system-prompt for details.`,
++      variableTip: `Used together with LIG AI Knowledge Hub's chat assistant management APIs, variables can help develop more flexible system prompt strategies. The defined variables will be used by 'System prompt' as part of the prompts for the LLM. {knowledge} is a reserved special variable representing chunks retrieved from specified dataset(s), and all variables should be enclosed in curly braces {} in the 'System prompt'. See https://ragflow.io/docs/chat_configuration#system-prompt for details.`,
+       add: 'Add',
+       key: 'Key',
+       variableKeyMessage: 'Please input the variable key',
+@@ -1176,7 +1176,7 @@
+       extensionTitle: 'Chrome extension',
+       tokenError: 'Please create API Key first.',
+       betaError:
+-        'Please acquire a RAGFlow API Key from the System Settings page first.',
++        'Please acquire a LIG AI Knowledge Hub API Key from the System Settings page first.',
+       searching: 'Searching...',
+       parsing: 'Parsing',
+       uploading: 'Uploading',
+@@ -2033,6 +2033,11 @@
+       paddleocrAlgorithm: 'PaddleOCR Algorithm',
+       paddleocrAlgorithmMessage: 'Please select a PaddleOCR algorithm',
+       paddleocrSelectAlgorithm: 'Select Algorithm',
++      paddleocrApiMode: 'PaddleOCR API mode',
++      paddleocrDirectWorkers: 'Concurrent image requests',
++      paddleocrDirectWorkersMessage: 'Enter at least 1 concurrent image request',
++      paddleocrDirectRenderDpi: 'PDF image resolution (DPI)',
++      paddleocrDirectRenderDpiMessage: 'Enter a positive PDF image resolution',
+       mineruApiserver: 'MinerU API Server',
+       mineruApiserverMessage: 'Please input the MinerU API Server URL!',
+       mineruApiserverPlaceholder: 'e.g. http://host.docker.internal:9987',
+@@ -2066,7 +2071,7 @@
+       chatModelTip: 'The default LLM for each newly created dataset.',
+       embeddingModel: 'Embedding',
+       embeddingModelTip:
+-        'The default embedding model for each newly created dataset. If you cannot find an embedding model from the dropdown, check if you are using RAGFlow slim edition (which does not include embedding models) or check https://ragflow.io/docs/dev/supported_models to see if your model provider supports this model.',
++        'The default embedding model for each newly created dataset. If you cannot find an embedding model from the dropdown, check if you are using LIG AI Knowledge Hub slim edition (which does not include embedding models) or check https://ragflow.io/docs/dev/supported_models to see if your model provider supports this model.',
+       img2txtModel: 'VLM',
+       img2txtModelTip:
+         'The default VLM for each newly created dataset. It describes a picture or video. If you cannot find a model from the dropdown, check https://ragflow.io/docs/dev/supported_models to see if your model provider supports this model.',
+@@ -2210,6 +2215,9 @@
+       invite: 'Invite member',
+       inviteTip:
+         'Only registered users can be invited. Please register the account before sending an invitation.',
++      addMember: 'Add member',
++      addMemberTip:
++        'Enter an existing internal account. The user is added immediately without email or acceptance.',
+       agree: 'Accept',
+       refuse: 'Decline',
+       teamMembers: 'Team members',
+@@ -2511,10 +2519,26 @@
+       file: 'File',
+       uploadFile: 'Upload file',
+       parseOnCreation: 'Parse on creation',
++      documentPasswords: 'Document passwords',
++      documentPasswordsTip: 'Enter a file-open password for each protected PDF, Office, HWP, or HWPX document. Unprotected files can be left blank.',
++      documentPassword: 'Document password',
++      documentPasswordPlaceholder: 'Enter the file-open password',
++      documentPasswordKeepPlaceholder: 'Leave blank to keep the saved password',
++      documentPasswordUpdateTip: 'Save a new password here, then run the document again. The password is never returned by the API.',
++      documentPasswordClear: 'Remove the saved document password',
++      ligSettingsApplied: 'Saved. New tasks use the settings; running tasks keep their run snapshot.',
++      ligEmbeddingWaiting: 'Waiting to build the {{model}} index. Existing search remains available.',
++      ligEmbeddingCopying: 'Building the {{model}} index: {{done}} chunks. Existing search remains available.',
++      ligEmbeddingFailed: 'Index build failed. Existing search is intact. Select and save the target model again to retry.',
++      ligEmbeddingCancel: 'Cancel index transition',
++      ligEmbeddingCanceling: 'Canceling the index transition. Existing search remains available.',
++      ligReprocessRequired: 'Saved. Reprocess existing documents to apply vector or parser changes.',
++      ligWillRequireReprocess: 'Existing documents will require reprocessing.',
++      ligPaddleServiceRequired: 'The selected PaddleOCR service must be running.',
+       directory: 'Directory',
+       uploadTitle: 'Drag and drop your file here to upload',
+       uploadDescription:
+-        'Supports single or batch file upload. For a locally deployed RAGFlow: the total file size limit per upload is 1GB, with a batch upload limit of 32 files. There is no cap on the total number of files per account. For cloud.ragflow.io, the total file size limit per upload is 10MB, with each file not exceeding 10MB and a maximum of 128 files per account.',
++        'Supports single or batch file upload. For a locally deployed LIG AI Knowledge Hub: the total file size limit per upload is 1GB, with a batch upload limit of 32 files. There is no cap on the total number of files per account. For cloud.ragflow.io, the total file size limit per upload is 10MB, with each file not exceeding 10MB and a maximum of 128 files per account.',
+       local: 'Local uploads',
+       s3: 'S3 uploads',
+       preview: 'Preview',
+@@ -3797,7 +3821,7 @@
+ 
+     admin: {
+       loginTitle: 'Admin console',
+-      title: 'RAGFlow',
++      title: 'LIG AI Knowledge Hub',
+       confirm: 'Confirm',
+       close: 'Close',
+       yes: 'Yes',
+--- a/src/locales/ko.ts
++++ b/src/locales/ko.ts
+@@ -471,7 +471,7 @@
+       testSetting: '설정',
+       retrievalTesting: '검색 테스트',
+       retrievalTestingDescription:
+-        'RAGFlow가 LLM에 전달하고자 하는 내용을 정확히 가져올 수 있는지 확인하는 검색 테스트를 실행하세요.',
++        'LIG AI Knowledge Hub가 LLM에 전달하고자 하는 내용을 정확히 가져올 수 있는지 확인하는 검색 테스트를 실행하세요.',
+       Parse: '파싱',
+       dataset: '데이터셋',
+       testing: '검색 테스트',
+@@ -505,10 +505,10 @@
+       noTestResultsForNotRuned:
+         '아직 테스트가 실행되지 않았습니다. 결과가 여기에 표시됩니다.',
+       testingDescription:
+-        'RAGFlow가 LLM에 전달하고자 하는 내용을 정확히 가져올 수 있는지 확인하는 검색 테스트를 실행하세요. 키워드 유사도 가중치나 유사도 임계값 등 기본 설정을 조정하여 최적의 결과를 얻었다면, 해당 변경 사항은 자동으로 저장되지 않으므로 채팅 어시스턴트 설정 또는 검색 에이전트 컴포넌트 설정에 적용해야 합니다.',
++        'LIG AI Knowledge Hub가 LLM에 전달하고자 하는 내용을 정확히 가져올 수 있는지 확인하는 검색 테스트를 실행하세요. 키워드 유사도 가중치나 유사도 임계값 등 기본 설정을 조정하여 최적의 결과를 얻었다면, 해당 변경 사항은 자동으로 저장되지 않으므로 채팅 어시스턴트 설정 또는 검색 에이전트 컴포넌트 설정에 적용해야 합니다.',
+       similarityThreshold: '유사도 임계값',
+       similarityThresholdTip:
+-        'RAGFlow는 검색 시 가중 키워드 유사도와 가중 벡터 코사인 유사도, 또는 가중 키워드 유사도와 가중 rerank 점수의 조합을 사용합니다. 이 파라미터는 사용자 쿼리와 chunk 간 유사도 임계값을 설정합니다.\n이 임계값보다 낮은 유사도 점수를 가진 chunk는 결과에서 제외됩니다. 기본 임계값은 20이며, 하이브리드 유사도 점수가 20 이상인 chunk만 검색됩니다.',
++        'LIG AI Knowledge Hub는 검색 시 가중 키워드 유사도와 가중 벡터 코사인 유사도, 또는 가중 키워드 유사도와 가중 rerank 점수의 조합을 사용합니다. 이 파라미터는 사용자 쿼리와 chunk 간 유사도 임계값을 설정합니다.\n이 임계값보다 낮은 유사도 점수를 가진 chunk는 결과에서 제외됩니다. 기본 임계값은 20이며, 하이브리드 유사도 점수가 20 이상인 chunk만 검색됩니다.',
+       vectorSimilarityWeight: '벡터 유사도 가중치',
+       vectorSimilarityWeightTip:
+         '벡터 코사인 유사도 또는 rerank 점수와 함께 사용되는 결합 유사도 점수에서 키워드 유사도의 가중치를 설정합니다. 두 가중치의 합은 1.0이어야 합니다.',
+@@ -552,14 +552,14 @@
+       changeSpecificCategory: '특정 카테고리 변경',
+       uploadTitle: '파일을 여기에 드래그 앤 드롭하여 업로드',
+       uploadDescription:
+-        '단일 또는 일괄 파일 업로드를 지원합니다. 로컬 배포 RAGFlow의 경우: 업로드당 총 파일 크기 제한은 1GB이며, 일괄 업로드 제한은 32개 파일입니다. 계정당 총 파일 수에는 제한이 없습니다. cloud.ragflow.io의 경우: 업로드당 총 파일 크기 제한은 10MB이며, 각 파일은 10MB를 초과할 수 없고 계정당 최대 128개 파일입니다.',
++        '단일 또는 일괄 파일 업로드를 지원합니다. 로컬 배포 LIG AI Knowledge Hub의 경우: 업로드당 총 파일 크기 제한은 1GB이며, 일괄 업로드 제한은 32개 파일입니다. 계정당 총 파일 수에는 제한이 없습니다. cloud.ragflow.io의 경우: 업로드당 총 파일 크기 제한은 10MB이며, 각 파일은 10MB를 초과할 수 없고 계정당 최대 128개 파일입니다.',
+       chunk: 'Chunk',
+       bulk: '일괄',
+       cancel: '취소',
+       close: '닫기',
+       rerankModel: 'Rerank 모델',
+       rerankPlaceholder: '값 선택',
+-      rerankTip: `선택 사항입니다. 비워두면 RAGFlow는 가중 키워드 유사도와 가중 벡터 코사인 유사도의 조합을 사용합니다. rerank 모델을 선택하면 가중 rerank 점수가 가중 벡터 코사인 유사도를 대체합니다. rerank 모델을 사용하면 시스템 응답 시간이 크게 증가합니다. rerank 모델을 사용하려면 SaaS reranker를 사용하거나, 로컬 배포 rerank 모델을 선호하는 경우 docker-compose-gpu.yml로 RAGFlow를 시작해야 합니다.`,
++      rerankTip: `선택 사항입니다. 비워두면 LIG AI Knowledge Hub는 가중 키워드 유사도와 가중 벡터 코사인 유사도의 조합을 사용합니다. rerank 모델을 선택하면 가중 rerank 점수가 가중 벡터 코사인 유사도를 대체합니다. rerank 모델을 사용하면 시스템 응답 시간이 크게 증가합니다. rerank 모델을 사용하려면 SaaS reranker를 사용하거나, 로컬 배포 rerank 모델을 선호하는 경우 docker-compose-gpu.yml로 LIG AI Knowledge Hub를 시작해야 합니다.`,
+       topK: 'Top-K',
+       topKTip: `Rerank 모델과 함께 사용하며, 지정된 reranking 모델로 전송할 텍스트 chunk 수를 정의합니다.`,
+       delimiter: `텍스트 구분자`,
+@@ -711,7 +711,7 @@
+       tableColumnModeAuto: '자동',
+       tableColumnModeManual: '수동',
+       tableColumnModeAutoDescription:
+-        '모든 컬럼이 chunk 텍스트에 포함되고 메타데이터로 저장됩니다 (RAGFlow 기본값).',
++        '모든 컬럼이 chunk 텍스트에 포함되고 메타데이터로 저장됩니다 (LIG AI Knowledge Hub 기본값).',
+       tableColumnRoles: '컬럼 역할',
+       tableColumnRolesTip:
+         'Chunk 텍스트에 포함할 컬럼(벡터 및 전문 검색용 인덱싱), 메타데이터에만 포함할 컬럼(필터링 가능), 또는 둘 다를 선택합니다. 변경 사항은 새 파싱에 적용되며, 기존 문서에 적용하려면 재파싱이 필요합니다.',
+@@ -1011,7 +1011,7 @@
+       topN: 'Top N',
+       topNTip: `'유사도 임계값' 이상의 유사도 점수를 가진 모든 chunk가 LLM에 전송되는 것은 아닙니다. 검색된 chunk에서 'Top N'개를 선택합니다.`,
+       variable: '변수',
+-      variableTip: `RAGFlow의 채팅 어시스턴트 관리 API와 함께 사용하면 변수를 통해 더 유연한 시스템 프롬프트 전략을 개발할 수 있습니다. 정의된 변수는 '시스템 프롬프트'에서 LLM의 프롬프트 일부로 사용됩니다. {knowledge}는 지정된 데이터셋에서 검색된 chunk를 나타내는 예약 특수 변수이며, 모든 변수는 '시스템 프롬프트'에서 중괄호 {}로 묶어야 합니다. 자세한 내용은 https://ragflow.io/docs/chat_configuration#system-prompt 를 참조하세요.`,
++      variableTip: `LIG AI Knowledge Hub의 채팅 어시스턴트 관리 API와 함께 사용하면 변수를 통해 더 유연한 시스템 프롬프트 전략을 개발할 수 있습니다. 정의된 변수는 '시스템 프롬프트'에서 LLM의 프롬프트 일부로 사용됩니다. {knowledge}는 지정된 데이터셋에서 검색된 chunk를 나타내는 예약 특수 변수이며, 모든 변수는 '시스템 프롬프트'에서 중괄호 {}로 묶어야 합니다. 자세한 내용은 https://ragflow.io/docs/chat_configuration#system-prompt 를 참조하세요.`,
+       add: '추가',
+       key: '키',
+       optional: '선택 사항',
+@@ -1091,7 +1091,7 @@
+       partialTitle: '부분 삽입',
+       extensionTitle: 'Chrome 확장 프로그램',
+       tokenError: 'API 키를 먼저 만들어 주세요.',
+-      betaError: '시스템 설정 페이지에서 RAGFlow API 키를 먼저 획득해 주세요.',
++      betaError: '시스템 설정 페이지에서 LIG AI Knowledge Hub API 키를 먼저 획득해 주세요.',
+       searching: '검색 중...',
+       parsing: '파싱 중',
+       uploading: '업로드 중',
+@@ -1554,6 +1554,11 @@
+       paddleocrAccessTokenPlaceholder: 'PaddleOCR 액세스 토큰 (선택 사항)',
+       paddleocrAlgorithm: 'PaddleOCR 알고리즘',
+       paddleocrAlgorithmMessage: 'PaddleOCR 알고리즘을 선택해 주세요',
++      paddleocrApiMode: 'PaddleOCR API 방식',
++      paddleocrDirectWorkers: '이미지 API 동시 요청',
++      paddleocrDirectWorkersMessage: '이미지 API 동시 요청 수를 1 이상 입력하세요',
++      paddleocrDirectRenderDpi: 'PDF 이미지 해상도(DPI)',
++      paddleocrDirectRenderDpiMessage: 'PDF 이미지 해상도를 1 이상 입력하세요',
+       mineruApiserver: 'MinerU API 서버',
+       mineruApiserverMessage: 'MinerU API 서버 URL을 입력해 주세요',
+       mineruApiserverPlaceholder: '예: http://host.docker.internal:9987',
+@@ -1578,7 +1583,7 @@
+       chatModelTip: '새로 생성된 각 데이터셋의 기본 LLM입니다.',
+       embeddingModel: 'Embedding',
+       embeddingModelTip:
+-        '새로 생성된 각 데이터셋의 기본 임베딩 모델입니다. 드롭다운에서 임베딩 모델을 찾을 수 없으면 RAGFlow 슬림 에디션(임베딩 모델 미포함)을 사용 중인지 확인하거나 https://ragflow.io/docs/dev/supported_models 에서 모델 제공업체가 이 모델을 지원하는지 확인하세요.',
++        '새로 생성된 각 데이터셋의 기본 임베딩 모델입니다. 드롭다운에서 임베딩 모델을 찾을 수 없으면 LIG AI Knowledge Hub 슬림 에디션(임베딩 모델 미포함)을 사용 중인지 확인하거나 https://ragflow.io/docs/dev/supported_models 에서 모델 제공업체가 이 모델을 지원하는지 확인하세요.',
+       img2txtModel: 'VLM',
+       img2txtModelTip:
+         '새로 생성된 각 데이터셋의 기본 VLM입니다. 이미지나 동영상을 설명합니다. 드롭다운에서 모델을 찾을 수 없으면 https://ragflow.io/docs/dev/supported_models 에서 모델 제공업체가 이 모델을 지원하는지 확인하세요.',
+@@ -1709,6 +1714,8 @@
+       updateDate: '날짜',
+       role: '상태',
+       invite: '멤버 초대',
++      addMember: '멤버 추가',
++      addMemberTip: '가입된 사내 계정의 이메일을 입력하세요. 이메일 발송이나 수락 대기 없이 즉시 팀에 추가됩니다.',
+       agree: '수락',
+       refuse: '거절',
+       teamMembers: '팀 멤버',
+@@ -1833,10 +1840,26 @@
+       file: '파일',
+       uploadFile: '파일 업로드',
+       parseOnCreation: '생성 시 파싱',
++      documentPasswords: '문서 비밀번호',
++      documentPasswordsTip: '암호가 설정된 PDF, Office, HWP, HWPX마다 파일 열기 비밀번호를 입력하세요. 암호가 없는 파일은 비워 두면 됩니다.',
++      documentPassword: '문서 비밀번호',
++      documentPasswordPlaceholder: '파일 열기 비밀번호 입력',
++      documentPasswordKeepPlaceholder: '비워 두면 저장된 비밀번호를 유지합니다',
++      documentPasswordUpdateTip: '새 비밀번호를 저장한 뒤 문서를 다시 실행하세요. 비밀번호는 API 응답에 노출되지 않습니다.',
++      documentPasswordClear: '저장된 문서 비밀번호 제거',
++      ligSettingsApplied: '저장됐습니다. 새 작업에 적용되며 진행 중 작업은 기존 설정을 유지합니다.',
++      ligEmbeddingWaiting: '{{model}} 새 색인 생성 대기 중입니다. 기존 검색은 유지됩니다.',
++      ligEmbeddingCopying: '{{model}} 새 색인 생성 중: {{done}}개 청크. 기존 검색은 유지됩니다.',
++      ligEmbeddingFailed: '새 색인 생성에 실패했습니다. 기존 검색은 유지됩니다. 대상 모델을 다시 선택해 저장하면 재시도합니다.',
++      ligEmbeddingCancel: '색인 전환 취소',
++      ligEmbeddingCanceling: '색인 전환을 취소 중입니다. 기존 검색은 유지됩니다.',
++      ligReprocessRequired: '저장됐습니다. 벡터·파서 변경은 기존 문서를 다시 처리해야 적용됩니다.',
++      ligWillRequireReprocess: '기존 문서는 저장 후 재처리가 필요합니다.',
++      ligPaddleServiceRequired: '선택한 PaddleOCR 서비스가 실행 중이어야 합니다.',
+       directory: '디렉토리',
+       uploadTitle: '파일을 여기에 드래그 앤 드롭하여 업로드',
+       uploadDescription:
+-        '단일 또는 일괄 파일 업로드를 지원합니다. 로컬 배포 RAGFlow의 경우: 업로드당 총 파일 크기 제한은 1GB이며, 일괄 업로드 제한은 32개 파일입니다. 계정당 총 파일 수에는 제한이 없습니다. cloud.ragflow.io의 경우: 업로드당 총 파일 크기 제한은 10MB이며, 각 파일은 10MB를 초과할 수 없고 계정당 최대 128개 파일입니다.',
++        '단일 또는 일괄 파일 업로드를 지원합니다. 로컬 배포 LIG AI Knowledge Hub의 경우: 업로드당 총 파일 크기 제한은 1GB이며, 일괄 업로드 제한은 32개 파일입니다. 계정당 총 파일 수에는 제한이 없습니다. cloud.ragflow.io의 경우: 업로드당 총 파일 크기 제한은 10MB이며, 각 파일은 10MB를 초과할 수 없고 계정당 최대 128개 파일입니다.',
+       local: '로컬 업로드',
+       s3: 'S3 업로드',
+       preview: '미리보기',
+@@ -2999,7 +3022,7 @@
+     },
+     admin: {
+       loginTitle: '관리자 콘솔',
+-      title: 'RAGFlow',
++      title: 'LIG AI Knowledge Hub',
+       confirm: '확인',
+       close: '닫기',
+       yes: '예',
+--- a/src/main.tsx
++++ b/src/main.tsx
+@@ -20,6 +20,7 @@
+ import '../tailwind.css';
+ import App from './app';
+ import './global.less';
++import './brand/brand.css';
+ import { initLanguage } from './locales/config';
+ // oxlint-disable-next-line no-restricted-imports -- bootstrap gate: resolve the backend variant before first render
+ import { fetchBackendLanguage } from './utils/backend-runtime';
+--- a/src/pages/admin/layouts/navigation-layout.tsx
++++ b/src/pages/admin/layouts/navigation-layout.tsx
+@@ -127,7 +127,7 @@
+         <div className="mt-auto space-y-4">
+           <div className="flex justify-between items-center">
+             <span className="leading-none text-xs text-accent-primary">
+-              {version}
++              Based on RAGFlow {version}
+             </span>
+ 
+             <ThemeSwitch />
+--- a/src/pages/dataset/dataset/use-upload-document.ts
++++ b/src/pages/dataset/dataset/use-upload-document.ts
+@@ -1,3 +1,4 @@
++import message from '@/components/ui/message';
+ import { UploadFormSchemaType } from '@/components/file-upload-dialog';
+ import { useSetModalState } from '@/hooks/common-hooks';
+ import {
+@@ -22,6 +23,7 @@
+       parseOnCreation,
+       tableColumnMode,
+       tableColumnRoles,
++      documentPasswords,
+     }: UploadFormSchemaType) => {
+       if (fileList.length > 0) {
+         // Build parser_config if column roles are configured
+@@ -37,13 +39,14 @@
+           };
+         }
+ 
+-        const ret = await uploadDocument(fileList as File[], parserConfig);
++        const ret = await uploadDocument(fileList, parserConfig, documentPasswords);
+ 
+         // Check for success (code === 0) or partial success (code === 500 with some files)
+         const isSuccess = ret?.code === 0;
+         const isPartialSuccess = ret?.code === 500 && ret?.message;
+ 
+         if (!isSuccess && !isPartialSuccess) {
++          message.error(ret?.message || 'The selected chunk method cannot process this file.');
+           return;
+         }
+ 
+@@ -68,9 +71,11 @@
+         const count = getUnSupportedFilesCount(ret?.message);
+         if (count !== fileList.length) {
+           hideDocumentUploadModal();
++          message.error(ret?.message || 'Some files could not be processed.');
+           return 0;
+         }
+ 
++        message.error(ret?.message || 'The selected chunk method cannot process these files.');
+         return ret?.code;
+       }
+     },
+--- a/src/pages/dataset/process-log-modal.tsx
++++ b/src/pages/dataset/process-log-modal.tsx
+@@ -123,7 +123,7 @@
+                   <InfoItem
+                     label={t(key)}
+                     value={
+-                      <div className="w-full  whitespace-pre-line text-wrap bg-bg-card rounded-lg h-fit max-h-[350px] overflow-y-auto scrollbar-auto p-2.5">
++                      <div className="w-full  whitespace-pre-line text-wrap bg-bg-card rounded-lg h-fit max-h-[65vh] overflow-y-auto scrollbar-auto p-2.5">
+                         {replaceText(logInfo.details)}
+                       </div>
+                     }
+--- a/src/pages/dataset/setting/python/configuration/book.tsx
++++ b/src/pages/dataset/setting/python/configuration/book.tsx
+@@ -16,7 +16,7 @@
+   return (
+     <MainContainer>
+       <ConfigurationFormContainer>
+-        <LayoutRecognizeFormField
++        <LayoutRecognizeFormField allowClientOCR
+           ownerTenantId={ownerTenantId}
+         ></LayoutRecognizeFormField>
+         <GlobalIndexModelItem />
+--- a/src/pages/dataset/setting/python/configuration/laws.tsx
++++ b/src/pages/dataset/setting/python/configuration/laws.tsx
+@@ -16,7 +16,7 @@
+   return (
+     <MainContainer>
+       <ConfigurationFormContainer>
+-        <LayoutRecognizeFormField
++        <LayoutRecognizeFormField allowClientOCR
+           ownerTenantId={ownerTenantId}
+         ></LayoutRecognizeFormField>
+         <GlobalIndexModelItem />
+--- a/src/pages/dataset/setting/python/configuration/manual.tsx
++++ b/src/pages/dataset/setting/python/configuration/manual.tsx
+@@ -16,7 +16,7 @@
+   return (
+     <MainContainer>
+       <ConfigurationFormContainer>
+-        <LayoutRecognizeFormField
++        <LayoutRecognizeFormField allowClientOCR
+           ownerTenantId={ownerTenantId}
+         ></LayoutRecognizeFormField>
+         <GlobalIndexModelItem />
+--- a/src/pages/dataset/setting/python/configuration/naive.tsx
++++ b/src/pages/dataset/setting/python/configuration/naive.tsx
+@@ -26,7 +26,7 @@
+   return (
+     <MainContainer>
+       <ConfigurationFormContainer>
+-        <LayoutRecognizeFormField
++        <LayoutRecognizeFormField allowClientOCR
+           testId="ds-settings-parser-pdf-parser-select"
+           ownerTenantId={ownerTenantId}
+         ></LayoutRecognizeFormField>
+--- a/src/pages/dataset/setting/python/configuration/one.tsx
++++ b/src/pages/dataset/setting/python/configuration/one.tsx
+@@ -12,7 +12,7 @@
+   const ownerTenantId = useOwnerTenantId();
+   return (
+     <ConfigurationFormContainer>
+-      <LayoutRecognizeFormField
++      <LayoutRecognizeFormField allowClientOCR
+         ownerTenantId={ownerTenantId}
+       ></LayoutRecognizeFormField>
+       <GlobalIndexModelItem />
+--- a/src/pages/dataset/setting/python/configuration/paper.tsx
++++ b/src/pages/dataset/setting/python/configuration/paper.tsx
+@@ -16,7 +16,7 @@
+   return (
+     <MainContainer>
+       <ConfigurationFormContainer>
+-        <LayoutRecognizeFormField
++        <LayoutRecognizeFormField allowClientOCR
+           ownerTenantId={ownerTenantId}
+         ></LayoutRecognizeFormField>
+         <GlobalIndexModelItem />
+--- a/src/pages/dataset/setting/python/configuration/presentation.tsx
++++ b/src/pages/dataset/setting/python/configuration/presentation.tsx
+@@ -16,7 +16,7 @@
+   return (
+     <MainContainer>
+       <ConfigurationFormContainer>
+-        <LayoutRecognizeFormField
++        <LayoutRecognizeFormField allowClientOCR
+           ownerTenantId={ownerTenantId}
+         ></LayoutRecognizeFormField>
+         <GlobalIndexModelItem />
+--- a/src/pages/dataset/setting/python/form-schema.ts
++++ b/src/pages/dataset/setting/python/form-schema.ts
+@@ -57,7 +57,7 @@
+         enable_metadata: z.boolean().optional(),
+         llm_id: z.string().optional(),
+         // Table parser: "auto" = all columns both, "manual" = use column role selector
+-        table_column_mode: z.enum(['auto', 'manual']).optional(),
++        table_column_mode: z.enum(['auto', 'manual']).nullish(),
+         // Table parser: column name -> role (indexing | metadata | both); legacy "vectorize" -> indexing
+         table_column_roles: z
+           .record(
+@@ -65,9 +65,9 @@
+               .enum(['indexing', 'metadata', 'both', 'vectorize'])
+               .transform((role) => (role === 'vectorize' ? 'indexing' : role)),
+           )
+-          .optional(),
++          .nullish(),
+         // Table parser: column names list (set by backend after first parse)
+-        table_column_names: z.array(z.string()).optional(),
++        table_column_names: z.array(z.string()).nullish(),
+       })
+       .optional(),
+     pagerank: z.number(),
+--- a/src/pages/dataset/setting/python/general-form.tsx
++++ b/src/pages/dataset/setting/python/general-form.tsx
+@@ -21,6 +21,7 @@
+ import { TagItems } from './components/tag-item';
+ import { EmbeddingModelItem } from './configuration/common-item';
+ import { PermissionFormField } from './permission-form-field';
++import { DatasetAccessPanel } from '@/brand/dataset-access';
+ 
+ export function GeneralForm() {
+   const form = useFormContext();
+@@ -128,6 +129,7 @@
+           );
+         }}
+       />
++      <DatasetAccessPanel />
+       <PermissionFormField></PermissionFormField>
+       <EmbeddingModelItem
+         isEdit={true}
+--- a/src/pages/dataset/setting/python/hooks.ts
++++ b/src/pages/dataset/setting/python/hooks.ts
+@@ -1,4 +1,5 @@
+ import { useSetModalState } from '@/hooks/common-hooks';
++import { ParseType } from '@/constants/knowledge';
+ 
+ import { useFetchKnowledgeBaseConfiguration } from '@/hooks/use-knowledge-request';
+ import { useSelectParserList } from '@/hooks/use-user-setting-request';
+@@ -39,6 +40,7 @@
+       ...knowledgeDetails.parser_config,
+     };
+     const formValues = {
++      parse_type: knowledgeDetails.pipeline_id ? ParseType.Pipeline : ParseType.BuiltIn,
+       ...pick({ ...knowledgeDetails, parser_config: parser_config }, [
+         'description',
+         'name',
+@@ -51,8 +53,10 @@
+       ]),
+       embedding_model: knowledgeDetails.embedding_model,
+       chunk_method: knowledgeDetails.chunk_method,
+-    } as z.infer<typeof formSchema>;
+-    form.reset(formValues);
++    };
++    if (!form.formState.isDirty) {
++      form.reset(formValues);
++    }
+   }, [form, knowledgeDetails]);
+ 
+   return { knowledgeDetails, loading };
+--- a/src/pages/dataset/setting/python/saving-button.tsx
++++ b/src/pages/dataset/setting/python/saving-button.tsx
+@@ -1,7 +1,9 @@
+ import { ButtonLoading } from '@/components/ui/button';
++import { useCancelEmbeddingTransition } from '@/brand/use-embedding-transition';
+ import { ParseType } from '@/constants/knowledge';
+-import { useUpdateKnowledge } from '@/hooks/use-knowledge-request';
+-import { useMemo } from 'react';
++import { useFetchKnowledgeBaseConfiguration, useUpdateKnowledge } from '@/hooks/use-knowledge-request';
++import { useMemo, useState } from 'react';
++import { useHasParsedDocument } from './hooks';
+ import { useFormContext } from 'react-hook-form';
+ import { useTranslation } from 'react-i18next';
+ import { useParams } from 'react-router';
+@@ -53,11 +55,53 @@
+   const form = useFormContext();
+   const { id: kb_id } = useParams();
+   const { t } = useTranslation();
++  const hasParsedDocument = useHasParsedDocument();
++  const { data: knowledgeDetails } = useFetchKnowledgeBaseConfiguration();
++  const config = knowledgeDetails.parser_config as unknown as Record<string, unknown> | undefined;
++  const transition = config?._lig_embedding_transition as { phase?: string; target_name?: string; offset?: number } | undefined;
++  const { cancel: cancelTransition, loading: cancelLoading } = useCancelEmbeddingTransition(kb_id);
++  const handleCancelTransition = () => { void cancelTransition().catch(() => undefined); };
++  const [saveOutcome, setSaveOutcome] = useState<'applied' | 'reprocess' | null>(null);
++  const dirtyFields = form.formState.dirtyFields;
++  const hasUnsavedChanges = form.formState.isDirty;
++  const requiresReprocessing =
++    hasParsedDocument &&
++    Boolean(
++      dirtyFields.chunk_method ||
++        dirtyFields.pipeline_id ||
++        dirtyFields.parser_config,
++    );
++  const layoutRecognize = String(
++    form.watch('parser_config.layout_recognize') ?? '',
++  ).toLowerCase();
++  const usesPaddleOcr = layoutRecognize.startsWith('paddleocr');
+ 
+   return (
+-    <ButtonLoading
+-      loading={submitLoading}
+-      data-testid="ds-settings-page-save-btn"
++    <>
++      <div className="mr-auto text-xs text-text-secondary">
++        {transition && (
++          <div role="status">
++            {t(`knowledgeConfiguration.${transition.phase === 'failed' ? 'ligEmbeddingFailed' : transition.phase === 'copying' ? 'ligEmbeddingCopying' : transition.phase === 'canceling' ? 'ligEmbeddingCanceling' : 'ligEmbeddingWaiting'}`, { model: transition.target_name, done: transition.offset ?? 0 })}
++            <ButtonLoading type="button" variant="outline" className="ml-2" loading={cancelLoading} disabled={transition.phase === 'canceling'} onClick={handleCancelTransition}>
++              {t('knowledgeConfiguration.ligEmbeddingCancel')}
++            </ButtonLoading>
++          </div>
++        )}
++        {!hasUnsavedChanges && saveOutcome === 'applied' &&
++          t('knowledgeConfiguration.ligSettingsApplied')}
++        {!hasUnsavedChanges && saveOutcome === 'reprocess' &&
++          t('knowledgeConfiguration.ligReprocessRequired')}
++        {hasUnsavedChanges && requiresReprocessing &&
++          t('knowledgeConfiguration.ligWillRequireReprocess')}
++        {usesPaddleOcr && (
++          <span className="ml-2">
++            {t('knowledgeConfiguration.ligPaddleServiceRequired')}
++          </span>
++        )}
++      </div>
++      <ButtonLoading
++        loading={submitLoading}
++        data-testid="ds-settings-page-save-btn"
+       onClick={() => {
+         (async () => {
+           try {
+@@ -75,7 +119,8 @@
+                   values.chunk_method = null;
+                 }
+ 
+-                await saveKnowledgeConfiguration({
++                const submittedForm = JSON.stringify(form.getValues());
++                const result = await saveKnowledgeConfiguration({
+                   kb_id,
+                   ...values,
+                   parser_config: {
+@@ -92,6 +137,12 @@
+                       : '',
+                   },
+                 });
++                if (result.code === 0) {
++                  if (JSON.stringify(form.getValues()) === submittedForm) {
++                    form.reset({ ...values, ...result.data });
++                  }
++                  setSaveOutcome(requiresReprocessing ? 'reprocess' : 'applied');
++                }
+               })();
+             }
+           } catch (e) {
+@@ -101,6 +152,7 @@
+       }}
+     >
+       {t('knowledgeConfiguration.save')}
+-    </ButtonLoading>
++      </ButtonLoading>
++    </>
+   );
+ }
+--- a/src/pages/datasets/dataset-card.tsx
++++ b/src/pages/datasets/dataset-card.tsx
+@@ -1,6 +1,6 @@
+ import { HomeCard } from '@/components/home-card';
+ import { MoreButton } from '@/components/more-button';
+-import { SharedBadge } from '@/components/shared-badge';
++import { DatasetAccessBadge } from '@/brand/dataset-access';
+ import { Card, CardContent } from '@/components/ui/card';
+ import { useNavigatePage } from '@/hooks/logic-hooks/navigate-hooks';
+ import { IDataset } from '@/interfaces/database/dataset';
+@@ -33,7 +33,7 @@
+           <MoreButton></MoreButton>
+         </DatasetDropdown>
+       }
+-      sharedBadge={<SharedBadge>{dataset.nickname}</SharedBadge>}
++      sharedBadge={<DatasetAccessBadge dataset={dataset} />}
+       onClick={navigateToDataset(dataset.id)}
+     />
+   );
+--- a/src/pages/home/banner.tsx
++++ b/src/pages/home/banner.tsx
+@@ -1,57 +1,26 @@
+-import { Card, CardContent } from '@/components/ui/card';
+-import { ArrowRight, X } from 'lucide-react';
++import { BrandSignature } from '@/brand/brand-logo';
++import { BrandVideo } from '@/brand/brand-video';
++import { LIG_BRAND, localizedBrandCopy } from '@/brand/config';
+ import { useTranslation } from 'react-i18next';
+ 
+-function BannerCard() {
++export function Banner() {
++  return <NextBanner />;
++}
++export function NextBanner() {
++  const { i18n } = useTranslation();
++  const copy = localizedBrandCopy(i18n.language, LIG_BRAND.homeCopy);
++
+   return (
+-    <Card className="w-auto border-none h-3/4">
+-      <CardContent className="p-4">
+-        <span className="inline-block bg-backgroundCoreWeak rounded-sm px-1 text-xs">
+-          System
+-        </span>
+-        <div className="flex mt-1 gap-4">
+-          <span className="text-lg truncate">Setting up your LLM</span>
+-          <ArrowRight />
+-        </div>
+-      </CardContent>
+-    </Card>
+-  );
+-}
+-
+-export function Banner() {
+-  return (
+-    <section className="bg-[url('@/assets/banner.png')] bg-cover h-28 rounded-2xl  my-8 flex gap-8 justify-between">
+-      <div className="h-full text-3xl font-bold items-center inline-flex ml-6">
+-        Welcome to RAGFlow
++    <section className="lig-home-hero" aria-label={LIG_BRAND.productName}>
++      <BrandVideo className="lig-home-hero-media" />
++      <div className="lig-home-hero-shade" />
++      <div className="lig-home-hero-content">
++        <BrandSignature inverse className="lig-home-signature" />
++        <p className="lig-home-kicker">AI KNOWLEDGE HUB</p>
++        <h1>{copy}</h1>
++        <p>{LIG_BRAND.productName}</p>
+       </div>
+-      <div className="flex justify-between items-center gap-4 mr-5">
+-        <BannerCard></BannerCard>
+-        <BannerCard></BannerCard>
+-        <BannerCard></BannerCard>
+-        <button
+-          type="button"
+-          className="relative p-1 hover:bg-white/10 rounded-full transition-colors"
+-        >
+-          <X className="w-6 h-6 text-white" />
+-        </button>
+-      </div>
++      <div className="lig-home-diagonal" aria-hidden />
+     </section>
+   );
+ }
+-
+-export function NextBanner() {
+-  const { t, i18n } = useTranslation();
+-  return (
+-    <h1
+-      className="text-5xl leading-normal text-left"
+-      dir={i18n.language?.startsWith('ar') ? 'rtl' : 'ltr'}
+-    >
+-      <span className="font-semibold text-text-primary">
+-        {t('header.welcome')}{' '}
+-      </span>
+-      <span className="font-bold text-transparent bg-clip-text bg-gradient-to-l from-[#40EBE3] to-[#4A51FF]">
+-        RAGFlow
+-      </span>
+-    </h1>
+-  );
+-}
+--- a/src/pages/login-next/index.tsx
++++ b/src/pages/login-next/index.tsx
+@@ -1,3 +1,4 @@
++import { BrandLoginShell } from '@/brand/brand-login-shell';
+ import SvgIcon from '@/components/svg-icon';
+ import { useAuth } from '@/hooks/auth-hooks';
+ import {
+@@ -12,7 +13,6 @@
+ import { useTranslation } from 'react-i18next';
+ import { useNavigate } from 'react-router';
+ 
+-import Spotlight from '@/components/spotlight';
+ import { Button, ButtonLoading } from '@/components/ui/button';
+ import { Checkbox } from '@/components/ui/checkbox';
+ import {
+@@ -29,7 +29,6 @@
+ import { useForm, UseFormReturn } from 'react-hook-form';
+ import { z } from 'zod';
+ import { NICKNAME_PATTERN } from '../user-setting/profile/constants';
+-import { BgSvg } from './bg';
+ import FlipCard3D, { FlipFaceContext } from './card';
+ import './index.less';
+ 
+@@ -70,7 +69,7 @@
+           {title === 'login' ? t('loginTitle') : t('signUpTitle')}
+         </h2>
+       </div>
+-      <div className=" w-full max-w-[540px] bg-bg-component backdrop-blur-sm rounded-2xl shadow-xl pt-14 pl-10 pr-10 pb-2 border border-border-button ">
++      <div className="lig-login-card w-full max-w-[540px] bg-bg-component pt-14 pl-10 pr-10 pb-2">
+         {!disablePasswordLogin && (
+           <Form {...form}>
+             <form
+@@ -178,7 +177,7 @@
+                 data-testid="auth-submit"
+                 type="submit"
+                 loading={loading}
+-                className="bg-metallic-gradient border-b-[#00BEB4] border-b-2 hover:bg-metallic-gradient hover:border-b-[#02bcdd] w-full my-8"
++                className="lig-primary-button w-full my-8"
+               >
+                 {title === 'login' ? t('login') : t('continue')}
+               </ButtonLoading>
+@@ -351,66 +350,29 @@
+           setTitle('login');
+         }
+       }
+-    } catch (errorInfo) {
+-      console.log('Failed:', errorInfo);
++    } catch {
++      // Error feedback is handled by the authentication request hooks.
+     }
+   };
+ 
+   return (
+-    <>
+-      <Spotlight opcity={0.4} coverage={60} color={'rgb(128, 255, 248)'} />
+-      <Spotlight
+-        opcity={0.3}
+-        coverage={12}
+-        X={'10%'}
+-        Y={'-10%'}
+-        color={'rgb(128, 255, 248)'}
+-      />
+-      <Spotlight
+-        opcity={0.3}
+-        coverage={12}
+-        X={'90%'}
+-        Y={'-10%'}
+-        color={'rgb(128, 255, 248)'}
+-      />
+-      <div className=" h-[inherit] relative overflow-auto">
+-        <BgSvg isPaused />
+-
+-        <div className="z-20 absolute top-3 flex flex-col items-center mb-12 w-full text-text-primary">
+-          <div className="flex items-center mb-4 w-full pl-10 pt-10 ">
+-            <div className="w-12 h-12 p-2 rounded-lg flex items-center justify-center mr-3">
+-              <img
+-                src={'/logo.svg'}
+-                alt="logo"
+-                className="size-8 mr-[12] cursor-pointer"
+-              />
+-            </div>
+-            <div className="text-xl font-bold self-center">RAGFlow</div>
+-          </div>
+-          <h1 className="text-[36px] font-medium  text-center mb-2">
+-            {t('title')}
+-          </h1>
+-        </div>
+-        <div className="relative z-10 flex flex-col items-center justify-center min-h-[1050px] px-4 sm:px-6 lg:px-8">
+-          {/* Login Form */}
+-          <FlipCard3D isLoginPage={isLoginPage}>
+-            <LoginFormContent
+-              isLoginPage={isLoginPage}
+-              title={title}
+-              form={form}
+-              loading={loading}
+-              onCheck={onCheck}
+-              changeTitle={changeTitle}
+-              registerEnabled={registerEnabled}
+-              channels={channels || []}
+-              handleLoginWithChannel={handleLoginWithChannel}
+-              t={t}
+-              disablePasswordLogin={!!config?.disablePasswordLogin}
+-            />
+-          </FlipCard3D>
+-        </div>
+-      </div>
+-    </>
++    <BrandLoginShell>
++      <FlipCard3D isLoginPage={isLoginPage}>
++        <LoginFormContent
++          isLoginPage={isLoginPage}
++          title={title}
++          form={form}
++          loading={loading}
++          onCheck={onCheck}
++          changeTitle={changeTitle}
++          registerEnabled={registerEnabled}
++          channels={channels || []}
++          handleLoginWithChannel={handleLoginWithChannel}
++          t={t}
++          disablePasswordLogin={!!config?.disablePasswordLogin}
++        />
++      </FlipCard3D>
++    </BrandLoginShell>
+   );
+ };
+ 
+--- a/src/pages/user-setting/setting-model/provider-schema/field-config/provider-config-map.ts
++++ b/src/pages/user-setting/setting-model/provider-schema/field-config/provider-config-map.ts
+@@ -544,6 +544,35 @@
+           { label: 'PP-StructureV3', value: 'PP-StructureV3' },
+         ],
+       },
++      {
++        name: 'paddleocr_api_mode',
++        label: 'paddleocrApiMode',
++        type: FormFieldType.Select,
++        required: false,
++        defaultValue: 'auto',
++        options: [
++          { label: 'Auto', value: 'auto' },
++          { label: 'RAGFlow Job API', value: 'job' },
++          { label: 'PaddleX Image API', value: 'direct-image' },
++            { label: '사내 이미지 OCR API', value: 'company-image' },
++        ],
++      },
++      {
++        name: 'paddleocr_direct_workers',
++        label: 'paddleocrDirectWorkers',
++        type: FormFieldType.Number,
++        required: false,
++          defaultValue: 2,
++        validation: { min: 1, message: 'paddleocrDirectWorkersMessage' },
++      },
++      {
++        name: 'paddleocr_direct_render_dpi',
++        label: 'paddleocrDirectRenderDpi',
++        type: FormFieldType.Number,
++        required: false,
++        defaultValue: 144,
++        validation: { min: 1, message: 'paddleocrDirectRenderDpiMessage' },
++      },
+     ],
+     verifyTransform: (values) => {
+       const cfg: Record<string, any> = {};
+@@ -553,6 +582,12 @@
+         cfg.paddleocr_access_token = values.paddleocr_access_token;
+       if (values.paddleocr_algorithm)
+         cfg.paddleocr_algorithm = values.paddleocr_algorithm;
++      if (values.paddleocr_api_mode)
++        cfg.paddleocr_api_mode = values.paddleocr_api_mode;
++      if (values.paddleocr_direct_workers)
++        cfg.paddleocr_direct_workers = Number(values.paddleocr_direct_workers);
++      if (values.paddleocr_direct_render_dpi)
++        cfg.paddleocr_direct_render_dpi = Number(values.paddleocr_direct_render_dpi);
+       return {
+         apiKey: cfg,
+         baseUrl: values.paddleocr_api_url,
+@@ -567,6 +602,12 @@
+         cfg.paddleocr_access_token = values.paddleocr_access_token;
+       if (values.paddleocr_algorithm)
+         cfg.paddleocr_algorithm = values.paddleocr_algorithm;
++      if (values.paddleocr_api_mode)
++        cfg.paddleocr_api_mode = values.paddleocr_api_mode;
++      if (values.paddleocr_direct_workers)
++        cfg.paddleocr_direct_workers = Number(values.paddleocr_direct_workers);
++      if (values.paddleocr_direct_render_dpi)
++        cfg.paddleocr_direct_render_dpi = Number(values.paddleocr_direct_render_dpi);
+       return {
+         instance_name: values.instance_name,
+         llm_factory: LLMFactory.PaddleOCR,
+@@ -581,6 +622,9 @@
+         paddleocr_api_url: obj.paddleocr_api_url ?? '',
+         paddleocr_access_token: obj.paddleocr_access_token ?? '',
+         paddleocr_algorithm: obj.paddleocr_algorithm ?? 'PaddleOCR-VL',
++          paddleocr_api_mode: obj.paddleocr_api_mode ?? 'auto',
++          paddleocr_direct_workers: obj.paddleocr_direct_workers ?? 2,
++          paddleocr_direct_render_dpi: obj.paddleocr_direct_render_dpi ?? 144,
+       };
+     },
+   },
+--- a/src/pages/user-setting/setting-team/add-user-modal.tsx
++++ b/src/pages/user-setting/setting-team/add-user-modal.tsx
+@@ -61,7 +61,7 @@
+ 
+   return (
+     <Modal
+-      title={t('setting.add')}
++      title={t('setting.addMember')}
+       open={visible || false}
+       onOpenChange={(open) => !open && hideModal?.()}
+       onOk={form.handleSubmit(handleOk)}
+@@ -81,7 +81,7 @@
+                   <Input placeholder={t('setting.email')} {...field} />
+                 </FormControl>
+                 <FormDescription className="text-xs">
+-                  {t('setting.inviteTip')}
++                  {t('setting.addMemberTip')}
+                 </FormDescription>
+                 <FormMessage />
+               </FormItem>
+--- a/src/pages/user-setting/setting-team/index.tsx
++++ b/src/pages/user-setting/setting-team/index.tsx
+@@ -15,6 +15,7 @@
+  */
+ 
+ import { Button } from '@/components/ui/button';
++import { TeamAccessGuide } from '@/brand/dataset-access';
+ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+ import {
+   useFetchUserInfo,
+@@ -63,6 +64,7 @@
+       <Spotlight />
+ 
+       <div className="h-full overflow-x-hidden overflow-y-auto">
++        <TeamAccessGuide />
+         <Card className="bg-transparent border-none">
+           <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4">
+             {/* <User className="mr-2 h-5 w-5 text-[#1677ff]" /> */}
+@@ -79,7 +81,7 @@
+               />
+               <Button onClick={showAddingTenantModal}>
+                 <UserPlus className=" h-4 w-4" />
+-                {t('setting.invite')}
++                {t('setting.addMember')}
+               </Button>
+             </section>
+           </CardHeader>
+--- a/src/pages/dataset/index.tsx
++++ b/src/pages/dataset/index.tsx
+@@ -9,7 +9,7 @@
+ 
+   return (
+     <KnowledgeBaseProvider knowledgeBase={data} loading={loading}>
+-      <article className="pt-3 size-full grid grid-cols-[auto_1fr] grid-rows-1">
++      <article className="lig-dataset-layout pt-3 size-full min-w-0 grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-1">
+         <SideBar dataset={data} />
+ 
+         <Outlet />
+--- a/src/pages/dataset/sidebar/index.tsx
++++ b/src/pages/dataset/sidebar/index.tsx
+@@ -62,7 +62,7 @@
+   }, [t]);
+ 
+   return (
+-    <aside className="flex flex-col w-64 relative">
++    <aside className="flex flex-col w-full md:w-64 min-w-0 relative">
+       <header
+         className="px-5 pb-4 grid grid-cols-[auto_1fr] grid-rows-[auto_auto] gap-x-3"
+         style={{
+@@ -100,13 +100,13 @@
+         </div>
+       </header>
+ 
+-      <nav className="px-5 pt-1 pb-5 overflow-y-auto">
+-        <ul className="space-y-5">
++      <nav className="px-5 pt-1 pb-3 md:pb-5 overflow-x-auto md:overflow-y-auto">
++        <ul className="flex gap-2 md:block md:space-y-5">
+           {items.map((item) => {
+             const active = '/' + pathName === item.key;
+ 
+             return (
+-              <li key={item.key}>
++              <li key={item.key} className="shrink-0">
+                 <Button
+                   asLink
+                   block
+--- a/src/pages/dataset/setting/python/index.tsx
++++ b/src/pages/dataset/setting/python/index.tsx
+@@ -211,7 +211,7 @@
+   };
+ 
+   return (
+-    <div className="pr-5 pb-5">
++    <div className="min-w-0 min-h-0 px-3 pb-3 md:pl-0 md:pr-5 md:pb-5">
+       <Card className="p-0 h-full flex flex-col bg-transparent shadow-none">
+         <CardHeader className="p-5 border-b-0.5 border-border-button">
+           <header>
+@@ -225,7 +225,7 @@
+           </header>
+         </CardHeader>
+ 
+-        <CardContent className="p-0 flex-1 h-0 flex divide-x-0.5">
++        <CardContent className="p-0 flex-1 min-w-0 h-0 flex divide-x-0.5">
+           <DataSetContext.Provider
+             value={{
+               loading: datasetSettingLoading,
+@@ -235,9 +235,9 @@
+             <Form {...form}>
+               <form
+                 onSubmit={form.handleSubmit(onSubmit)}
+-                className="flex flex-col"
++                className="lig-dataset-settings-form flex min-w-0 w-full max-w-[768px] flex-col"
+               >
+-                <div className="flex-1 h-0 w-[768px] px-5 pt-5 overflow-y-auto scrollbar-auto">
++                <div className="flex-1 min-w-0 h-0 w-full px-5 pt-5 overflow-y-auto scrollbar-auto">
+                   <MainContainer className="text-text-secondary">
+                     <div className="text-base font-medium text-text-primary">
+                       {t('knowledgeConfiguration.baseInfo')}
+@@ -280,7 +280,7 @@
+                   </MainContainer>
+                 </div>
+ 
+-                <div className="p-5 text-right items-center flex justify-end gap-3 w-[768px]">
++                <div className="p-5 text-right items-center flex justify-end gap-3 w-full">
+                   <Button
+                     type="reset"
+                     variant="transparent"
+@@ -297,7 +297,7 @@
+             </Form>
+           </DataSetContext.Provider>
+ 
+-          <div className="flex-1 p-5 overflow-auto">
++          <div className="hidden xl:block min-w-0 flex-1 p-5 overflow-auto">
+             {parseType === ParseType.BuiltIn && (
+               <ChunkMethodLearnMore parserId={selectedTag} />
+             )}

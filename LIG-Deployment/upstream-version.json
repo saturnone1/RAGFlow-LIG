@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/infiniflow/ragflow",
+  "tag": "v0.27.2",
+  "commit": "a024bea0cd93f39e6652a42bf84dd20c55bc560b",
+  "image": "infiniflow/ragflow:v0.27.2",
+  "imageDigest": "sha256:e6b3f1a185c0a70abb3a72e1092415df8c5c6a4fae0089545554f2936c4b27ab"
+}

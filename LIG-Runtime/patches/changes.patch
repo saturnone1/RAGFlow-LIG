@@ -1,0 +1,3495 @@
+--- a/admin/server/admin_server.py
++++ b/admin/server/admin_server.py
+@@ -55,7 +55,8 @@
+     app.register_blueprint(admin_bp)
+     app.config["SESSION_PERMANENT"] = False
+     app.config["SESSION_TYPE"] = "filesystem"
+-    app.config["MAX_CONTENT_LENGTH"] = int(os.environ.get("MAX_CONTENT_LENGTH", 1024 * 1024 * 1024))
++    max_content_length = int(os.environ.get("MAX_CONTENT_LENGTH", "0"))
++    app.config["MAX_CONTENT_LENGTH"] = max_content_length or None
+     Session(app)
+     logging.info(f"RAGFlow admin version: {get_ragflow_version()}")
+     show_configs()
+--- a/api/apps/__init__.py
++++ b/api/apps/__init__.py
+@@ -71,14 +71,16 @@
+ # Configure Quart timeouts for slow LLM responses (e.g., local Ollama on CPU)
+ # Default Quart timeouts are 60 seconds which is too short for many LLM backends
+ app.config["RESPONSE_TIMEOUT"] = int(os.environ.get("QUART_RESPONSE_TIMEOUT", 600))
+-app.config["BODY_TIMEOUT"] = int(os.environ.get("QUART_BODY_TIMEOUT", 600))
++body_timeout = int(os.environ.get("QUART_BODY_TIMEOUT", "0"))
++app.config["BODY_TIMEOUT"] = body_timeout or None
+ 
+ ## convince for dev and debug
+ # app.config["LOGIN_DISABLED"] = True
+ app.config["SESSION_PERMANENT"] = False
+ app.config["SESSION_TYPE"] = "redis"
+ app.config["SESSION_REDIS"] = settings.decrypt_database_config(name="redis")
+-app.config["MAX_CONTENT_LENGTH"] = int(os.environ.get("MAX_CONTENT_LENGTH", 1024 * 1024 * 1024))
++max_content_length = int(os.environ.get("MAX_CONTENT_LENGTH", "0"))
++app.config["MAX_CONTENT_LENGTH"] = max_content_length or None
+ app.config["SECRET_KEY"] = settings.get_secret_key()
+ app.secret_key = settings.get_secret_key()
+ commands.register_commands(app)
+@@ -205,7 +207,10 @@
+                 return user[0]
+             return None
+         except Exception as e_jwt:
+-            logging.warning(f"load_user from jwt got exception {e_jwt}")
++            if auth_token.count(".") == 2:
++                logging.warning(f"load_user from jwt got exception {e_jwt}")
++            else:
++                logging.debug("Bearer credential is not a JWT; trying API token authentication")
+ 
+     # JWT decode failed, try as api_token
+     if AUTH_API in auth_types:
+@@ -375,6 +380,10 @@
+ 
+ client_urls_prefix = [register_page(path) for directory in pages_dir for path in search_pages_path(directory)]
+ 
++from lig_runtime.client_ocr import register_routes as register_client_ocr_routes
++
++register_client_ocr_routes(app)
++
+ # Register backward compatibility routes for deprecated APIs
+ from api.apps.backward_compat import register_backward_compat_routes
+ 
+--- a/api/apps/restful_apis/chunk_api.py
++++ b/api/apps/restful_apis/chunk_api.py
+@@ -18,6 +18,8 @@
+ import datetime
+ import json
+ import logging
++
++from lig_runtime.document_password import sanitize_document_response
+ import re
+ 
+ import xxhash
+@@ -56,6 +58,8 @@
+     resolve_reference_metadata_preferences,
+ )
+ from common import settings
++from rag.utils.redis_conn import REDIS_CONN
++from lig_runtime.dataset_mutation import serialize_dataset_mutation
+ from common.constants import LLMType, ParserType, RetCode, TaskStatus
+ from common.doc_store.doc_store_base import OrderByExpr
+ from common.metadata_utils import apply_meta_data_filter, convert_conditions, filter_doc_ids_by_metadata
+@@ -139,7 +143,7 @@
+         renamed_doc[key_mapping.get(key, key)] = value
+         if key == "run":
+             renamed_doc["run"] = run_mapping.get(str(value))
+-    return renamed_doc
++    return sanitize_document_response(renamed_doc)
+ 
+ 
+ def _get_query_id_list(args, name: str) -> list[str]:
+@@ -198,9 +202,38 @@
+     return None
+ 
+ 
++@manager.route("/datasets/<dataset_id>/embedding-transition", methods=["DELETE"])  # noqa: F821
++@login_required
++@add_tenant_id_to_kwargs
++async def cancel_embedding_transition(tenant_id, dataset_id):
++    import copy
++    from api.db.db_models import DB, Knowledgebase
++
++    original = Knowledgebase.get_or_none(id=dataset_id)
++    if not original or original.tenant_id != tenant_id:
++        return get_error_data_result(message="Only the dataset owner can cancel its embedding transition.")
++    pending = (original.parser_config or {}).get("_lig_embedding_transition")
++    if not pending:
++        return get_result(data={"status": "inactive"})
++    if not REDIS_CONN.set(f"lig:embedding-cancel:{dataset_id}:{pending['job']}", "1"):
++        return get_error_data_result(message="Could not deliver the cancellation signal. Retry shortly.")
++    with DB.atomic():
++        kb = Knowledgebase.select().where(Knowledgebase.id == dataset_id).for_update().first()
++        if not kb or kb.tenant_id != tenant_id:
++            return get_error_data_result(message="Only the dataset owner can cancel its embedding transition.")
++        config = copy.deepcopy(kb.parser_config or {})
++        transition = config.get("_lig_embedding_transition")
++        if not transition or transition.get("job") != pending["job"]:
++            return get_result(data={"status": "inactive"})
++        transition["phase"] = "canceling"
++        Knowledgebase.update(parser_config=config).where(Knowledgebase.id == dataset_id).execute()
++    return get_result(data={"status": "canceling"})
++
++
+ @manager.route("/datasets/<dataset_id>/chunks", methods=["POST"])  # noqa: F821
+ @login_required
+ @add_tenant_id_to_kwargs
++@serialize_dataset_mutation
+ async def parse(tenant_id, dataset_id):
+     if not KnowledgebaseService.accessible(kb_id=dataset_id, user_id=tenant_id):
+         return get_error_data_result(message=f"You don't own the dataset {dataset_id}.")
+@@ -210,6 +243,8 @@
+     e, kb = KnowledgebaseService.get_by_id(dataset_id)
+     if not e:
+         return get_error_data_result(message=f"You don't own the dataset {dataset_id}.")
++    if (kb.parser_config or {}).get("_lig_embedding_transition", {}).get("phase") in {"copying", "canceling"}:
++        return get_error_data_result(message="Embedding index transition is copying chunks. Existing search remains available; retry parsing after activation.")
+     if kb.pipeline_id:
+         return get_error_data_result(
+             message="Datasets configured with an ingestion pipeline cannot be parsed with `/datasets/{dataset_id}/chunks`. Use `/documents/ingest` instead.", code=RetCode.ARGUMENT_ERROR
+@@ -278,6 +313,7 @@
+ @manager.route("/datasets/<dataset_id>/chunks", methods=["DELETE"])  # noqa: F821
+ @login_required
+ @add_tenant_id_to_kwargs
++@serialize_dataset_mutation
+ async def stop_parsing(tenant_id, dataset_id):
+     if not KnowledgebaseService.accessible(kb_id=dataset_id, user_id=tenant_id):
+         return get_error_data_result(message=f"You don't own the dataset {dataset_id}.")
+@@ -1023,6 +1059,7 @@
+ @manager.route("/datasets/<dataset_id>/documents/<document_id>/structure/graph", methods=["DELETE"])  # noqa: F821
+ @login_required
+ @add_tenant_id_to_kwargs
++@serialize_dataset_mutation
+ async def delete_document_structure_graph(tenant_id, dataset_id, document_id):
+     """Delete one structure-graph tab for a document.
+ 
+@@ -1079,6 +1116,7 @@
+ @manager.route("/datasets/<dataset_id>/documents/<document_id>/chunks", methods=["POST"])  # noqa: F821
+ @login_required
+ @add_tenant_id_to_kwargs
++@serialize_dataset_mutation
+ async def add_chunk(tenant_id, dataset_id, document_id):
+     from rag.nlp import rag_tokenizer, search
+ 
+@@ -1180,6 +1218,7 @@
+ @manager.route("/datasets/<dataset_id>/documents/<document_id>/chunks", methods=["DELETE"])  # noqa: F821
+ @login_required
+ @add_tenant_id_to_kwargs
++@serialize_dataset_mutation
+ async def rm_chunk(tenant_id, dataset_id, document_id):
+     from rag.nlp import search
+ 
+@@ -1233,6 +1272,7 @@
+ @manager.route("/datasets/<dataset_id>/documents/<document_id>/chunks/<chunk_id>", methods=["PATCH"])  # noqa: F821
+ @login_required
+ @add_tenant_id_to_kwargs
++@serialize_dataset_mutation
+ async def update_chunk(tenant_id, dataset_id, document_id, chunk_id):
+     from rag.app.qa import beAdoc, rmPrefix
+     from rag.nlp import rag_tokenizer, search
+@@ -1323,6 +1363,7 @@
+ @manager.route("/datasets/<dataset_id>/documents/<document_id>/chunks", methods=["PATCH"])  # noqa: F821
+ @login_required
+ @add_tenant_id_to_kwargs
++@serialize_dataset_mutation
+ async def switch_chunks(tenant_id, dataset_id, document_id):
+     from rag.nlp import search
+ 
+--- a/api/apps/restful_apis/document_api.py
++++ b/api/apps/restful_apis/document_api.py
+@@ -20,6 +20,14 @@
+ import os
+ import re
+ from pathlib import Path
++
++from lig_runtime.document_compatibility import DocumentCompatibilityError, validate_parser_compatibility
++from lig_runtime.document_password import (
++    DocumentPasswordError,
++    normalize_document_password_for_binary,
++    sanitize_document_response,
++    secure_parser_config,
++)
+ 
+ from quart import request, make_response, send_file
+ from peewee import OperationalError
+@@ -71,6 +79,7 @@
+ )
+ 
+ from common import settings
++from lig_runtime.dataset_mutation import serialize_dataset_mutation
+ from common.constants import ParserType, RetCode, TaskStatus, SANDBOX_ARTIFACT_BUCKET
+ from common.llm_request_context import normalize_llm_user_id
+ from common.metadata_utils import convert_conditions, meta_filter, turn2jsonschema
+@@ -184,6 +193,7 @@
+ @manager.route("/datasets/<dataset_id>/documents/<document_id>", methods=["PATCH"])  # noqa: F821
+ @login_required
+ @add_tenant_id_to_kwargs
++@serialize_dataset_mutation
+ async def update_document(tenant_id, dataset_id, document_id):
+     """
+     Update a document within a dataset.
+@@ -265,6 +275,16 @@
+     if error_msg:
+         return get_error_data_result(message=error_msg, code=error_code)
+ 
++    effective_pipeline_id = req.get("pipeline_id", doc.pipeline_id)
++    if not effective_pipeline_id and any(field in req for field in ("name", "chunk_method", "parser_id")):
++        try:
++            validate_parser_compatibility(
++                req.get("name", doc.name),
++                req.get("chunk_method") or req.get("parser_id") or doc.parser_id,
++            )
++        except DocumentCompatibilityError as exc:
++            return get_error_data_result(message=str(exc), code=RetCode.ARGUMENT_ERROR)
++
+     # All validations passed, now perform all updates
+     # meta_fields provided, then update it
+     if "meta_fields" in req:
+@@ -279,11 +299,29 @@
+     if "parser_id" in req and ((doc.type == FileType.VISUAL and req["parser_id"] != "picture") or (re.search(r"\.(ppt|pptx|pages)$", doc.name) and req["parser_id"] != "presentation")):
+         return get_data_error_result(message="Not supported yet!")
+ 
++    parser_config_template_group_changed = False
++    document_password_changed = False
+     # parser config provided (already validated in UpdateDocumentReq), update it.
+     # Changing the document-scoped knowledge compilation template group must
+     # not remove the existing chunks.
+     if update_doc_req.parser_config:
+-        _normalize_parser_config_compilation_template_group_ids(req["parser_config"])
++        old_parser_config = dict(doc.parser_config or {})
++        req["parser_config"].update(update_doc_req.parser_config.ext)
++        try:
++            req["parser_config"], document_password_changed = secure_parser_config(
++                req["parser_config"], doc.name
++            )
++            if document_password_changed:
++                bucket, storage_name = File2DocumentService.get_storage_address(doc_id=doc.id)
++                binary = await thread_pool_exec(settings.STORAGE_IMPL.get, bucket, storage_name)
++                req["parser_config"] = normalize_document_password_for_binary(
++                    doc.name, binary, req["parser_config"]
++                )
++                document_password_changed = req["parser_config"] != old_parser_config
++        except DocumentPasswordError as exc:
++            return get_error_data_result(message=str(exc), code=RetCode.ARGUMENT_ERROR)
++        parser_config_template_group_touched = _normalize_parser_config_compilation_template_group_ids(req["parser_config"])
++        parser_config_template_group_changed = parser_config_template_group_touched and _compilation_template_group_id_changed(old_parser_config, req["parser_config"])
+         DocumentService.update_parser_config(doc.id, req["parser_config"])
+ 
+     # A non-empty pipeline_id selects pipeline parsing; an explicitly empty
+@@ -294,6 +332,12 @@
+     # chunk method provided - the update method will check if it's different with existing one
+     elif update_doc_req.chunk_method:
+         if error := update_chunk_method(req, doc, tenant_id):
++            return error
++        if (parser_config_template_group_changed or document_password_changed) and doc.parser_id.lower() == req["chunk_method"].lower():
++            if error := reset_document_for_reparse(doc, tenant_id):
++                return error
++    elif parser_config_template_group_changed or document_password_changed:
++        if error := reset_document_for_reparse(doc, tenant_id):
+             return error
+ 
+     if "enabled" in req:  # already checked in UpdateDocumentReq - it's int if present
+@@ -359,6 +403,7 @@
+ @manager.route("/datasets/<dataset_id>/metadata/update", methods=["POST"])  # noqa: F821
+ @login_required
+ @add_tenant_id_to_kwargs
++@serialize_dataset_mutation
+ async def metadata_batch_update(dataset_id, tenant_id):
+     """
+     Batch update metadata for documents in a dataset.
+@@ -441,6 +486,7 @@
+ @manager.route("/datasets/<dataset_id>/documents", methods=["POST"])  # noqa: F821
+ @login_required
+ @add_tenant_id_to_kwargs
++@serialize_dataset_mutation
+ async def upload_document(dataset_id, tenant_id):
+     """
+     Upload documents to a dataset.
+@@ -679,6 +725,16 @@
+         except (json.JSONDecodeError, TypeError):
+             parser_config_override = None
+ 
++    document_passwords = None
++    raw_document_passwords = form.get("document_passwords")
++    if raw_document_passwords:
++        try:
++            document_passwords = json.loads(raw_document_passwords)
++        except (json.JSONDecodeError, TypeError):
++            return get_error_data_result(message="document_passwords must be a JSON array.", code=RetCode.ARGUMENT_ERROR)
++        if not isinstance(document_passwords, list) or len(document_passwords) != len(file_objs) or any(password is not None and not isinstance(password, str) for password in document_passwords):
++            return get_error_data_result(message="document_passwords must contain one string or null for each uploaded file.", code=RetCode.ARGUMENT_ERROR)
++
+     err, files = await thread_pool_exec(
+         FileService.upload_document,
+         kb,
+@@ -686,6 +742,7 @@
+         tenant_id,
+         parent_path=form.get("parent_path"),
+         parser_config_override=parser_config_override,
++        document_passwords=document_passwords,
+     )
+ 
+     # Handle partial success: some files uploaded successfully, some had errors
+@@ -705,7 +762,7 @@
+     return_raw_files = request.args.get("return_raw_files", "false").lower() == "true"
+ 
+     if return_raw_files:
+-        doc_data = [strip_graphrag_raptor_config(doc) for doc in files]
++        doc_data = [sanitize_document_response(strip_graphrag_raptor_config(doc)) for doc in files]
+     else:
+         doc_data = [map_doc_keys_with_run_status(doc, run_status="0") for doc in files]
+ 
+@@ -841,6 +898,8 @@
+         return get_data_error_result(code=err_code, message=err_msg)
+ 
+     renamed_doc_list = [map_doc_keys(doc) for doc in payload]
++    if str(request.args.get("summary", "false")).lower() in {"true", "1"}:
++        return get_json_result(data={"total": total, "docs": renamed_doc_list})
+     for doc_item in renamed_doc_list:
+         if doc_item["thumbnail"] and not doc_item["thumbnail"].startswith(IMG_BASE64_PREFIX):
+             doc_item["thumbnail"] = f"/api/v1/documents/images/{dataset_id}-{doc_item['thumbnail']}"
+@@ -937,7 +996,8 @@
+         doc_ids_filter = doc_ids
+ 
+     docs, total = DocumentService.get_by_kb_id(
+-        dataset_id, page, page_size, orderby, desc, keywords, run_status_converted, types, suffix, name=doc_name, doc_ids=doc_ids_filter, return_empty_metadata=return_empty_metadata
++        dataset_id, page, page_size, orderby, desc, keywords, run_status_converted, types, suffix, name=doc_name, doc_ids=doc_ids_filter, return_empty_metadata=return_empty_metadata,
++        summary=str(q.get("summary", "false")).lower() in {"true", "1"},
+     )
+ 
+     # time range filter (0 means no bound)
+@@ -1129,6 +1189,7 @@
+ @manager.route("/datasets/<dataset_id>/documents", methods=["DELETE"])  # noqa: F821
+ @login_required
+ @add_tenant_id_to_kwargs
++@serialize_dataset_mutation
+ async def delete_documents(tenant_id, dataset_id):
+     """
+     Delete documents from a dataset.
+@@ -1219,6 +1280,7 @@
+ @manager.route("/datasets/<dataset_id>/documents/<document_id>/metadata/config", methods=["PUT"])  # noqa: F821
+ @login_required
+ @add_tenant_id_to_kwargs
++@serialize_dataset_mutation
+ async def update_metadata_config(tenant_id, dataset_id, document_id):
+     """
+     Update document metadata configuration.
+@@ -1288,7 +1350,7 @@
+     except Exception as e:
+         return get_json_result(code=RetCode.EXCEPTION_ERROR, message=repr(e))
+ 
+-    return get_result(data=strip_graphrag_raptor_config(doc.to_dict()))
++    return get_result(data=sanitize_document_response(strip_graphrag_raptor_config(doc.to_dict())))
+ 
+ 
+ @manager.route("/thumbnails", methods=["GET"])  # noqa: F821
+@@ -1337,6 +1399,7 @@
+ @manager.route("/datasets/<dataset_id>/documents/metadatas", methods=["PATCH"])  # noqa: F821
+ @login_required
+ @add_tenant_id_to_kwargs
++@serialize_dataset_mutation
+ async def update_metadata(tenant_id, dataset_id):
+     """
+     Update document metadata in batch.
+@@ -1541,6 +1604,7 @@
+ @manager.route("/datasets/<dataset_id>/documents/parse", methods=["POST"])  # noqa: F821
+ @login_required
+ @add_tenant_id_to_kwargs
++@serialize_dataset_mutation
+ async def parse_documents(tenant_id, dataset_id):
+     """
+     Start parsing documents in a dataset.
+@@ -1661,6 +1725,7 @@
+ @manager.route("/datasets/<dataset_id>/documents/stop", methods=["POST"])  # noqa: F821
+ @login_required
+ @add_tenant_id_to_kwargs
++@serialize_dataset_mutation
+ async def stop_parse_documents(tenant_id, dataset_id):
+     """
+     Stop parsing documents in a dataset.
+--- a/api/apps/restful_apis/tenant_api.py
++++ b/api/apps/restful_apis/tenant_api.py
+@@ -13,13 +13,11 @@
+ #  See the License for the specific language governing permissions and
+ #  limitations under the License.
+ #
+-import asyncio
+-import logging
+-from typing import Set
++import hashlib
+ 
+ from api.apps import current_user, login_required
+ from api.db import UserTenantRole
+-from api.db.db_models import UserTenant
++from api.db.db_models import DB, UserTenant
+ from api.db.services.user_service import UserService, UserTenantService
+ from api.utils.api_utils import (
+     get_data_error_result,
+@@ -28,15 +26,9 @@
+     server_error_response,
+     validate_request,
+ )
+-from api.utils.web_utils import send_invite_email
+-from common import settings
+ from common.constants import RetCode, StatusEnum
+ from common.misc_utils import get_uuid
+ from common.time_utils import delta_seconds
+-
+-# Keeps strong references to fire-and-forget tasks so they are not GC'd before completion.
+-_background_tasks: Set[asyncio.Task] = set()
+-
+ 
+ @manager.route("/tenants/<tenant_id>/users", methods=["GET"])  # noqa: F821
+ @login_required
+@@ -69,65 +61,40 @@
+         )
+ 
+     req = await get_request_json()
+-    invite_user_email = req["email"]
+-    invite_users = UserService.query(email=invite_user_email)
+-    if not invite_users:
+-        return get_data_error_result(message="User not found.")
++    member_email = req["email"].strip()
++    members = UserService.query(email=member_email, status=StatusEnum.VALID.value)
++    if not members:
++        return get_data_error_result(message="Registered active user not found.")
+ 
+-    user_id_to_invite = invite_users[0].id
+-    user_tenants = UserTenantService.query(user_id=user_id_to_invite, tenant_id=tenant_id)
+-    if user_tenants:
+-        user_tenant_role = user_tenants[0].role
+-        if user_tenant_role == UserTenantRole.NORMAL:
+-            return get_data_error_result(message=f"{invite_user_email} is already in the team.")
+-        if user_tenant_role == UserTenantRole.OWNER:
+-            return get_data_error_result(message=f"{invite_user_email} is the owner of the team.")
+-        return get_data_error_result(message=f"{invite_user_email} is in the team, but the role: {user_tenant_role} is invalid.")
++    member_id = members[0].id
++    lock_digest = hashlib.sha256(f"{tenant_id}:{member_id}".encode()).hexdigest()
++    with DB.lock(f"team_member:{lock_digest[:52]}", timeout=10):
++        memberships = UserTenantService.query(user_id=member_id, tenant_id=tenant_id)
++        if memberships:
++            membership = memberships[0]
++            if membership.role == UserTenantRole.NORMAL:
++                return get_data_error_result(message=f"{member_email} is already in the team.")
++            if membership.role == UserTenantRole.OWNER:
++                return get_data_error_result(message=f"{member_email} is the owner of the team.")
++            UserTenantService.filter_update(
++                [UserTenant.tenant_id == tenant_id, UserTenant.user_id == member_id],
++                {
++                    "role": UserTenantRole.NORMAL,
++                    "status": StatusEnum.VALID.value,
++                    "invited_by": current_user.id,
++                },
++            )
++        else:
++            UserTenantService.save(
++                id=get_uuid(),
++                user_id=member_id,
++                tenant_id=tenant_id,
++                invited_by=current_user.id,
++                role=UserTenantRole.NORMAL,
++                status=StatusEnum.VALID.value,
++            )
+ 
+-    UserTenantService.save(
+-        id=get_uuid(),
+-        user_id=user_id_to_invite,
+-        tenant_id=tenant_id,
+-        invited_by=current_user.id,
+-        role=UserTenantRole.INVITE,
+-        status=StatusEnum.VALID.value,
+-    )
+-
+-    try:
+-        user_name = ""
+-        _, user = UserService.get_by_id(current_user.id)
+-        if user:
+-            user_name = user.nickname
+-
+-        def _on_invite_email_done(done_task: asyncio.Task) -> None:
+-            _background_tasks.discard(done_task)
+-            try:
+-                done_task.result()
+-            except asyncio.CancelledError:
+-                logging.warning("Invite email task cancelled: tenant_id=%s to=%s", tenant_id, invite_user_email)
+-            except Exception:
+-                logging.exception("Invite email task failed: tenant_id=%s to=%s", tenant_id, invite_user_email)
+-
+-        task = asyncio.create_task(
+-            send_invite_email(
+-                to_email=invite_user_email,
+-                invite_url=settings.MAIL_FRONTEND_URL,
+-                tenant_id=tenant_id,
+-                inviter=user_name or current_user.email,
+-            )
+-        )
+-        if isinstance(task, asyncio.Task):
+-            _background_tasks.add(task)
+-            task.add_done_callback(_on_invite_email_done)
+-    except Exception as exc:
+-        logging.exception(f"Failed to send invite email to {invite_user_email}: {exc}")
+-        return get_json_result(
+-            data=False,
+-            message="Failed to send invite email.",
+-            code=RetCode.SERVER_ERROR,
+-        )
+-
+-    user = invite_users[0].to_dict()
++    user = members[0].to_dict()
+     user = {k: v for k, v in user.items() if k in ["id", "avatar", "email", "nickname"]}
+     return get_json_result(data=user)
+ 
+@@ -138,6 +105,8 @@
+ async def rm(tenant_id):
+     req = await get_request_json()
+     user_id = req["user_id"]
++    if user_id == tenant_id:
++        return get_data_error_result(message="The team owner cannot be removed from their own team.")
+     if current_user.id != tenant_id and current_user.id != user_id:
+         return get_json_result(
+             data=False,
+@@ -168,8 +137,13 @@
+ @login_required
+ def agree(tenant_id):
+     try:
++        memberships = UserTenantService.query(tenant_id=tenant_id, user_id=current_user.id, status=StatusEnum.VALID.value)
++        if not memberships or memberships[0].role == UserTenantRole.OWNER:
++            return get_data_error_result(message="No pending team invitation for this user.")
++        if memberships[0].role == UserTenantRole.NORMAL:
++            return get_json_result(data=True)
+         UserTenantService.filter_update(
+-            [UserTenant.tenant_id == tenant_id, UserTenant.user_id == current_user.id],
++            [UserTenant.tenant_id == tenant_id, UserTenant.user_id == current_user.id, UserTenant.role == UserTenantRole.INVITE],
+             {"role": UserTenantRole.NORMAL},
+         )
+         return get_json_result(data=True)
+--- a/api/apps/services/dataset_api_service.py
++++ b/api/apps/services/dataset_api_service.py
+@@ -15,17 +15,22 @@
+ #
+ import json
+ import logging
++from datetime import datetime
+ import math
+ import os
+ import re
+ 
+-from api.db.db_models import Connector2Kb, Document, File, SyncLogs
++from api.db.db_models import DB, Connector2Kb, Document, File, SyncLogs
+ from api.db.joint_services.tenant_model_service import get_composite_model_name_by_ids, resolve_model_config, resolve_model_id
+ from api.db.services.connector_service import Connector2KbService, SyncLogsService
+ from api.db.services.document_service import DocumentService, queue_raptor_o_graphrag_tasks
+ from api.db.services.file2document_service import File2DocumentService
+ from api.db.services.file_service import FileService
+ from api.db.services.knowledgebase_service import KnowledgebaseService, validate_dataset_embedding_models
++from api.db.services.common_service import retry_db_operation
++from lig_runtime.document_password import preserve_document_password_state
++from collections import defaultdict
++import json
+ from api.db.services.task_service import GRAPH_RAPTOR_FAKE_DOC_ID, TaskService
+ from api.db.services.tenant_model_service import TenantModelService
+ from api.db.services.user_service import TenantService, UserService, UserTenantService
+@@ -49,6 +54,7 @@
+     "structure": None,  # merge-all: rebuild every dataset-merge kind
+ }
+ _STRUCTURE_INDEX_TYPES = frozenset(_STRUCTURE_INDEX_TYPE_TO_KIND)
++from common.time_utils import current_timestamp, datetime_format
+ 
+ _VALID_INDEX_TYPES = {"graph", "raptor", "mindmap", "wiki", "skill"} | set(_STRUCTURE_INDEX_TYPES)
+ 
+@@ -136,6 +142,16 @@
+         if not ok:
+             return False, err
+ 
++    from lig_runtime.embedding_transition import preserve_index_state
++
++    embedding_ref = create_dict.get("embd_id") or ""
++    if re.fullmatch(r"[0-9a-fA-F]{32}", embedding_ref):
++        create_dict["tenant_embd_id"] = embedding_ref
++    elif embedding_ref:
++        create_dict["tenant_embd_id"] = resolve_model_id(tenant_id, LLMType.EMBEDDING, embedding_ref)
++    if create_dict.get("tenant_embd_id"):
++        create_dict["embd_id"] = create_dict["tenant_embd_id"]
++    create_dict["parser_config"] = preserve_index_state(create_dict.get("parser_config") or {}, {})
+     if not KnowledgebaseService.save(**create_dict):
+         return False, "Failed to save dataset"
+     ok, k = KnowledgebaseService.get_by_id(create_dict["id"])
+@@ -205,7 +221,7 @@
+                     kb_id,
+                 )
+             File2DocumentService.delete_by_document_id(doc.id)
+-        FileService.filter_delete([File.source_type == FileSource.KNOWLEDGEBASE, File.type == "folder", File.name == kb.name])
++        FileService.filter_delete([File.source_type == FileSource.KNOWLEDGEBASE, File.type == "folder", File.name == kb.name, File.tenant_id == kb.tenant_id])
+ 
+         # Drop index for this dataset
+         try:
+@@ -321,6 +337,8 @@
+     kb = KnowledgebaseService.get_or_none(id=dataset_id)
+     if kb is None:
+         return False, "Invalid Dataset ID"
++    if kb.tenant_id != tenant_id:
++        return False, "Only the dataset owner can change dataset settings."
+ 
+     # Map auto_metadata_config into parser_config if present
+     auto_meta = req.pop("auto_metadata_config", {})
+@@ -342,7 +360,7 @@
+         req["parser_config"] = parser_cfg
+ 
+     # Extract connectors from request
+-    connectors = []
++    connectors = None
+     if "connectors" in req:
+         connectors = req["connectors"]
+         del req["connectors"]
+@@ -402,7 +420,48 @@
+             settings.docStoreConn.update({"exists": PAGERANK_FLD}, {"remove": PAGERANK_FLD}, search.index_name(kb.tenant_id), kb.id)
+     req.pop("parse_type", None)
+ 
+-    if not KnowledgebaseService.update_by_id(kb.id, req):
++    from lig_runtime.embedding_transition import stage_model_change
++
++    document_update = {}
++    if "parser_config" in req:
++        document_update["parser_config"] = req["parser_config"]
++    if "parser_id" in req and req["parser_id"]:
++        document_update["parser_id"] = req["parser_id"]
++    if "pipeline_id" in req:
++        document_update["pipeline_id"] = req["pipeline_id"]
++    # Commit the dataset and the document-owned parser settings together.
++    # Workers therefore never observe a partially applied UI save.
++    @retry_db_operation
++    def persist_dataset_settings():
++        dataset_update = dict(req)
++        dataset_update["update_time"] = current_timestamp()
++        dataset_update["update_date"] = datetime_format(datetime.now())
++        with DB.atomic():
++            current = KnowledgebaseService.model.select().where(KnowledgebaseService.model.id == kb.id).for_update().get()
++            stage_model_change(dataset_update, current)
++            if "parser_config" in document_update:
++                document_update["parser_config"] = {key: value for key, value in dataset_update["parser_config"].items() if key not in ("_lig_index_generation", "_lig_embedding_transition")}
++            updated = KnowledgebaseService.model.update(dataset_update).where(KnowledgebaseService.model.id == kb.id).execute()
++            if updated and document_update:
++                if "parser_config" not in document_update:
++                    Document.update(document_update).where(Document.kb_id == kb.id).execute()
++                else:
++                    groups = defaultdict(list)
++                    documents = list(Document.select(Document.id, Document.parser_config).where(Document.kb_id == kb.id).for_update())
++                    for document in documents:
++                        config = preserve_document_password_state(document.parser_config, document_update["parser_config"])
++                        groups[json.dumps(config, sort_keys=True)].append(document.id)
++                    for serialized_config, ids in groups.items():
++                        values = {**document_update, "parser_config": json.loads(serialized_config)}
++                        for offset in range(0, len(ids), 500):
++                            Document.update(values).where(Document.id.in_(ids[offset:offset + 500])).execute()
++            return updated
++
++    try:
++        persisted = persist_dataset_settings()
++    except (ValueError, LookupError) as exc:
++        return False, str(exc)
++    if not persisted:
+         return False, "Update dataset error.(Database error)"
+ 
+     ok, k = KnowledgebaseService.get_by_id(kb.id)
+@@ -410,12 +469,12 @@
+         return False, "Dataset updated failed"
+ 
+     # Link connectors to the dataset
+-    errors = Connector2KbService.link_connectors(kb.id, [conn for conn in connectors], tenant_id)
++    errors = Connector2KbService.link_connectors(kb.id, connectors, tenant_id) if connectors is not None else None
+     if errors:
+         logging.error("Link KB errors: %s", errors)
+ 
+     response_data = remap_dictionary_keys(k.to_dict())
+-    response_data["connectors"] = connectors
++    response_data["connectors"] = connectors if connectors is not None else Connector2KbService.list_connectors(kb.id)
+     return True, response_data
+ 
+ 
+@@ -474,7 +533,7 @@
+         kb_ids = [kb_id for kb_id in kb_ids if kb_id in accessible_ids]
+         if not kb_ids:
+             return True, {"data": [], "total": 0}
+-    kbs, total = KnowledgebaseService.get_list(tenant_ids, query_user_id, page, page_size, orderby, desc, kb_id, name, keywords, parser_id, kb_ids)
++    kbs, total = KnowledgebaseService.get_list(tenant_ids, query_user_id, page, page_size, orderby, desc, kb_id, name, keywords, parser_id, kb_ids, summary=args.get("summary", False))
+     users = UserService.get_by_ids([m["tenant_id"] for m in kbs])
+     user_map = {m.id: m.to_dict() for m in users}
+ 
+--- a/api/apps/services/document_api_service.py
++++ b/api/apps/services/document_api_service.py
+@@ -16,6 +16,8 @@
+ import logging
+ 
+ from api.db.services.document_counter_service import release_reparse_counters
++from lig_runtime.document_password import preserve_document_password_state, sanitize_document_response
++
+ from api.db.services.document_service import DocumentService
+ from api.db.services.file2document_service import File2DocumentService
+ from api.db.services.file_service import FileService
+@@ -92,6 +94,7 @@
+             return result
+     if not req.get("parser_config"):
+         req["parser_config"] = get_parser_config(req["chunk_method"], req.get("parser_config"))
++        req["parser_config"] = preserve_document_password_state(doc.parser_config, req["parser_config"])
+         DocumentService.update_parser_config(doc.id, req["parser_config"])
+     return None
+ 
+@@ -231,7 +234,7 @@
+     renamed_doc = _process_key_mappings(doc)
+     if "run" in renamed_doc.keys():
+         renamed_doc = _process_run_mapping(renamed_doc, renamed_doc["run"])
+-    return renamed_doc
++    return sanitize_document_response(renamed_doc)
+ 
+ 
+ def map_doc_keys_with_run_status(doc, run_status):
+@@ -252,7 +255,7 @@
+     """
+     renamed_doc = _process_key_mappings(doc)
+     renamed_doc = _process_run_mapping(renamed_doc, run_status)
+-    return renamed_doc
++    return sanitize_document_response(renamed_doc)
+ 
+ 
+ def _process_key_mappings(doc):
+--- a/api/apps/services/models_api_service.py
++++ b/api/apps/services/models_api_service.py
+@@ -16,7 +16,7 @@
+ import logging
+ import os
+ 
+-from api.db.joint_services.tenant_model_service import ensure_mineru_from_env, ensure_opendataloader_from_env, ensure_paddleocr_from_env, resolve_model_id
++from api.db.joint_services.tenant_model_service import resolve_model_id
+ from api.db.services.tenant_model_instance_service import TenantModelInstanceService
+ from api.db.services.tenant_model_provider_service import TenantModelProviderService
+ from api.db.services.tenant_model_service import TenantModelService
+@@ -302,10 +302,6 @@
+     if not e:
+         return False, "Tenant not found"
+ 
+-    ensure_mineru_from_env(tenant_id)
+-    ensure_paddleocr_from_env(tenant_id)
+-    ensure_opendataloader_from_env(tenant_id)
+-
+     model_type_filter_bin = calculate_model_type(model_type_filter.lower()) if model_type_filter else None
+ 
+     model_rank_map: dict = {}
+@@ -319,12 +315,12 @@
+     providers = TenantModelProviderService.get_by_tenant_id(tenant_id)
+     if providers:
+         provider_ids = [provider.id for provider in providers]
+-        instances = TenantModelInstanceService.get_by_provider_ids(provider_ids)
++        instances = [instance for instance in TenantModelInstanceService.get_by_provider_ids(provider_ids) if instance.status == ActiveStatusEnum.ACTIVE.value]
+         if instances:
+             provider_info_map = {provider.id: provider for provider in providers}
+             instance_info_map = {instance.id: instance for instance in instances}
+ 
+-            model_records = TenantModelService.get_models_by_provider_ids_and_instance_ids(provider_ids, list({instance.id for instance in instances}))
++            model_records = [record for record in TenantModelService.get_models_by_provider_ids_and_instance_ids(provider_ids, list({instance.id for instance in instances})) if record.status == ActiveStatusEnum.ACTIVE.value]
+             target_type_records = [record for record in model_records if record.model_type & model_type_filter_bin] if model_type_filter_bin else model_records
+ 
+             added_models = [
+--- a/api/apps/services/provider_api_service.py
++++ b/api/apps/services/provider_api_service.py
+@@ -739,7 +739,7 @@
+     Returns (True, result) on success, or (False, error_message) on failure.
+     """
+     try:
+-        result = await asyncio.wait_for(coro, timeout=timeout_seconds)
++        result = await asyncio.wait_for(coro, timeout=timeout_seconds or None)
+         return True, result
+     except asyncio.TimeoutError:
+         logging.exception("Timeout accessing %s", label)
+@@ -799,7 +799,7 @@
+             }
+             for model in model_info
+             if model
+-            for _type in model.get("model_type", [])
++            for _type in _factory_model_types(model)
+         ]
+         if not factory_llms:
+             return False, f"No valid models found for provider '{provider_id_or_name}'", {}
+@@ -836,7 +836,7 @@
+ 
+     model_verify_result = {}
+     # test if api key works
+-    timeout_seconds = int(os.environ.get("LLM_TIMEOUT_SECONDS", 10))
++    timeout_seconds = int(os.environ.get("LLM_VERIFY_TIMEOUT_SECONDS", os.environ.get("LLM_TIMEOUT_SECONDS", 180)))
+     extra = {"provider": provider_name}
+     msg = ""
+     api_key_str = api_key if isinstance(api_key, str) else json.dumps(api_key)
+@@ -891,13 +891,15 @@
+                 temperature = 1 if llm["llm_name"] in ("kimi-k3", "kimi-k2.7-code") else 0.9
+ 
+                 async def check_streamly():
+-                    async for chunk in mdl.async_chat_streamly(
+-                        None,
+-                        [{"role": "user", "content": "Hi"}],
+-                        {"temperature": temperature},
+-                    ):
+-                        if chunk and isinstance(chunk, str) and chunk.find("**ERROR**") < 0:
+-                            return True
++                    from contextlib import aclosing
++                    stream = mdl.async_chat_streamly(
++                        None, [{"role": "user", "content": "Reply with OK."}],
++                        {"temperature": temperature, "max_tokens": 1024}, with_reasoning=False,
++                    )
++                    async with aclosing(stream):
++                        async for chunk in stream:
++                            if chunk and isinstance(chunk, str) and chunk.strip() and "**ERROR**" not in chunk:
++                                return True
+                     return False
+ 
+                 ok, result = await _run_verification(label, check_streamly(), timeout_seconds)
+@@ -937,7 +939,8 @@
+                     continue
+                 mdl = OcrModel[provider_name](key=api_key_str, model_name=llm["llm_name"], base_url=base_url)
+                 label = f"model({provider_name}/{llm['llm_name']})"
+-                ok, result = await _run_verification(label, asyncio.to_thread(mdl.check_available), timeout_seconds)
++                verify = getattr(mdl, "verify_connection", mdl.check_available)
++                ok, result = await _run_verification(label, asyncio.to_thread(verify), timeout_seconds)
+                 if not ok:
+                     msg += result
+                     model_verify_result[llm["llm_name"]] = ModelVerifyStatusEnum.FAIL.value
+--- a/api/db/db_models.py
++++ b/api/db/db_models.py
+@@ -1331,7 +1331,7 @@
+     token_num = IntegerField(default=0, index=True)
+     chunk_num = IntegerField(default=0, index=True)
+     progress = FloatField(default=0, index=True)
+-    progress_msg = TextField(null=True, help_text="process message", default="")
++    progress_msg = LongTextField(null=True, help_text="process message", default="")
+     process_begin_at = DateTimeField(null=True, index=True)
+     process_duration = FloatField(default=0)
+     suffix = EmptyStringCharField(max_length=32, null=False, help_text="The real file extension suffix", index=True)
+@@ -1442,10 +1442,7 @@
+     process_duration = FloatField(default=0)
+ 
+     progress = FloatField(default=0, index=True)
+-    # progress_msg and chunk_ids are nullable, but callers commonly concatenate,
+-    # strip, or split them as strings. The field maps GaussDB NULL to "" without
+-    # affecting MySQL or PostgreSQL.
+-    progress_msg = EmptyStringTextField(null=True, help_text="process message", default="")
++    progress_msg = EmptyStringLongTextField(null=True, help_text="process message", default="")
+     retry_count = IntegerField(default=0)
+     digest = TextField(null=True, help_text="task digest", default="")
+     chunk_ids = EmptyStringLongTextField(null=True, help_text="chunk ids", default="")
+@@ -1689,7 +1686,7 @@
+     document_type = CharField(max_length=255, null=False, help_text="Document type")
+     source_from = CharField(max_length=255, null=False, help_text="Source")
+     progress = FloatField(default=0, index=True)
+-    progress_msg = TextField(null=True, help_text="process message", default="")
++    progress_msg = LongTextField(null=True, help_text="process message", default="")
+     process_begin_at = DateTimeField(null=True, index=True)
+     process_duration = FloatField(default=0)
+     dsl = JSONField(null=True, default=dict)
+@@ -2402,6 +2399,9 @@
+     alter_db_add_column(migrator, "api_token", "beta", CharField(max_length=255, null=True, index=True))
+     alter_db_add_column(migrator, "task", "digest", TextField(null=True, help_text="task digest", default=""))
+     alter_db_add_column(migrator, "task", "chunk_ids", EmptyStringLongTextField(null=True, help_text="chunk ids", default=""))
++    alter_db_column_type(migrator, "document", "progress_msg", EmptyStringLongTextField(null=True, help_text="process message", default=""))
++    alter_db_column_type(migrator, "task", "progress_msg", EmptyStringLongTextField(null=True, help_text="process message", default=""))
++    alter_db_column_type(migrator, "pipeline_operation_log", "progress_msg", EmptyStringLongTextField(null=True, help_text="process message", default=""))
+     alter_db_add_column(migrator, "conversation", "user_id", CharField(max_length=255, null=True, help_text="user_id", index=True))
+     alter_db_add_column(migrator, "task", "task_type", EmptyStringCharField(max_length=32, null=False, default=""))
+     alter_db_add_column(migrator, "task", "priority", IntegerField(default=0))
+--- a/api/db/joint_services/tenant_model_service.py
++++ b/api/db/joint_services/tenant_model_service.py
+@@ -17,6 +17,10 @@
+ import os
+ import enum
+ import json
++import time
++from urllib.parse import urlsplit
++
++import requests
+ from common import settings
+ from common.constants import (
+     ActiveStatusEnum,
+@@ -33,6 +37,7 @@
+     SOMARK_DEFAULT_CONFIG,
+     SOMARK_ENV_KEYS,
+ )
++from api.db.db_models import DB, Document, Knowledgebase
+ from api.db.services.tenant_llm_service import TenantService
+ from api.db.services.tenant_model_provider_service import TenantModelProviderService
+ from api.db.services.tenant_model_instance_service import TenantModelInstanceService
+@@ -107,6 +112,86 @@
+     return config if found else None
+ 
+ 
++_OCR_ENDPOINT_HEALTH_CACHE: dict[str, tuple[float, bool]] = {}
++
++
++def _ocr_endpoint_available(base_url: str, cache_seconds: float = 5.0) -> bool:
++    now = time.monotonic()
++    cached = _OCR_ENDPOINT_HEALTH_CACHE.get(base_url)
++    if cached and now - cached[0] < cache_seconds:
++        return cached[1]
++    parts = urlsplit(base_url)
++    if not parts.scheme or not parts.netloc:
++        available = False
++    else:
++        health_url = f"{parts.scheme}://{parts.netloc}/health"
++        try:
++            response = requests.get(health_url, timeout=1.0)
++            available = response.ok and response.json().get("status") == "ok"
++        except (requests.RequestException, ValueError, TypeError):
++            available = False
++    _OCR_ENDPOINT_HEALTH_CACHE[base_url] = (now, available)
++    return available
++
++
++def _set_ocr_profile_status(provider_obj, instance_name: str, active: bool) -> bool:
++    instance_obj = TenantModelInstanceService.get_by_provider_id_and_instance_name(provider_obj.id, instance_name)
++    if not instance_obj:
++        return False
++    desired = ActiveStatusEnum.ACTIVE.value if active else ActiveStatusEnum.INACTIVE.value
++    changed = False
++    if instance_obj.status != desired:
++        TenantModelInstanceService.update_by_id(instance_obj.id, {"status": desired})
++        changed = True
++    models = TenantModelService.get_models_by_instance_id(instance_obj.id)
++    changed_models = [model.id for model in models if model.status != desired]
++    if changed_models:
++        TenantModelService.batch_update_model_status(changed_models, desired)
++        changed = True
++    return changed
++
++
++def _replace_profile_reference(value, old_name: str, new_name: str):
++    if isinstance(value, dict):
++        replaced = {}
++        changed = 0
++        for key, item in value.items():
++            new_item, item_changed = _replace_profile_reference(item, old_name, new_name)
++            replaced[key] = new_item
++            changed += item_changed
++        return replaced, changed
++    if isinstance(value, list):
++        replaced = []
++        changed = 0
++        for item in value:
++            new_item, item_changed = _replace_profile_reference(item, old_name, new_name)
++            replaced.append(new_item)
++            changed += item_changed
++        return replaced, changed
++    if isinstance(value, str):
++        occurrences = value.count(old_name)
++        return value.replace(old_name, new_name), occurrences
++    return value, 0
++
++
++def _migrate_profile_references(tenant_id: str, provider_name: str, old_instance_name: str, canonical_instance_name: str, model_name: str) -> int:
++    old_composite = f"{model_name}@{old_instance_name}@{provider_name}"
++    new_composite = f"{model_name}@{canonical_instance_name}@{provider_name}"
++    changed = 0
++    knowledgebases = list(Knowledgebase.select().where(Knowledgebase.tenant_id == tenant_id))
++    kb_ids = [kb.id for kb in knowledgebases]
++    documents = list(Document.select().where(Document.kb_id.in_(kb_ids))) if kb_ids else []
++    with DB.atomic():
++        for record in [*knowledgebases, *documents]:
++            parser_config, count = _replace_profile_reference(record.parser_config or {}, old_composite, new_composite)
++            if not count:
++                continue
++            record.parser_config = parser_config
++            record.save(only=[record.__class__.parser_config])
++            changed += count
++    return changed
++
++
+ def _ensure_ocr_provider_from_env(tenant_id: str, provider_name: str, model_name: str, config: dict | None) -> str | None:
+     if not config:
+         return None
+@@ -117,14 +202,66 @@
+         provider_obj = TenantModelProviderService.get_by_tenant_id_and_provider_name(tenant_id, provider_name)
+ 
+     api_key = json.dumps(config)
+-    instance_obj = TenantModelInstanceService.get_by_provider_id_and_api_key(provider_obj.id, api_key)
++    instance_obj = TenantModelInstanceService.get_by_provider_id_and_instance_name(provider_obj.id, model_name)
+     if not instance_obj:
+-        instance_obj = TenantModelInstanceService.create_instance(
++        TenantModelInstanceService.create_instance(
+             provider_id=provider_obj.id,
+             instance_name=model_name,
+             api_key=api_key,
+             extra="{}",
+         )
++        instance_obj = TenantModelInstanceService.get_by_provider_id_and_instance_name(provider_obj.id, model_name)
++        if not instance_obj:
++            raise RuntimeError(f"Failed to create {provider_name} model instance for tenant {tenant_id}")
++    # Existing instances may have been edited in the UI. Do not overwrite
++    # their shared database configuration from one container's environment.
++    # Retire only legacy auto-suffixed copies that are semantically identical
++    # to the canonical bundled profile. Rewrite dataset and document references
++    # transactionally before disabling the duplicate rows.
++    if model_name in {"paddleocr-from-env", "paddleocr-vl-from-env"}:
++        try:
++            canonical_config = json.loads(instance_obj.api_key)
++        except (TypeError, ValueError, json.JSONDecodeError):
++            canonical_config = None
++        if canonical_config is not None:
++            duplicate_prefix = f"{model_name}("
++            for candidate in TenantModelInstanceService.get_all_by_provider_id(provider_obj.id):
++                suffix = candidate.instance_name[len(duplicate_prefix):-1] if (
++                    candidate.instance_name.startswith(duplicate_prefix)
++                    and candidate.instance_name.endswith(")")
++                ) else ""
++                if not suffix.isdigit():
++                    continue
++                try:
++                    candidate_config = json.loads(candidate.api_key)
++                except (TypeError, ValueError, json.JSONDecodeError):
++                    continue
++                canonical_url = str(canonical_config.get("PADDLEOCR_BASE_URL", "")).rstrip("/")
++                candidate_url = str(candidate_config.get("PADDLEOCR_BASE_URL", "")).rstrip("/")
++                if candidate_url != canonical_url or candidate_config.get("PADDLEOCR_ALGORITHM") != canonical_config.get("PADDLEOCR_ALGORITHM"):
++                    continue
++                migrated = _migrate_profile_references(
++                    tenant_id, provider_name, candidate.instance_name, instance_obj.instance_name, model_name
++                )
++                duplicate_models = TenantModelService.get_models_by_instance_id(candidate.id)
++                model_ids_to_disable = [
++                    duplicate.id for duplicate in duplicate_models
++                    if duplicate.status != ActiveStatusEnum.INACTIVE.value
++                ]
++                status_changed = candidate.status != ActiveStatusEnum.INACTIVE.value or bool(model_ids_to_disable)
++                if candidate.status != ActiveStatusEnum.INACTIVE.value:
++                    TenantModelInstanceService.update_by_id(
++                        candidate.id, {"status": ActiveStatusEnum.INACTIVE.value}
++                    )
++                if model_ids_to_disable:
++                    TenantModelService.batch_update_model_status(
++                        model_ids_to_disable, ActiveStatusEnum.INACTIVE.value
++                    )
++                if migrated or status_changed:
++                    logging.info(
++                        "Retired duplicate bundled %s model instance %s for tenant %s; migrated references=%d",
++                        provider_name, candidate.instance_name, tenant_id, migrated,
++                    )
+ 
+     model_obj = TenantModelService.get_by_provider_id_and_instance_id_and_model_type_and_model_name(
+         provider_obj.id,
+@@ -154,12 +291,40 @@
+ 
+ 
+ def ensure_paddleocr_from_env(tenant_id: str) -> str | None:
+-    return _ensure_ocr_provider_from_env(
++    if os.environ.get("LIG_REMOTE_MODELS_ONLY", "false").lower() == "true":
++        return None
++    normal_model = _ensure_ocr_provider_from_env(
+         tenant_id,
+         "PaddleOCR",
+         "paddleocr-from-env",
+         _collect_env_config(PADDLEOCR_ENV_KEYS, PADDLEOCR_DEFAULT_CONFIG),
+     )
++    ensure_paddleocr_vl_from_env(tenant_id)
++    return normal_model
++
++
++def ensure_paddleocr_vl_from_env(tenant_id: str) -> str | None:
++    if os.environ.get("PADDLEOCR_VL_ENABLED", "false").strip().lower() not in {"1", "true", "yes", "on"}:
++        return None
++    base_url = os.environ.get("PADDLEOCR_VL_BASE_URL")
++    access_token = os.environ.get("PADDLEOCR_VL_ACCESS_TOKEN")
++    if not base_url or not access_token:
++        return None
++    config = dict(PADDLEOCR_DEFAULT_CONFIG)
++    config["PADDLEOCR_BASE_URL"] = base_url
++    config["PADDLEOCR_ACCESS_TOKEN"] = access_token
++    config["PADDLEOCR_ALGORITHM"] = os.environ.get("PADDLEOCR_VL_MODEL", "PaddleOCR-VL-1.6")
++    model = _ensure_ocr_provider_from_env(
++        tenant_id,
++        "PaddleOCR",
++        "paddleocr-vl-from-env",
++        config,
++    )
++    provider_obj = TenantModelProviderService.get_by_tenant_id_and_provider_name(tenant_id, "PaddleOCR")
++    available = _ocr_endpoint_available(base_url)
++    if provider_obj and _set_ocr_profile_status(provider_obj, "paddleocr-vl-from-env", available):
++        logging.info("PaddleOCR-VL bundled profile is now %s for tenant %s", "active" if available else "inactive", tenant_id)
++    return model if available else None
+ 
+ 
+ def get_tenant_default_model_by_type(tenant_id: str, model_type: str | enum.Enum):
+@@ -300,6 +465,7 @@
+         else:
+             max_tokens = (llm_info or {}).get("max_tokens", 8192)
+         model_config = {
++            "lig_model_id": model_obj.id,
+             "llm_factory": provider_obj.provider_name,
+             "api_key": api_key,
+             "llm_name": model_obj.model_name,
+@@ -355,6 +521,7 @@
+     model_extra = json.loads(model_obj.extra) if model_obj.extra else {}
+ 
+     model_config = {
++        "lig_model_id": model_id,
+         "llm_factory": provider_obj.provider_name,
+         "api_key": api_key,
+         "llm_name": model_obj.model_name,
+--- a/api/db/services/document_service.py
++++ b/api/db/services/document_service.py
+@@ -14,6 +14,7 @@
+ #  limitations under the License.
+ #
+ import logging
++import os
+ import random
+ from datetime import datetime
+ from time import monotonic
+@@ -30,6 +31,7 @@
+ from api.db.services.doc_metadata_service import DocMetadataService
+ 
+ from common import settings
++from lig_runtime.dataset_mutation import serialize_dataset_mutation
+ from common.constants import ParserType, StatusEnum, TaskStatus, SVR_CONSUMER_GROUP_NAME, MAXIMUM_TASK_PAGE_NUMBER
+ from common.doc_store.doc_store_base import OrderByExpr
+ from common.misc_utils import get_uuid
+@@ -37,6 +39,23 @@
+ 
+ from rag.nlp import search
+ from rag.utils.redis_conn import REDIS_CONN
++
++# The LIG schema migrates progress logs to LONGTEXT. Keep a configurable
++# recent tail so the UI remains responsive without the old 64 KiB ceiling.
++DOC_PROGRESS_MSG_MAX_BYTES = int(os.environ.get("DOC_PROGRESS_MSG_MAX_BYTES", "4194304"))
++
++
++def trim_tail_by_bytes(text: str, max_bytes: int) -> str:
++    """Keep the most recent whole lines of text that fit in max_bytes of UTF-8."""
++    encoded = text.encode("utf-8")
++    if len(encoded) <= max_bytes:
++        return text
++    tail = encoded[-max_bytes:]
++    # "\n" is ASCII, so cutting after one lands on a character boundary.
++    newline = tail.find(b"\n")
++    if newline >= 0:
++        tail = tail[newline + 1 :]
++    return tail.decode("utf-8", errors="ignore")
+ 
+ 
+ class DocumentService(CommonService):
+@@ -129,8 +148,10 @@
+ 
+     @classmethod
+     @DB.connection_context()
+-    def get_by_kb_id(cls, kb_id, page_number, items_per_page, orderby, desc, keywords, run_status, types, suffix, name=None, doc_ids=None, return_empty_metadata=False):
+-        fields = cls.get_cls_model_fields()
++    def get_by_kb_id(cls, kb_id, page_number, items_per_page, orderby, desc, keywords, run_status, types, suffix, name=None, doc_ids=None, return_empty_metadata=False, summary=False):
++        fields = [cls.model.id, cls.model.kb_id, cls.model.name, cls.model.run, cls.model.progress, cls.model.chunk_num,
++                  cls.model.token_num, cls.model.process_duration, cls.model.process_begin_at, cls.model.create_time,
++                  cls.model.update_time, cls.model.parser_id] if summary else cls.get_cls_model_fields()
+         if keywords:
+             docs = (
+                 cls.model.select(*[*fields, UserCanvas.title.alias("pipeline_name"), User.nickname])
+@@ -176,6 +197,8 @@
+             docs = docs.paginate(page_number, items_per_page)
+ 
+         docs_list = list(docs.dicts())
++        if summary:
++            return docs_list, count
+         if return_empty_metadata:
+             for doc in docs_list:
+                 doc["meta_fields"] = {}
+@@ -460,6 +483,7 @@
+ 
+     @classmethod
+     @DB.connection_context()
++    @serialize_dataset_mutation
+     def remove_document(cls, doc, tenant_id):
+         from api.db.services.task_service import TaskService, cancel_all_task_of
+ 
+@@ -987,10 +1011,14 @@
+                 cls.model.content_hash,
+                 Knowledgebase.language,
+                 Knowledgebase.embd_id,
++                Knowledgebase.tenant_embd_id,
++                Knowledgebase.parser_config.alias("kb_parser_config"),
++                Knowledgebase.pagerank,
+                 Tenant.id.alias("tenant_id"),
+                 Tenant.img2txt_id,
+                 Tenant.asr_id,
+                 Tenant.llm_id,
++                Tenant.tenant_llm_id,
+             )
+             .join(Knowledgebase, on=(cls.model.kb_id == Knowledgebase.id))
+             .join(Tenant, on=(Knowledgebase.tenant_id == Tenant.id))
+@@ -1046,6 +1074,8 @@
+                     old[k] = v
+ 
+         dfs_update(d.parser_config, config)
++        from lig_runtime.client_ocr import normalize_parser_config
++        d.parser_config = normalize_parser_config(d.parser_config, d.parser_id)
+         if not config.get("raptor") and d.parser_config.get("raptor"):
+             del d.parser_config["raptor"]
+         cls.update_by_id(id, {"parser_config": d.parser_config})
+@@ -1147,22 +1177,31 @@
+                 if prg != 0 and not freeze_progress:
+                     info["progress"] = prg
+                 if msg:
+-                    info["progress_msg"] = msg
++                    progress_msg = msg
+                     if msg.endswith("created task graphrag") or msg.endswith("created task raptor") or msg.endswith("created task mindmap"):
+                         # Exclude this document's own queued tasks in the same
+                         # priority queue: they are not "ahead" of itself, they
+                         # ARE the work being waited on.
+                         queue_ahead = max(0, get_queue_length(priority) - own_queued_by_priority.get(priority, 0))
+-                        info["progress_msg"] += "\n%d tasks are ahead in the queue..." % queue_ahead
++                        progress_msg += "\n%d tasks are ahead in the queue..." % queue_ahead
+                 else:
+                     queue_ahead = max(0, get_queue_length(priority) - own_queued_by_priority.get(priority, 0))
+-                    info["progress_msg"] = "%d tasks are ahead in the queue..." % queue_ahead
++                    progress_msg = "%d tasks are ahead in the queue..." % queue_ahead
+                 info["update_time"] = current_timestamp()
+                 info["update_date"] = get_format_time()
+-                (cls.model.update(info).where((cls.model.id == d["id"]) & ((cls.model.run.is_null(True)) | (cls.model.run != TaskStatus.CANCEL.value))).execute())
++                not_canceled = (cls.model.run.is_null(True)) | (cls.model.run != TaskStatus.CANCEL.value)
++                cls.model.update(info).where((cls.model.id == d["id"]) & not_canceled).execute()
++                # progress_msg concatenates every task's log, so a document split
++                # into many page-range tasks produces megabytes of text against a
++                # 64 KiB TEXT column. Write it separately from the progress fields
++                # and trim it, so an oversized log can never stall progress.
++                try:
++                    cls.model.update(progress_msg=trim_tail_by_bytes(progress_msg, DOC_PROGRESS_MSG_MAX_BYTES)).where((cls.model.id == d["id"]) & not_canceled).execute()
++                except Exception:
++                    logging.exception("update progress_msg failed for document %s", d["id"])
+             except Exception as e:
+                 if str(e).find("'0'") < 0:
+-                    logging.exception("fetch task exception")
++                    logging.exception("update document progress failed for %s: %s", d["id"], e)
+ 
+     @classmethod
+     @DB.connection_context()
+--- a/api/db/services/file_service.py
++++ b/api/db/services/file_service.py
+@@ -16,6 +16,9 @@
+ import asyncio
+ import base64
+ import logging
++
++from lig_runtime.document_compatibility import validate_parser_compatibility
++from lig_runtime.document_password import is_encrypted_pdf, normalize_document_password_for_binary, secure_parser_config
+ import re
+ import sys
+ import time
+@@ -39,6 +42,7 @@
+ from api.db.services.task_service import TaskService
+ from api.utils.file_utils import filename_type, read_potential_broken_pdf, sanitize_path, thumbnail_img
+ from common import settings
++from lig_runtime.dataset_mutation import serialize_dataset_mutation
+ from common.constants import MAXIMUM_PAGE_NUMBER, FileSource, ParserType, TaskStatus
+ from common.misc_utils import get_uuid
+ from common.ssrf_guard import assert_url_is_safe
+@@ -577,7 +581,8 @@
+ 
+     @classmethod
+     @DB.connection_context()
+-    def upload_document(self, kb, file_objs, user_id, src="local", parent_path: str | None = None, parser_config_override: dict | None = None):
++    @serialize_dataset_mutation
++    def upload_document(self, kb, file_objs, user_id, src="local", parent_path: str | None = None, parser_config_override: dict | None = None, document_passwords: list[str | None] | None = None):
+         root_folder = self.get_root_folder(user_id)
+         pf_id = root_folder["id"]
+         self.init_knowledgebase_docs(pf_id, user_id)
+@@ -594,7 +599,12 @@
+             merged_parser_config = base_parser_config
+ 
+         err, files = [], []
+-        for file in file_objs:
++        for file_index, file in enumerate(file_objs):
++            file_parser_config = merged_parser_config
++            if document_passwords and document_passwords[file_index]:
++                file_parser_config, _ = secure_parser_config(
++                    {**merged_parser_config, "document_password": document_passwords[file_index]}, file.filename
++                )
+             doc_id = file.id if hasattr(file, "id") else get_uuid()
+             e, doc = DocumentService.get_by_id(doc_id)
+             if e and str(doc.kb_id) != str(kb.id):
+@@ -611,8 +621,37 @@
+                 # The stranded row is gone; ingest as a fresh document.
+                 e, doc = False, None
+             if e:
++                old_blob = None
++                storage_updated = False
+                 try:
++                    if str(doc.kb_id) != str(kb.id):
++                        logging.warning(
++                            "Existing document id collision detected for %s: belongs to kb_id=%s, incoming kb_id=%s. Skipping update to avoid cross-KB overwrite.",
++                            doc_id,
++                            doc.kb_id,
++                            kb.id,
++                        )
++                        user_msg = "Existing document id collision with another knowledge base; skipping update."
++                        err.append(file.filename + ": " + user_msg)
++                        continue
++                    storage_location = doc.location
++                    existing_parser_config = {**base_parser_config, **(doc.parser_config or {})}
++                    if parser_config_override and isinstance(parser_config_override, dict):
++                        existing_parser_config.update(parser_config_override)
++                    submitted_password = (
++                        document_passwords[file_index]
++                        if document_passwords and document_passwords[file_index]
++                        else None
++                    )
++                    if submitted_password:
++                        existing_parser_config["document_password"] = submitted_password
++                    file_parser_config, _ = secure_parser_config(existing_parser_config, doc.name)
++                    if not doc.pipeline_id:
++                        validate_parser_compatibility(doc.name, doc.parser_id)
+                     blob = file.read()
++                    file_parser_config = normalize_document_password_for_binary(
++                        doc.name, blob, file_parser_config
++                    )
+                     # Connector-supplied fingerprint (e.g. xxhash128(S3 ETag))
+                     # takes precedence: for connector-sourced docs the bypass
+                     # path uses the fingerprint as content_hash, so reverting
+@@ -620,15 +659,26 @@
+                     incoming_fp = getattr(file, "fingerprint", None)
+                     new_hash = incoming_fp or xxhash.xxh128(blob).hexdigest()
+                     old_hash = doc.content_hash or ""
+-                    settings.STORAGE_IMPL.put(kb.id, doc.location, blob, kb.tenant_id)
++                    config_changed = file_parser_config != (doc.parser_config or {})
++                    if new_hash == old_hash and not config_changed:
++                        continue
++                    old_blob = settings.STORAGE_IMPL.get(kb.id, storage_location)
++                    settings.STORAGE_IMPL.put(kb.id, storage_location, blob, kb.tenant_id)
++                    storage_updated = True
+                     doc.size = len(blob)
+                     doc.content_hash = new_hash
++                    doc.parser_config = file_parser_config
+                     doc = doc.to_dict()
+-                    DocumentService.update_by_id(doc["id"], doc)
+-                    if new_hash != old_hash:
+-                        files.append((doc, blob))
++                    if not DocumentService.update_by_id(doc["id"], doc):
++                        raise RuntimeError("Failed to persist the updated document metadata.")
++                    files.append((doc, blob))
+                 except Exception as exc:
+-                    logger.exception("Failed to update document %s", doc_id)
++                    if storage_updated and old_blob is not None:
++                        try:
++                            settings.STORAGE_IMPL.put(kb.id, storage_location, old_blob, kb.tenant_id)
++                        except Exception:
++                            logging.exception("Failed to restore document storage after update failure")
++                    logging.exception(f"Failed to update document {doc_id}: {exc}")
+                     err.append(file.filename + ": " + str(exc))
+                 continue
+             try:
+@@ -643,7 +693,13 @@
+                     location += "_"
+ 
+                 blob = file.read()
+-                if filetype == FileType.PDF.value:
++                parser_id = self.get_parser(filetype, filename, kb.parser_id)
++                if not kb.pipeline_id:
++                    validate_parser_compatibility(filename, parser_id)
++                file_parser_config = normalize_document_password_for_binary(
++                    filename, blob, file_parser_config
++                )
++                if filetype == FileType.PDF.value and not is_encrypted_pdf(blob):
+                     blob = read_potential_broken_pdf(blob)
+                 settings.STORAGE_IMPL.put(kb.id, location, blob)
+ 
+@@ -657,9 +713,9 @@
+                 doc = {
+                     "id": doc_id,
+                     "kb_id": kb.id,
+-                    "parser_id": self.get_parser(filetype, filename, kb.parser_id),
++                    "parser_id": parser_id,
+                     "pipeline_id": kb.pipeline_id,
+-                    "parser_config": merged_parser_config,
++                    "parser_config": file_parser_config,
+                     "created_by": user_id,
+                     "type": filetype,
+                     "name": filename,
+--- a/api/db/services/knowledgebase_service.py
++++ b/api/db/services/knowledgebase_service.py
+@@ -402,6 +402,8 @@
+                     old[k] = v
+ 
+         dfs_update(m.parser_config, config)
++        from lig_runtime.client_ocr import normalize_parser_config
++        m.parser_config = normalize_parser_config(m.parser_config, m.parser_id)
+         cls.update_by_id(id, {"parser_config": m.parser_config})
+ 
+     @classmethod
+@@ -503,7 +505,7 @@
+ 
+     @classmethod
+     @DB.connection_context()
+-    def get_list(cls, joined_tenant_ids, user_id, page_number, items_per_page, orderby, desc, id, name, keywords, parser_id=None, ids=None):
++    def get_list(cls, joined_tenant_ids, user_id, page_number, items_per_page, orderby, desc, id, name, keywords, parser_id=None, ids=None, summary=False):
+         # Get list of knowledge bases with filtering and pagination
+         # Args:
+         #     joined_tenant_ids: List of tenant IDs
+@@ -519,7 +521,9 @@
+         # Returns:
+         #     List of knowledge bases
+         #     Total count of knowledge bases
+-        kbs = cls.model.select()
++        fields = [cls.model.id, cls.model.name, cls.model.description, cls.model.permission, cls.model.tenant_id, cls.model.created_by,
++                  cls.model.doc_num, cls.model.chunk_num, cls.model.token_num, cls.model.embd_id, cls.model.parser_id, cls.model.update_time]
++        kbs = cls.model.select(*fields) if summary else cls.model.select()
+         if id:
+             kbs = kbs.where(cls.model.id == id)
+         if ids:
+--- a/api/db/services/task_service.py
++++ b/api/db/services/task_service.py
+@@ -29,6 +29,8 @@
+ from api.db.services.common_service import CommonService
+ from api.db.services.document_service import DocumentService
+ from common.misc_utils import get_uuid
++from common.parser_config_utils import normalize_layout_recognizer
++from lig_runtime.resource_control import adaptive_pdf_task_page_size
+ from common.time_utils import current_timestamp, get_format_time
+ from common.constants import StatusEnum, TaskStatus, MAXIMUM_PAGE_NUMBER, MAXIMUM_TASK_PAGE_NUMBER
+ from common.llm_request_context import normalize_llm_user_id
+@@ -39,7 +41,8 @@
+ 
+ CANVAS_DEBUG_DOC_ID = "dataflow_x"
+ GRAPH_RAPTOR_FAKE_DOC_ID = "graph_raptor_x"
+-TASK_MAX_LOG_LENGTH = int(os.environ.get("TASK_MAX_LOG_LENGTH", 3000))  # TEXT MAX is 64 KiB bytes!
++TASK_MAX_LOG_LENGTH = int(os.environ.get("TASK_MAX_LOG_LENGTH", "262144"))
++TASK_MAX_CRASH_RETRIES = int(os.environ.get("TASK_MAX_CRASH_RETRIES", "0"))
+ DOC_CHUNKING_COUNTER_TTL_SECONDS = 7 * 24 * 3600
+ 
+ 
+@@ -189,6 +192,7 @@
+             cls.model.to_page,
+             cls.model.task_type,
+             cls.model.retry_count,
++            cls.model.progress,
+             Document.kb_id,
+             Document.parser_id,
+             Document.parser_config,
+@@ -222,11 +226,13 @@
+         for config_key in ("parser_config", "kb_parser_config"):
+             if isinstance(doc.get(config_key), dict):
+                 doc[config_key] = {key: value for key, value in doc[config_key].items() if key not in ("graphrag", "raptor")}
++        if doc["progress"] >= 1:
++            return None
+ 
+         msg = f"\n{datetime.now().strftime('%H:%M:%S')} Task has been received."
+         prog = random.random() / 10.0
+-        if doc["retry_count"] >= 3:
+-            msg = "\nERROR: Task is abandoned after 3 times attempts."
++        if TASK_MAX_CRASH_RETRIES > 0 and doc["retry_count"] >= TASK_MAX_CRASH_RETRIES:
++            msg = f"\nERROR: Task is abandoned after {TASK_MAX_CRASH_RETRIES} crash retries."
+             prog = -1
+ 
+         cls.model.update(
+@@ -235,7 +241,7 @@
+             retry_count=doc["retry_count"] + 1,
+         ).where(cls.model.id == doc["id"]).execute()
+ 
+-        if docs[0]["retry_count"] >= 3:
++        if TASK_MAX_CRASH_RETRIES > 0 and docs[0]["retry_count"] >= TASK_MAX_CRASH_RETRIES:
+             abort_doc_chunking_counter(docs[0]["doc_id"])
+             DocumentService.update_by_id(docs[0]["doc_id"], {"progress": -1, "run": TaskStatus.FAIL.value, "update_time": current_timestamp(), "update_date": get_format_time()})
+             return None
+@@ -465,6 +471,12 @@
+         - Previous task chunks may be reused if available
+     """
+ 
++    # Read document and dataset settings together before calculating page ranges.
++    chunking_config = DocumentService.get_chunking_config(doc["id"])
++    if not chunking_config:
++        raise LookupError("Document disappeared before task creation")
++    doc = {**doc, "parser_id": chunking_config["parser_id"], "parser_config": chunking_config["parser_config"]}
++
+     def new_task():
+         return {
+             "id": get_uuid(),
+@@ -479,12 +491,16 @@
+ 
+     if doc["type"] == FileType.PDF.value:
+         file_bin = settings.STORAGE_IMPL.get(bucket, name)
+-        pages = PdfParser.total_page_number(doc["name"], file_bin)
++        from lig_runtime.document_password import encrypted_pdf_page_count
++
++        pages = encrypted_pdf_page_count(doc["name"], file_bin, doc.get("parser_config"))
++        if pages is None:
++            pages = PdfParser.total_page_number(doc["name"], file_bin)
+         if pages is None:
+             pages = 0
+-        page_size = doc["parser_config"].get("task_page_size") or 12
++        page_size = max(1, int(doc["parser_config"].get("task_page_size") or os.environ.get("PDF_TASK_PAGE_SIZE", "40")))
+         if doc["parser_id"] == "paper":
+-            page_size = doc["parser_config"].get("task_page_size") or 22
++            page_size = max(1, int(doc["parser_config"].get("task_page_size") or os.environ.get("PDF_TASK_PAGE_SIZE", "40")))
+ 
+         # Splitting MinerU parsing into page-based tasks would repeatedly upload the entire PDF to the MinerU API server, increasing network bandwidth usage without improving parsing speed. The MinerU API server would also store duplicate copies of these files, wasting disk space.
+         is_mineru = False
+@@ -500,6 +516,11 @@
+             logging.info("Document %s selected MinerU unsplit-task mode with page size %s", doc["id"], MAXIMUM_TASK_PAGE_NUMBER)
+         if doc["parser_id"] in ["one", "knowledge_graph", "resume"] or doc["parser_config"].get("toc_extraction", False) or is_mineru:
+             page_size = MAXIMUM_TASK_PAGE_NUMBER
++        layout_recognizer, _ = normalize_layout_recognizer(doc["parser_config"].get("layout_recognize", "DeepDOC"))
++        if layout_recognizer == "PaddleOCR":
++            paddleocr_page_size = max(1, int(os.environ.get("PADDLEOCR_TASK_PAGE_SIZE", "40")))
++            page_size = min(page_size, paddleocr_page_size)
++        page_size = adaptive_pdf_task_page_size(page_size)
+         page_ranges = doc["parser_config"].get("pages") or [(1, MAXIMUM_PAGE_NUMBER)]
+         if doc["parser_id"] == "resume":
+             # The resume parser ignores from_page and to_page, so every task parses the whole
+@@ -517,7 +538,12 @@
+ 
+     elif doc["parser_id"] == "table":
+         file_bin = settings.STORAGE_IMPL.get(bucket, name)
+-        rn = RAGFlowExcelParser.row_number(doc["name"], file_bin)
++        from lig_runtime.document_password import prepare_document_for_parsing
++
++        prepared_name, file_bin, _ = prepare_document_for_parsing(
++            doc["name"], file_bin, doc.get("parser_config")
++        )
++        rn = RAGFlowExcelParser.row_number(prepared_name, file_bin)
+         for i in range(0, rn, 3000):
+             task = new_task()
+             task["from_page"] = i
+@@ -529,7 +555,6 @@
+     # Determine suffix based on parser_id (consistent with SAAS version line 444)
+     suffix = "common" if doc["parser_id"] != "resume" else "resume"
+ 
+-    chunking_config = DocumentService.get_chunking_config(doc["id"])
+     for task in parse_task_array:
+         hasher = xxhash.xxh64()
+         for field in sorted(chunking_config.keys()):
+@@ -570,6 +595,8 @@
+         llm_user_id = normalize_llm_user_id(user_id) or normalize_llm_user_id(doc.get("llm_user_id"))
+         for unfinished_task in unfinished_task_array:
+             message = dict(unfinished_task)
++            # One document run owns one immutable setting snapshot, also on reclaim.
++            message["lig_config_snapshot"] = chunking_config
+             if llm_user_id:
+                 # Redis-only: Task rows have no user_id column. The worker copies
+                 # this onto the in-memory task and installs it as LLM request context
+--- a/api/utils/api_utils.py
++++ b/api/utils/api_utils.py
+@@ -418,7 +418,9 @@
+     elif pc:
+         merged_config["children_delimiter"] = ""
+ 
+-    return merged_config
++    from lig_runtime.client_ocr import normalize_parser_config
++
++    return normalize_parser_config(merged_config, chunk_method)
+ 
+ 
+ def get_data_openai(id=None, created=None, model=None, prompt_tokens=0, completion_tokens=0, content=None, finish_reason=None, object="chat.completion", param=None, stream=False):
+--- a/api/utils/file_utils.py
++++ b/api/utils/file_utils.py
+@@ -65,7 +65,7 @@
+         return FileType.PDF.value
+ 
+     if re.match(
+-        r".*\.(msg|eml|doc|docx|ppt|pptx|yml|xml|htm|json|jsonl|ldjson|csv|txt|ini|xls|xlsx|wps|rtf|hlp|pages|numbers|key|md|mdx|py|js|java|c|cpp|h|php|go|ts|sh|cs|kt|html|sql|epub)$", filename
++        r".*\.(msg|eml|doc|docx|ppt|pptx|yml|xml|htm|json|jsonl|ldjson|csv|txt|ini|xls|xlsx|wps|rtf|hlp|pages|numbers|key|md|mdx|py|js|java|c|cpp|h|php|go|ts|sh|cs|kt|html|sql|epub|hwp|hwpx)$", filename
+     ):
+         return FileType.DOC.value
+ 
+@@ -212,6 +212,8 @@
+         return b""
+     if blob_len == 0:
+         return blob
++    if blob_len > MAX_BLOB_SIZE_PDF:
++        return blob
+ 
+     def try_open(data):
+         try:
+@@ -223,9 +225,6 @@
+         return False
+ 
+     if try_open(blob):
+-        return blob
+-
+-    if blob_len > MAX_BLOB_SIZE_PDF:
+         return blob
+ 
+     repaired = repair_pdf_with_ghostscript(blob)
+--- a/api/utils/validation_utils.py
++++ b/api/utils/validation_utils.py
+@@ -992,6 +992,7 @@
+ 
+     ids: Annotated[list[str] | None, Field(default=None, max_length=REST_API_MAX_IDS)]
+     include_parsing_status: Annotated[bool, Field(default=False)]
++    summary: Annotated[bool, Field(default=False)]
+     keywords: Annotated[str, Field(default="")]
+     owner_ids: Annotated[list[str], Field(default_factory=list)]
+     parser_id: Annotated[str | None, Field(default=None)]
+--- a/common/doc_store/infinity_conn_base.py
++++ b/common/doc_store/infinity_conn_base.py
+@@ -698,10 +698,9 @@
+         inf_conn = self.connPool.get_conn()
+         try:
+             db_instance = inf_conn.get_database(self.dbName)
+-            _ = db_instance.get_table(table_name)
+-            return True
++            return table_name in db_instance.list_tables().table_names
+         except Exception as e:
+-            self.logger.warning(f"INFINITY indexExist {str(e)}")
++            self.logger.warning(f"INFINITY index_exist {str(e)}")
+             return False
+         finally:
+             self.connPool.release_conn(inf_conn)
+--- a/common/settings.py
++++ b/common/settings.py
+@@ -23,7 +23,6 @@
+ from common.constants import RAG_FLOW_SERVICE_NAME
+ from common.file_utils import get_project_base_directory
+ from common.config_utils import get_base_config, decrypt_database_config
+-from common.misc_utils import pip_install_torch
+ from common.constants import SVR_QUEUE_NAME, Storage
+ 
+ import rag.utils
+@@ -423,6 +422,11 @@
+     else:
+         raise Exception(f"Not supported doc engine: {DOC_ENGINE}")
+ 
++    if DOC_ENGINE_INFINITY:
++        from lig_runtime.index_generation import GenerationStore
++
++        docStoreConn = GenerationStore(docStoreConn)
++
+     global msgStoreConn
+     # use the same engine for message store
+     if DOC_ENGINE == "elasticsearch":
+@@ -507,14 +511,10 @@
+ 
+ def check_and_install_torch():
+     global PARALLEL_DEVICES
+-    try:
+-        pip_install_torch()
+-        import torch.cuda
+-
+-        PARALLEL_DEVICES = torch.cuda.device_count()
+-        logging.info(f"found {PARALLEL_DEVICES} gpus")
+-    except Exception:
+-        logging.info("can't import package 'torch'")
++    from lig_runtime.gpu_detection import onnx_cuda_device_count
++
++    PARALLEL_DEVICES = onnx_cuda_device_count()
++    logging.info("found %s ONNX CUDA device(s)", PARALLEL_DEVICES)
+ 
+ 
+ def _parse_model_entry(entry):
+--- a/deepdoc/parser/paddleocr_parser.py
++++ b/deepdoc/parser/paddleocr_parser.py
+@@ -15,12 +15,15 @@
+ from __future__ import annotations
+ 
+ import base64
++import hashlib
+ import json
+ import logging
+ import os
+ import re
+ import tempfile
++import threading
+ import time
++from concurrent.futures import ThreadPoolExecutor
+ from dataclasses import asdict, dataclass, field, fields
+ from io import BytesIO
+ from os import PathLike
+@@ -32,8 +35,10 @@
+ import pdfplumber
+ import requests
+ from PIL import Image
++from pypdf import PdfReader
+ 
+ from common.constants import MAXIMUM_PAGE_NUMBER
++from lig_runtime.pdf_range import _PDFIUM_LOCK
+ 
+ try:
+     from deepdoc.parser.pdf_parser import RAGFlowPdfParser
+@@ -44,6 +49,32 @@
+ 
+ 
+ from deepdoc.parser.utils import extract_pdf_outlines
++
++
++_OUTLINE_CACHE_LOCK = threading.Lock()
++_OUTLINE_CACHE: dict[str, list] = {}
++
++
++def cached_pdf_outlines(source):
++    """Extract PDF outlines once per document instead of once per page-range task.
++
++    pypdf resolves every outline entry with a linear scan over the page list, so
++    a long document costs O(outlines x pages) each time. The result depends only
++    on the bytes and is an immutable list of tuples, so it is safe to share.
++    """
++    if not isinstance(source, (bytes, bytearray)):
++        return extract_pdf_outlines(source)
++    key = hashlib.sha256(source).hexdigest()
++    with _OUTLINE_CACHE_LOCK:
++        cached = _OUTLINE_CACHE.get(key)
++    if cached is not None:
++        return cached
++    outlines = extract_pdf_outlines(source)
++    with _OUTLINE_CACHE_LOCK:
++        # Tasks run one document at a time, so a single entry is all that hits.
++        _OUTLINE_CACHE.clear()
++        _OUTLINE_CACHE[key] = outlines
++    return outlines
+ 
+ 
+ AlgorithmType = Literal["PaddleOCR-VL", "PaddleOCR-VL-1.6", "PP-OCRv5", "PP-OCRv6", "PP-StructureV3", "PaddleOCR-VL-1.5"]
+@@ -146,6 +177,9 @@
+     base_url: str = _DEFAULT_BASE_URL
+     access_token: Optional[str] = None
+     algorithm: AlgorithmType = "PaddleOCR-VL"
++    api_mode: Literal["auto", "job", "direct-image", "company-image"] = "auto"
++    direct_workers: int = 2
++    direct_render_dpi: int = 144
+     request_timeout: int = 600
+     prettify_markdown: bool = True
+     show_formula_number: bool = True
+@@ -166,6 +200,19 @@
+ 
+         cfg = config.copy()
+         algorithm = cfg.get("algorithm", "PaddleOCR-VL")
++        api_mode = cfg.get("api_mode", "auto")
++        if api_mode not in {"auto", "job", "direct-image", "company-image"}:
++            raise ValueError(f"Unsupported PaddleOCR API mode: {api_mode}")
++        try:
++            cfg["direct_workers"] = max(1, int(cfg.get("direct_workers", 2)))
++        except (TypeError, ValueError):
++            raise ValueError("PaddleOCR direct_workers must be a positive integer")
++        try:
++            cfg["direct_render_dpi"] = int(cfg.get("direct_render_dpi", 144))
++            if cfg["direct_render_dpi"] < 1:
++                raise ValueError
++        except (TypeError, ValueError):
++            raise ValueError("PaddleOCR direct_render_dpi must be a positive integer")
+ 
+         # Validate algorithm
+         if algorithm not in SUPPORTED_PADDLEOCR_ALGORITHMS:
+@@ -243,19 +290,37 @@
+         "relevel_titles": "relevelTitles",
+     }
+ 
++    _ALGORITHM_FIELD_MAPPINGS: ClassVar[dict[str, dict[str, str]]] = {
++        "PaddleOCR-VL": _VL_FIELD_MAPPING,
++        "PaddleOCR-VL-1.6": _VL_FIELD_MAPPING,
++        "PP-OCRv5": _VL_FIELD_MAPPING,
++        "PP-StructureV3": _VL_FIELD_MAPPING,
++        "PaddleOCR-VL-1.5": _VL_FIELD_MAPPING,
++    }
++
+     def __init__(
+         self,
+         base_url: Optional[str] = None,
+         access_token: Optional[str] = None,
+         algorithm: AlgorithmType = "PaddleOCR-VL",
+         *,
++        api_mode: Literal["auto", "job", "direct-image", "company-image"] = "auto",
++        direct_workers: int = 2,
++        direct_render_dpi: int = 144,
+         request_timeout: int = 600,
+     ):
+         """Initialize PaddleOCR parser."""
+         self.outlines = []
+         self.base_url = base_url.rstrip("/") if base_url else os.getenv("PADDLEOCR_BASE_URL", _DEFAULT_BASE_URL)
+-        self.access_token = access_token or os.getenv("PADDLEOCR_ACCESS_TOKEN")
++        self.access_token = access_token if base_url is not None else (access_token or os.getenv("PADDLEOCR_ACCESS_TOKEN"))
+         self.algorithm = algorithm
++        self.api_mode = api_mode
++        self.direct_workers = max(1, int(direct_workers))
++        self.direct_render_dpi = int(direct_render_dpi)
++        if self.direct_render_dpi < 1:
++            raise ValueError("PaddleOCR direct_render_dpi must be a positive integer")
++        if request_timeout < 0:
++            raise ValueError("PaddleOCR request_timeout must be zero (unlimited) or positive")
+         self.request_timeout = request_timeout
+         self.logger = logging.getLogger(self.__class__.__name__)
+ 
+@@ -287,6 +352,8 @@
+         binary: BytesIO | bytes | None = None,
+         callback: Optional[Callable[[float, str], None]] = None,
+         *,
++        from_page: int = 0,
++        to_page: int = MAXIMUM_PAGE_NUMBER,
+         parse_method: str = "raw",
+         base_url: Optional[str] = None,
+         access_token: Optional[str] = None,
+@@ -300,11 +367,14 @@
+         **kwargs: Any,
+     ) -> ParseResult:
+         """Parse PDF document using PaddleOCR API."""
+-        self.outlines = extract_pdf_outlines(binary if binary is not None else filepath)
++        self.outlines = cached_pdf_outlines(binary if binary is not None else filepath)
+         config_dict = {
+             "base_url": base_url if base_url is not None else self.base_url,
+             "access_token": access_token if access_token is not None else self.access_token,
+             "algorithm": algorithm if algorithm is not None else self.algorithm,
++            "api_mode": kwargs.get("api_mode", self.api_mode),
++            "direct_workers": kwargs.get("direct_workers", self.direct_workers),
++            "direct_render_dpi": kwargs.get("direct_render_dpi", self.direct_render_dpi),
+             "request_timeout": request_timeout if request_timeout is not None else self.request_timeout,
+         }
+         if prettify_markdown is not None:
+@@ -329,11 +399,13 @@
+ 
+         # Prepare file data and generate page images for cropping
+         data_bytes = self._prepare_file_data(filepath, binary)
+-
+-        # Generate page images for cropping functionality
+-        input_source = filepath if binary is None else binary
++        data_bytes = self._slice_pdf_data(data_bytes, from_page, to_page)
++
++        # Generate page images for cropping functionality. Feeding the sliced
++        # range keeps this off the full document: otherwise every page-range
++        # task of a large PDF re-parses the whole file to render a few pages.
+         try:
+-            self.__images__(input_source, callback=callback)
++            self.__images__(data_bytes, page_from=from_page, page_to=to_page, callback=callback)
+         except Exception as e:
+             self.logger.warning(f"[PaddleOCR] Failed to generate page images for cropping: {e}")
+ 
+@@ -343,11 +415,11 @@
+         # Process response
+         sections = self._transfer_to_sections(result, algorithm=cfg.algorithm, parse_method=parse_method)
+         if callback:
+-            callback(0.9, f"[PaddleOCR] done, sections: {len(sections)}")
++            callback(0.78, f"[PaddleOCR] done, sections: {len(sections)}")
+ 
+         tables = self._transfer_to_tables(result)
+         if callback:
+-            callback(1.0, f"[PaddleOCR] done, tables: {len(tables)}")
++            callback(0.79, f"[PaddleOCR] done, tables: {len(tables)}")
+ 
+         return sections, tables
+ 
+@@ -375,6 +447,9 @@
+             "base_url": base_url if base_url is not None else self.base_url,
+             "access_token": access_token if access_token is not None else self.access_token,
+             "algorithm": algorithm if algorithm is not None else self.algorithm,
++            "api_mode": kwargs.get("api_mode", self.api_mode),
++            "direct_workers": kwargs.get("direct_workers", self.direct_workers),
++            "direct_render_dpi": kwargs.get("direct_render_dpi", self.direct_render_dpi),
+             "request_timeout": request_timeout if request_timeout is not None else self.request_timeout,
+         }
+         if prettify_markdown is not None:
+@@ -436,8 +511,17 @@
+ 
+         return source_path.read_bytes()
+ 
++    @staticmethod
++    def _slice_pdf_data(data: bytes, from_page: int, to_page: int) -> bytes:
++        from lig_runtime.pdf_range import slice_pdf
++
++        started = time.monotonic()
++        result = slice_pdf(data, from_page, to_page)
++        logging.info("[PaddleOCR] PDF range %s..%s extracted in %.3fs (%s bytes)", from_page, to_page, time.monotonic() - started, len(result))
++        return result
++
+     def _build_payload(self, config: PaddleOCRConfig) -> dict[str, Any]:
+-        """Build the camelCase pipeline parameters shared by both wire protocols."""
++        """Build optionalPayload for async Job API request."""
+         payload: dict[str, Any] = {}
+ 
+         # Add common parameters
+@@ -462,110 +546,116 @@
+ 
+         return payload
+ 
++    def _resolved_api_mode(self, config: PaddleOCRConfig) -> str:
++        if config.api_mode not in {"auto", "job", "direct-image", "company-image"}:
++            raise ValueError(f"Unsupported PaddleOCR API mode: {config.api_mode}")
++        if config.api_mode != "auto":
++            return config.api_mode
++        host = requests.utils.urlparse(config.base_url).hostname or ""
++        return "job" if host in {"paddleocr", "paddleocr-vl", "127.0.0.1", "localhost"} or _is_hosted_service(config.base_url) else "direct-image"
++
+     @staticmethod
+-    def _detect_file_type(data: bytes) -> int:
+-        """Map the payload to the fileType the PaddleX pipeline expects: 0 = PDF, 1 = image."""
+-        return 0 if data[:4] == b"%PDF" else 1
+-
+-    @classmethod
+-    def _local_endpoint(cls, base_url: str) -> str:
+-        """Append the pipeline path unless the configured address already carries it.
+-
+-        The address is meant to be the deployment root, but the endpoint is the
+-        only URL PaddleX documents, so pasting it whole is the likelier mistake.
+-        """
+-        root = base_url.strip().rstrip("/")
+-        if root.rsplit("/", 1)[-1] == cls._LOCAL_ENDPOINT_PATH:
+-            return root
+-        return f"{root}/{cls._LOCAL_ENDPOINT_PATH}"
+-
+-    def _send_local_request(self, data: bytes, config: PaddleOCRConfig, callback: Optional[Callable[[float, str], None]]) -> dict[str, Any]:
+-        """Send request to a self-hosted PaddleX layout-parsing endpoint (single synchronous call).
+-
+-        Unlike the hosted service there is no job to submit and poll: the
+-        pipeline answers with the parsed result directly, and the algorithm is
+-        fixed by the server's startup arguments rather than chosen per request.
+-        """
+-        payload: dict[str, Any] = {
+-            "file": base64.b64encode(data).decode("ascii"),
+-            "fileType": self._detect_file_type(data),
+-            # Markdown images are stripped from every section anyway, so asking
+-            # the server to inline them as base64 would only inflate the response.
+-            "returnMarkdownImages": False,
+-        }
+-        payload.update(self._build_payload(config))
+-
+-        url = self._local_endpoint(config.base_url)
+-        headers: dict[str, str] = {"Content-Type": "application/json", "Client-Platform": "ragflow"}
++    def _is_pdf_data(data: bytes) -> bool:
++        if b"%PDF-" in data[:1024]:
++            return True
++        image_signatures = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a", b"II*\x00", b"MM\x00*", b"BM")
++        if data.startswith(image_signatures) or (data.startswith(b"RIFF") and data[8:12] == b"WEBP"):
++            return False
++        try:
++            return bool(PdfReader(BytesIO(data), strict=False).pages)
++        except Exception:
++            return False
++
++    def _send_direct_images(self, data: bytes, config: PaddleOCRConfig, callback: Optional[Callable[[float, str], None]]) -> dict[str, Any]:
++        self._ZOOMIN = config.direct_render_dpi / 72
++        headers = {"Client-Platform": "ragflow"}
+         if config.access_token:
+-            # A bearer token on a plaintext connection is readable by anyone on
+-            # the path, so drop it instead of leaking it.
+-            if url.lower().startswith("https://"):
+-                headers["Authorization"] = f"Bearer {config.access_token}"
++            headers["Authorization"] = f"Bearer {config.access_token}"
++        completed = 0
++        progress_lock = threading.Lock()
++
++        def submit(index_and_image, total_pages):
++            nonlocal completed
++            index, image = index_and_image
++            output = BytesIO()
++            image.convert("RGB").save(output, format="JPEG", quality=92)
++            encoded = base64.b64encode(output.getvalue()).decode("ascii")
++            company = config.api_mode == "company-image"
++            payload = {"image": encoded} if company else {**self._build_payload(config), "file": encoded, "fileType": 1}
++            started = time.monotonic()
++            # No redirects: a saved credential may only reach its selected endpoint.
++            response = requests.post(config.base_url, json=payload, headers=headers, timeout=(10, config.request_timeout or None), allow_redirects=False)
++            if response.status_code != 200:
++                raise RuntimeError(f"[PaddleOCR] direct page {index + 1} failed: HTTP {response.status_code}")
++            body = response.json()
++            if company:
++                from lig_runtime.company_ocr import convert_response
++                result = convert_response(body)
+             else:
+-                self.logger.warning("[PaddleOCR] access token not sent: the endpoint is not HTTPS")
+-
+-        self.logger.info(f"[PaddleOCR] local request: {url}")
+-        if callback:
+-            callback(0.1, "[PaddleOCR] submitting request")
+-
+-        def _fail(reason: str) -> RuntimeError:
+-            # by_paddleocr() only logs the raised error, so a failure that never
+-            # reaches the callback leaves the document at zero chunks with no
+-            # visible cause.
+-            if callback:
+-                callback(-1, reason)
+-            return RuntimeError(reason)
+-
+-        try:
+-            resp = requests.post(url, json=payload, headers=headers, timeout=config.request_timeout)
+-        except Exception as exc:
+-            raise _fail(f"[PaddleOCR] request failed: {exc}")
+-
+-        if resp.status_code != 200:
+-            raise _fail(f"[PaddleOCR] request failed: HTTP {resp.status_code} {resp.text[:500]}")
+-
+-        try:
+-            body = resp.json()
+-        except ValueError as exc:
+-            raise _fail(f"[PaddleOCR] response is not JSON: {exc}")
+-
+-        error_code = body.get("errorCode")
+-        if error_code:
+-            raise _fail(f"[PaddleOCR] request failed: {body.get('errorMsg', 'Unknown error')} (errorCode: {error_code})")
+-
+-        if callback:
+-            callback(0.8, "[PaddleOCR] result received")
+-
+-        result = body.get("result", {})
+-        return {
+-            "layoutParsingResults": result.get("layoutParsingResults", []),
+-            "ocrResults": result.get("ocrResults", []),
+-        }
++                result = body.get("result", body)
++                if not isinstance(result, dict) or not any(k in result for k in ("layoutParsingResults", "ocrResults")):
++                    raise ValueError("Unsupported PaddleX OCR response")
++            self.logger.info("[PaddleOCR] page=%s mode=%s seconds=%.3f cache_hit=%s", index + 1, config.api_mode, time.monotonic() - started, body.get("cache_hit", False))
++            if body.get("errorCode") not in (None, 0):
++                raise RuntimeError(f"[PaddleOCR] direct page {index + 1} failed: {body.get('errorMsg')}")
++            with progress_lock:
++                completed += 1
++                if callback:
++                    callback(0.1 + 0.6 * completed / total_pages, f"[PaddleOCR] direct pages: {completed}/{total_pages}")
++            return index, result
++
++        page_results = []
++        if self._is_pdf_data(data):
++            render_dpi = config.direct_render_dpi
++            with pdfplumber.open(BytesIO(data)) as pdf:
++                total_pages = len(pdf.pages)
++                if total_pages < 1:
++                    raise ValueError("[PaddleOCR] PDF contains no pages")
++                workers = min(config.direct_workers, total_pages)
++                for start in range(0, total_pages, workers):
++                    stop = min(start + workers, total_pages)
++                    with _PDFIUM_LOCK:
++                        images = [pdf.pages[index].to_image(resolution=render_dpi, antialias=True).original for index in range(start, stop)]
++                    try:
++                        indexed = list(zip(range(start, stop), images))
++                        with ThreadPoolExecutor(max_workers=len(indexed), thread_name_prefix="paddleocr-direct") as executor:
++                            page_results.extend(executor.map(lambda item: submit(item, total_pages), indexed))
++                    finally:
++                        for image in images:
++                            image.close()
++        else:
++            with Image.open(BytesIO(data)) as image:
++                page_image = image.convert("RGB").copy()
++            try:
++                page_results.append(submit((0, page_image), 1))
++            finally:
++                page_image.close()
++        page_results.sort(key=lambda item: item[0])
++        combined = {"layoutParsingResults": [], "ocrResults": []}
++        for _, result in page_results:
++            combined["layoutParsingResults"].extend(result.get("layoutParsingResults", []))
++            combined["ocrResults"].extend(result.get("ocrResults", []))
++        return combined
+ 
+     def _send_request(self, data: bytes, config: PaddleOCRConfig, callback: Optional[Callable[[float, str], None]]) -> dict[str, Any]:
+-        """Send the parse request and return the result in a shape both protocols share.
+-
+-        Self-hosted deployments answer synchronously; the hosted service runs an
+-        asynchronous job (submit → poll → fetch).
+-        """
+-        if config.local:
+-            return self._send_local_request(data, config, callback)
+-
++        """Send a local Job API request or page images to a direct PaddleX API."""
++        mode = self._resolved_api_mode(config)
++        self.logger.info("[PaddleOCR] API mode=%s endpoint=%s", mode, config.base_url)
++        if mode in {"direct-image", "company-image"}:
++            return self._send_direct_images(data, config, callback)
+         optional_payload = self._build_payload(config)
+ 
+         # Prepare headers
+         headers: dict[str, str] = {"Client-Platform": "ragflow"}
+         if config.access_token:
+-            if config.base_url.strip().lower().startswith("https://"):
+-                headers["Authorization"] = f"Bearer {config.access_token}"
+-            else:
+-                self.logger.warning("[PaddleOCR] access token not sent: the endpoint is not HTTPS")
++            headers["Authorization"] = f"Bearer {config.access_token}"
+ 
+         jobs_url = f"{config.base_url.rstrip('/')}/api/v2/ocr/jobs"
+-        deadline = time.monotonic() + config.request_timeout
+-
+-        def _remaining() -> float:
++        deadline = time.monotonic() + config.request_timeout if config.request_timeout else float("inf")
++
++        def _remaining():
++            if not config.request_timeout:
++                return (10, None)
+             r = deadline - time.monotonic()
+             if r <= 0:
+                 raise RuntimeError(f"[PaddleOCR] timed out after {config.request_timeout}s")
+@@ -584,6 +674,7 @@
+ 
+             form_data = {
+                 "model": config.algorithm,
++                "renderDpi": str(config.direct_render_dpi),
+                 "optionalPayload": json.dumps(optional_payload),
+             }
+             with open(tmp_file.name, "rb") as f:
+@@ -624,6 +715,15 @@
+         self.logger.info(f"[PaddleOCR] polling job {job_id}")
+ 
+         while True:
++            if callback:
++                try:
++                    callback(None, "")
++                except BaseException:
++                    try:
++                        requests.delete(poll_url, headers=headers, timeout=5)
++                    except requests.RequestException as cancel_error:
++                        self.logger.warning(f"[PaddleOCR] failed to cancel remote job {job_id}: {cancel_error}")
++                    raise
+             if time.monotonic() >= deadline:
+                 raise RuntimeError(f"[PaddleOCR] job {job_id} timed out after {config.request_timeout}s")
+ 
+@@ -646,6 +746,8 @@
+                 if callback:
+                     callback(0.7, "[PaddleOCR] job done, fetching result")
+                 break
++            elif state in {"canceled", "cancelled"}:
++                raise RuntimeError(f"[PaddleOCR] job {job_id} was canceled")
+             elif state == "failed":
+                 error_msg = poll_data.get("data", {}).get("errorMsg", "Unknown error")
+                 self.logger.error(f"[PaddleOCR] job {job_id} failed: {error_msg}")
+@@ -662,21 +764,22 @@
+             raise RuntimeError(f"[PaddleOCR] result URL not found: {poll_data}")
+ 
+         try:
+-            result_resp = requests.get(result_json_url, timeout=_remaining())
++            result_resp = requests.get(result_json_url, timeout=_remaining(), stream=True)
+             result_resp.raise_for_status()
+         except Exception as exc:
+             raise RuntimeError(f"[PaddleOCR] failed to fetch result: {exc}")
+ 
+         # Parse JSONL result
+-        jsonl_lines = result_resp.text.strip().split("\n")
+         jsonl_data = []
+-        for line in jsonl_lines:
+-            line = line.strip()
+-            if line:
+-                try:
++        try:
++            for raw_line in result_resp.iter_lines(decode_unicode=True):
++                line = (raw_line or "").strip()
++                if line:
+                     jsonl_data.append(json.loads(line))
+-                except ValueError as exc:
+-                    raise RuntimeError(f"[PaddleOCR] result JSONL parse error: {exc}")
++        except ValueError as exc:
++            raise RuntimeError(f"[PaddleOCR] result JSONL parse error: {exc}") from exc
++        finally:
++            result_resp.close()
+ 
+         if callback:
+             callback(0.8, "[PaddleOCR] result received")
+@@ -751,13 +854,18 @@
+         return []
+ 
+     def __images__(self, fnm, page_from=0, page_to=MAXIMUM_PAGE_NUMBER, callback=None):
+-        """Generate page images from PDF for cropping."""
++        """Generate page images from PDF for cropping.
++
++        fnm holds only the pages of the current task, so it is indexed from 0
++        while page_from stays the absolute page number the position tags need.
++        """
+         self.page_from = page_from
+         self.page_to = page_to
+         try:
+             with pdfplumber.open(fnm) if isinstance(fnm, (str, PathLike)) else pdfplumber.open(BytesIO(fnm)) as pdf:
+                 self.pdf = pdf
+-                self.page_images = [p.to_image(resolution=72, antialias=True).original for i, p in enumerate(self.pdf.pages[page_from:page_to])]
++                with _PDFIUM_LOCK:
++                    self.page_images = [p.to_image(resolution=72, antialias=True).original for p in self.pdf.pages[: page_to - page_from]]
+         except Exception as e:
+             self.page_images = None
+             self.logger.exception(e)
+--- a/deepdoc/parser/pdf_parser.py
++++ b/deepdoc/parser/pdf_parser.py
+@@ -67,6 +67,11 @@
+ 
+         """
+ 
++        from lig_runtime.model_lifecycle import mark_deepdoc_models
++
++        mark_deepdoc_models()
++        if os.environ.get("LIG_CLIENT_OCR_ONLY", "false").lower() == "true":
++            raise ValueError("이 서버는 개인 PC OCR 전용입니다. 문서를 데이터셋에 업로드하고 '내 PC' 파서를 선택하십시오. 에이전트 임시 첨부의 서버 DeepDOC 실행은 지원하지 않습니다.")
+         self.ocr = OCR()
+         self.parallel_limiter = None
+         if settings.PARALLEL_DEVICES > 1:
+--- a/deepdoc/vision/ocr.py
++++ b/deepdoc/vision/ocr.py
+@@ -22,7 +22,7 @@
+ from huggingface_hub import snapshot_download
+ 
+ from common.file_utils import get_project_base_directory
+-from common.misc_utils import pip_install_torch
++from lig_runtime.gpu_detection import onnx_cuda_available
+ from common import settings
+ from .operators import *  # noqa: F403
+ from . import operators
+@@ -81,16 +81,8 @@
+         raise ValueError("not find model file path {}".format(model_file_path))
+ 
+     def cuda_is_available():
+-        try:
+-            pip_install_torch()
+-            import torch
+-
+-            target_id = 0 if device_id is None else device_id
+-            if torch.cuda.is_available() and torch.cuda.device_count() > target_id:
+-                return True
+-        except Exception:
+-            return False
+-        return False
++        target_id = 0 if device_id is None else device_id
++        return onnx_cuda_available(target_id)
+ 
+     options = ort.SessionOptions()
+     options.enable_cpu_mem_arena = False
+@@ -103,20 +95,21 @@
+     # Shrink GPU memory after execution
+     run_options = ort.RunOptions()
+     if cuda_is_available():
+-        gpu_mem_limit_mb = int(os.environ.get("OCR_GPU_MEM_LIMIT_MB", "2048"))
++        gpu_mem_limit_mb = int(os.environ.get("OCR_GPU_MEM_LIMIT_MB", "0"))
+         arena_strategy = os.environ.get("OCR_ARENA_EXTEND_STRATEGY", "kNextPowerOfTwo")
+         provider_device_id = 0 if device_id is None else device_id
+         cuda_provider_options = {
+-            "device_id": provider_device_id,  # Use specific GPU
+-            "gpu_mem_limit": max(gpu_mem_limit_mb, 0) * 1024 * 1024,
+-            "arena_extend_strategy": arena_strategy,  # gpu memory allocation strategy
++            "device_id": provider_device_id,
++            "arena_extend_strategy": arena_strategy,
+         }
++        if gpu_mem_limit_mb > 0:
++            cuda_provider_options["gpu_mem_limit"] = gpu_mem_limit_mb * 1024 * 1024
+         sess = ort.InferenceSession(model_file_path, options=options, providers=["CUDAExecutionProvider"], provider_options=[cuda_provider_options])
+         # Explicit arena shrinkage for GPU to release VRAM back to the system after each run
+         if os.environ.get("OCR_GPUMEM_ARENA_SHRINKAGE") == "1":
+             run_options.add_run_config_entry("memory.enable_memory_arena_shrinkage", f"gpu:{provider_device_id}")
+             logging.info(f"load_model {model_file_path} enabled GPU memory arena shrinkage on device {provider_device_id}")
+-        logging.info(f"load_model {model_file_path} uses GPU (device {provider_device_id}, gpu_mem_limit={cuda_provider_options['gpu_mem_limit']}, arena_strategy={arena_strategy})")
++        logging.info(f"load_model {model_file_path} uses GPU (device {provider_device_id}, gpu_mem_limit={cuda_provider_options.get('gpu_mem_limit', 'unlimited')}, arena_strategy={arena_strategy})")
+     else:
+         sess = ort.InferenceSession(model_file_path, options=options, providers=["CPUExecutionProvider"])
+         run_options.add_run_config_entry("memory.enable_memory_arena_shrinkage", "cpu")
+--- a/mcp/server/server.py
++++ b/mcp/server/server.py
+@@ -15,6 +15,7 @@
+ #
+ 
+ import json
++import hashlib
+ import logging
+ import random
+ import time
+@@ -353,7 +354,8 @@
+ 
+         try:
+             for dataset_id in dataset_ids:
+-                dataset_meta = None if force_refresh else self._get_cached_dataset_metadata(dataset_id)
++                cache_key = hashlib.sha256(api_key.encode()).hexdigest() + ":" + dataset_id
++                dataset_meta = None if force_refresh else self._get_cached_dataset_metadata(cache_key)
+                 if not dataset_meta:
+                     # First get dataset info for name
+                     dataset_res = await self._get("/datasets", {"id": dataset_id, "page_size": 1}, api_key=api_key)
+@@ -362,11 +364,11 @@
+                         if dataset_data.get("code") == 0 and dataset_data.get("data"):
+                             dataset_info = dataset_data["data"][0]
+                             dataset_meta = {"name": dataset_info.get("name", "Unknown"), "description": dataset_info.get("description", "")}
+-                            self._set_cached_dataset_metadata(dataset_id, dataset_meta)
++                            self._set_cached_dataset_metadata(cache_key, dataset_meta)
+                 if dataset_meta:
+                     dataset_cache[dataset_id] = dataset_meta
+ 
+-                docs = None if force_refresh else self._get_cached_document_metadata_by_dataset(dataset_id)
++                docs = None if force_refresh else self._get_cached_document_metadata_by_dataset(cache_key)
+                 if docs is None:
+                     page = 1
+                     page_size = 30
+@@ -413,7 +415,7 @@
+                             break
+                         page += 1
+                     if pagination_succeeded:
+-                        self._set_cached_document_metadata_by_dataset(dataset_id, doc_id_meta_list)
++                        self._set_cached_document_metadata_by_dataset(cache_key, doc_id_meta_list)
+                     else:
+                         docs = {}
+                 if docs:
+--- a/rag/app/email.py
++++ b/rag/app/email.py
+@@ -39,10 +39,12 @@
+     Only eml is supported
+     """
+     eng = lang.lower() == "english"  # is_english(cks)
+-    parser_config = kwargs.get(
+-        "parser_config",
+-        {"chunk_token_num": 512, "delimiter": DEFAULT_DELIMITER, "layout_recognize": "DeepDOC"},
+-    )
++    parser_config = {
++        "chunk_token_num": 512,
++        "delimiter": DEFAULT_DELIMITER,
++        "layout_recognize": "DeepDOC",
++        **(kwargs.get("parser_config") or {}),
++    }
+     doc = {
+         "docnm_kwd": filename,
+         "title_tks": rag_tokenizer.tokenize(re.sub(r"\.[a-zA-Z]+$", "", filename)),
+--- a/rag/app/naive.py
++++ b/rag/app/naive.py
+@@ -51,6 +51,7 @@
+ from common.float_utils import normalize_overlapped_percent
+ from common.parser_config_utils import has_mineru_options, normalize_layout_recognizer
+ from common.text_utils import normalize_arabic_presentation_forms
++from lig_runtime.client_ocr import parse_on_device
+ from rag.nlp import (
+     concat_img,
+     DEFAULT_DELIMITER,
+@@ -167,6 +168,28 @@
+ def by_deepdoc(filename, binary=None, from_page=0, to_page=MAXIMUM_PAGE_NUMBER, lang="Chinese", callback=None, pdf_cls=None, **kwargs):
+     pdf_parser = pdf_cls() if pdf_cls else Pdf()
+     sections, tables = pdf_parser(filename if binary is None else binary, from_page=from_page, to_page=to_page, callback=callback)
++
++    if not sections and not tables:
++        if callback:
++            callback(0.3, "[DeepDoc] no OCR sections found; trying embedded PDF text.")
++        fallback_kwargs = dict(kwargs)
++        fallback_kwargs.pop("layout_recognizer", None)
++        try:
++            plain_sections, plain_tables, plain_parser = by_plaintext(
++                filename=filename,
++                binary=binary,
++                from_page=from_page,
++                to_page=to_page,
++                callback=callback,
++                layout_recognizer="Plain Text",
++                **fallback_kwargs,
++            )
++            if plain_sections or plain_tables:
++                if callback:
++                    callback(0.4, "[DeepDoc] fallback succeeded with embedded PDF text.")
++                return plain_sections, plain_tables, plain_parser
++        except Exception as exc:
++            logging.warning("Embedded PDF text fallback after DeepDoc failed: %s", exc)
+ 
+     tables = vision_figure_parser_pdf_wrapper(
+         tbls=tables,
+@@ -390,11 +413,58 @@
+     tenant_id: str | None = None,
+     **kwargs,
+ ):
++    def fallback(reason: str):
++        logging.warning("PaddleOCR could not build PDF sections; continuing with fallback parsers: %s", reason)
++        if callback:
++            callback(0.15, f"[PaddleOCR] {reason}; trying embedded PDF text.")
++
++        fallback_kwargs = dict(kwargs)
++        fallback_kwargs.pop("layout_recognizer", None)
++        fallback_kwargs.pop("parse_method", None)
++        fallback_kwargs.pop("paddleocr_llm_name", None)
++
++        try:
++            sections, tables, parser = by_plaintext(
++                filename=filename,
++                binary=binary,
++                from_page=from_page,
++                to_page=to_page,
++                callback=callback,
++                layout_recognizer="Plain Text",
++                **fallback_kwargs,
++            )
++            if sections or tables:
++                if callback:
++                    callback(0.3, "[PaddleOCR] fallback succeeded with embedded PDF text.")
++                return sections, tables, parser
++        except Exception as exc:
++            logging.warning("Embedded PDF text fallback failed: %s", exc)
++
++        if callback:
++            callback(0.3, "[PaddleOCR] no embedded text found; continuing with DeepDoc.")
++        try:
++            return by_deepdoc(
++                filename=filename,
++                binary=binary,
++                from_page=from_page,
++                to_page=to_page,
++                lang=lang,
++                callback=callback,
++                pdf_cls=pdf_cls,
++                **fallback_kwargs,
++            )
++        except Exception as exc:
++            logging.warning("DeepDoc fallback after PaddleOCR failed: %s", exc)
++            if callback:
++                callback(0.4, f"[PaddleOCR] all PDF parsers returned no content: {exc}")
++            return [], [], None
++
++    explicit_paddleocr_model = bool(paddleocr_llm_name)
+     pdf_parser = None
+     if tenant_id:
+         if not paddleocr_llm_name:
+             try:
+-                paddleocr_llm_name = get_first_provider_model_name(tenant_id, "PaddleOCR", LLMType.OCR) or ensure_paddleocr_from_env(tenant_id)
++                paddleocr_llm_name = ensure_paddleocr_from_env(tenant_id) or get_first_provider_model_name(tenant_id, "PaddleOCR", LLMType.OCR)
+             except Exception as e:  # best-effort fallback
+                 logging.warning(f"fallback to env paddleocr: {e}")
+ 
+@@ -407,18 +477,23 @@
+                     filepath=filename,
+                     binary=binary,
+                     callback=callback,
++                    from_page=from_page,
++                    to_page=to_page,
+                     parse_method=parse_method,
+                     **kwargs,
+                 )
+-                return sections, tables, pdf_parser
++                if sections or tables:
++                    return sections, tables, pdf_parser
++                return fallback("the OCR result contained no text sections")
+             except Exception as e:
+                 logging.error(f"Failed to parse pdf via LLMBundle PaddleOCR ({paddleocr_llm_name}): {e}")
+-
+-        return None, None, None
+-
+-    if callback:
+-        callback(-1, "PaddleOCR not found.")
+-    return None, None, None
++                if explicit_paddleocr_model:
++                    raise RuntimeError(f"Configured PaddleOCR model {paddleocr_llm_name!r} is unavailable: {e}") from e
++                return fallback(f"request failed: {e}")
++
++        return fallback("no PaddleOCR model is configured")
++
++    return fallback("tenant information is unavailable")
+ 
+ 
+ def by_somark(
+@@ -548,6 +623,8 @@
+ 
+ 
+ PARSERS = {
++    "client-paddleocr-vl": parse_on_device,
++    "client-deepdoc": parse_on_device,
+     "deepdoc": by_deepdoc,
+     "mineru": by_mineru,
+     "monkeyocrv2": by_monkeyocrv2,
+@@ -1110,6 +1187,9 @@
+ 
+         # Recursively chunk each embedded file and collect results
+         for embed_filename, embed_bytes in embeds:
++            if not re.search(r"\.(docx|pdf|csv|xlsx?|txt|py|js|java|c|cpp|h|php|go|ts|sh|cs|kt|sql|md|markdown|mdx|json|html?|doc|pptx?)$", embed_filename, re.IGNORECASE):
++                logging.debug("Skipping unsupported embedded stream: %s", embed_filename)
++                continue
+             try:
+                 sub_res = chunk(embed_filename, binary=embed_bytes, lang=lang, callback=callback, is_root=False, **kwargs) or []
+                 embed_res.extend(sub_res)
+--- a/rag/app/picture.py
++++ b/rag/app/picture.py
+@@ -84,15 +84,18 @@
+         )
+ 
+         # Try PaddleOCR if configured as layout_recognize
++        paddleocr_selected = _is_paddleocr_selected(parser_config)
+         txt = _try_paddleocr_image(filename, binary, tenant_id, parser_config, callback)
+ 
+-        if not txt:
++        if not txt and not paddleocr_selected:
+             # Fallback to local deepdoc OCR
+-            bxs = _get_ocr()(np.array(img))
+-            txt = "\n".join([t[0] for _, t in bxs if t[0]])
+-
+-        txt = txt.strip()
+-        callback(0.4, "Finish OCR: (%s ...)" % txt[:12])
++            txt = _try_local_ocr_text(img)
++
++        if txt:
++            ocr_engine = "PaddleOCR" if paddleocr_selected else "local DeepDoc OCR"
++            callback(0.4, f"Finish {ocr_engine}: ({txt[:12]} ...)")
++        elif paddleocr_selected:
++            callback(0.4, "PaddleOCR produced no text; continuing with the CV LLM fallback.")
+         if (eng and len(txt.split()) > 32) or len(txt) > 32:
+             tokenize(doc, txt, eng, language=lang)
+             callback(0.8, "OCR results is too long to use CV LLM.")
+@@ -111,14 +114,36 @@
+             tokenize(doc, txt, eng, language=lang)
+             return attach_media_context([doc], 0, image_ctx)
+         except Exception as e:
++            logging.warning("CV LLM image description failed; preserving OCR fallback: %s", e)
++            if not txt and paddleocr_selected:
++                callback(0.6, "CV LLM fallback unavailable; continuing with local DeepDoc OCR.")
++                txt = _try_local_ocr_text(img)
+             if txt:
+-                logging.warning(f"CV LLM unavailable, indexing OCR text instead: {e}")
+-                callback(msg=f"[WARN] CV LLM unavailable ({e}), indexing OCR text only.")
++                callback(0.8, f"Using OCR text after CV LLM fallback: ({txt[:12]} ...)")
+                 tokenize(doc, txt, eng, language=lang)
+-                return attach_media_context([doc], 0, image_ctx)
+-            callback(prog=-1, msg=str(e))
++            else:
++                callback(0.8, "No OCR text was recognized; creating an image chunk using its file name.")
++                tokenize(doc, filename, eng, language=lang)
++            return attach_media_context([doc], 0, image_ctx)
+ 
+     return []
++
++
++def _try_local_ocr_text(image):
++    try:
++        boxes = ocr(np.array(image))
++        return "\n".join([text[0] for _, text in boxes if text[0]])
++    except Exception:
++        logging.exception("Local DeepDoc image OCR failed; continuing with fallback processing")
++        return ""
++
++
++def _is_paddleocr_selected(parser_config):
++    layout_recognize = parser_config.get("layout_recognize", "")
++    if not layout_recognize:
++        return False
++    layout_recognizer, _ = normalize_layout_recognizer(layout_recognize)
++    return layout_recognizer == "PaddleOCR"
+ 
+ 
+ def _try_paddleocr_image(filename, binary, tenant_id, parser_config, callback):
+@@ -139,9 +164,10 @@
+     try:
+         paddleocr_llm_name = parser_model_name
+         if not paddleocr_llm_name:
+-            paddleocr_llm_name = get_first_provider_model_name(tenant_id, "PaddleOCR", LLMType.OCR) or ensure_paddleocr_from_env(tenant_id)
++            paddleocr_llm_name = ensure_paddleocr_from_env(tenant_id) or get_first_provider_model_name(tenant_id, "PaddleOCR", LLMType.OCR)
+ 
+         if not paddleocr_llm_name:
++            callback(0.2, "PaddleOCR is selected but no model is configured; continuing with fallback processing.")
+             return ""
+ 
+         ocr_model_config = resolve_model_config(tenant_id, LLMType.OCR, paddleocr_llm_name)
+@@ -149,7 +175,8 @@
+         pdf_parser = ocr_model.mdl
+ 
+         if not hasattr(pdf_parser, "parse_image"):
+-            logging.warning("[PaddleOCR] parse_image not available, falling back to local OCR")
++            logging.warning("[PaddleOCR] parse_image is unavailable; continuing with fallback processing")
++            callback(0.2, "PaddleOCR image parsing is unavailable; continuing with fallback processing.")
+             return ""
+ 
+         callback(0.2, "Using PaddleOCR to parse image...")
+@@ -162,7 +189,9 @@
+             logging.info(f"[PaddleOCR] image parsed successfully: {len(txt)} chars")
+             return txt
+     except Exception as e:
+-        logging.warning(f"[PaddleOCR] image parsing failed, falling back to local OCR: {e}")
++        logging.exception("[PaddleOCR] image parsing failed")
++        callback(0.2, f"PaddleOCR failed; continuing with fallback processing: {e}")
++        return ""
+ 
+     return ""
+ 
+--- a/rag/flow/parser/parser.py
++++ b/rag/flow/parser/parser.py
+@@ -665,7 +665,7 @@
+                 if not tenant_id:
+                     return None
+ 
+-                return get_first_provider_model_name(tenant_id, "PaddleOCR", LLMType.OCR) or ensure_paddleocr_from_env(tenant_id)
++                return ensure_paddleocr_from_env(tenant_id) or get_first_provider_model_name(tenant_id, "PaddleOCR", LLMType.OCR)
+ 
+             parser_model_name = resolve_paddleocr_llm_name()
+             if not parser_model_name:
+@@ -1432,12 +1432,18 @@
+         if self._canvas._doc_id:
+             b, n = File2DocumentService.get_storage_address(doc_id=self._canvas._doc_id)
+             blob = settings.STORAGE_IMPL.get(b, n)
++            from api.db.services.document_service import DocumentService
++            from lig_runtime.document_password import prepare_document_for_parsing
++
++            found, document = DocumentService.get_by_id(self._canvas._doc_id)
++            if found:
++                name, blob, _ = prepare_document_for_parsing(name, blob, document.parser_config)
+         else:
+             blob = FileService.get_blob(from_upstream.file["created_by"], from_upstream.file["id"])
+ 
+         done = False
+         for p_type, conf in self._param.setups.items():
+-            if from_upstream.name.split(".")[-1].lower() not in conf.get("suffix", []):
++            if name.split(".")[-1].lower() not in conf.get("suffix", []):
+                 continue
+             call_kwargs = dict(kwargs)
+             call_kwargs.pop("name", None)
+--- a/rag/flow/parser/pdf_chunk_metadata.py
++++ b/rag/flow/parser/pdf_chunk_metadata.py
+@@ -191,7 +191,14 @@
+ 
+     if canvas._doc_id:
+         bucket, name = File2DocumentService.get_storage_address(doc_id=canvas._doc_id)
+-        return settings.STORAGE_IMPL.get(bucket, name)
++        blob = settings.STORAGE_IMPL.get(bucket, name)
++        from api.db.services.document_service import DocumentService
++        from lig_runtime.document_password import prepare_document_for_parsing
++
++        found, document = DocumentService.get_by_id(canvas._doc_id)
++        if found:
++            _, blob, _ = prepare_document_for_parsing(document.name, blob, document.parser_config)
++        return blob
+     if from_upstream.file:
+         return FileService.get_blob(from_upstream.file["created_by"], from_upstream.file["id"])
+     return None
+--- a/rag/llm/embedding_model.py
++++ b/rag/llm/embedding_model.py
+@@ -16,6 +16,7 @@
+ import json
+ import os
+ import threading
++import time
+ from abc import ABC
+ from contextlib import contextmanager
+ from urllib.parse import urljoin, urlparse
+@@ -944,6 +945,30 @@
+         self.client = OpenAI(api_key=key, base_url=base_url)
+         self.model_name = model_name.split("___")[0]
+ 
++    def _call(self, batch):
++        res = self.client.embeddings.create(input=batch, model=self.model_name, encoding_format="float")
++        ordered = _sorted_by_index(res.data)
++        if len(ordered) != len(batch) or [row.index for row in ordered] != list(range(len(batch))):
++            raise EmbeddingError("Embedding response count/index mismatch")
++        vectors = [row.embedding for row in ordered]
++        if self.model_name == "/home/work/AILAB/EmbeddingModels/Qwen3-Embedding-8B" and any(len(v) != 4096 for v in vectors):
++            raise EmbeddingError("Company Qwen3 embedding must return 4096 dimensions")
++        return vectors, total_token_count_from_response(res)
++
++    def encode(self, texts: list):
++        # Compatible endpoints own their input limits; do not impose OpenAI's 8191-token limit.
++        batch_size = max(1, int(os.environ.get("EMBEDDING_BATCH_SIZE", "8")))
++        return self._batched_encode(texts, self._call, batch_size=batch_size)
++
++    def encode_queries(self, text):
++        if self.model_name == "/home/work/AILAB/EmbeddingModels/Qwen3-Embedding-8B":
++            instruction = os.environ.get("LIG_QWEN_QUERY_INSTRUCTION", "Retrieve internal document passages relevant to the user's question.").strip()
++            prefix = f"Instruct: {instruction}\nQuery:"
++            if instruction and not text.startswith(prefix):
++                text = prefix + text
++        vectors, tokens = self._batched_encode([text], self._call, batch_size=1)
++        return vectors[0], tokens
++
+ 
+ class MWSEmbed(OpenAIEmbed):
+     """MWS embedding adapter with the exact documented request body."""
+@@ -1228,15 +1253,47 @@
+         self.key = key
+         self.model_name = model_name.split("___")[0]
+         self.base_url = base_url or "http://127.0.0.1:8080"
+-
+-    def encode(self, texts: list):
+-        response = requests.post(f"{self.base_url}/embed", json={"inputs": texts}, headers={"Content-Type": "application/json"}, timeout=30)
++        self.fail_fast = False
++
++    def _request(self, payload, max_retries=None):
++        if max_retries is None:
++            max_retries = max(0, int(os.environ.get("HUGGINGFACE_EMBEDDING_MAX_RETRIES", "0")))
++        attempt = 0
++        while True:
++            try:
++                response = requests.post(
++                    f"{self.base_url}/embed",
++                    json=payload,
++                    headers={"Content-Type": "application/json"},
++                    timeout=float(os.environ.get("HUGGINGFACE_EMBEDDING_TIMEOUT_SECONDS", "300")),
++                )
++                if response.status_code not in (408, 429) and response.status_code < 500:
++                    return response
++                if self.fail_fast:
++                    return response
++                detail = f"HTTP {response.status_code}"
++                if max_retries and attempt >= max_retries:
++                    return response
++            except requests.RequestException as error:
++                if self.fail_fast:
++                    raise ModelException("Embedding transition endpoint is unavailable", retryable=True) from error
++                detail = str(error)
++                if max_retries and attempt >= max_retries:
++                    raise ModelException(f"Embedding service unavailable after retries: {error}", retryable=True) from error
++            attempt += 1
++            delay = min(30, 2 ** min(attempt - 1, 5))
++            logger.warning("Embedding service unavailable (%s); retrying in %ss", detail, delay)
++            time.sleep(delay)
++
++    def encode(self, texts: list):
++        response = self._request({"inputs": texts})
+         _raise_model_exception_if_failed(response)
+         # TEI auto-truncates oversized inputs, so no client-side truncation is needed.
+         return np.array(response.json()), sum([num_tokens_from_string(text) for text in texts])
+ 
+     def encode_queries(self, text: str):
+-        response = requests.post(f"{self.base_url}/embed", json={"inputs": text}, headers={"Content-Type": "application/json"}, timeout=30)
++        query_retries = max(0, int(os.environ.get("HUGGINGFACE_EMBEDDING_QUERY_MAX_RETRIES", "3")))
++        response = self._request({"inputs": text}, query_retries)
+         _raise_model_exception_if_failed(response)
+         return np.array(response.json()[0]), num_tokens_from_string(text)
+ 
+--- a/rag/llm/ocr_model.py
++++ b/rag/llm/ocr_model.py
+@@ -104,7 +104,9 @@
+     def __init__(self, key: str | dict, model_name: str, **kwargs):
+         Base.__init__(self, key, model_name, **kwargs)
+         raw_config = {}
+-        if key:
++        if isinstance(key, dict):
++            raw_config = key
++        elif key:
+             try:
+                 raw_config = json.loads(key)
+             except Exception:
+@@ -118,11 +120,17 @@
+ 
+         def _resolve_config(key: str, env_key: str, default=""):
+             # lower-case keys (UI), upper-case PADDLEOCR_* (env auto-provision), env vars
+-            return config.get(key, config.get(env_key, os.environ.get(env_key, default)))
+-
+-        self.paddleocr_base_url = _resolve_config("paddleocr_base_url", "PADDLEOCR_BASE_URL", "") or _resolve_config("paddleocr_api_url", "PADDLEOCR_API_URL", "")
++            from lig_runtime.ocr_config import resolve
++            return resolve(config, key, env_key, default=default)
++
++        from lig_runtime.ocr_config import access_token, resolve
++        self.paddleocr_base_url = resolve(config, "paddleocr_base_url", "paddleocr_api_url", "PADDLEOCR_BASE_URL", "PADDLEOCR_API_URL", default="")
+         self.paddleocr_algorithm = _resolve_config("paddleocr_algorithm", "PADDLEOCR_ALGORITHM", "PaddleOCR-VL")
+-        self.paddleocr_access_token = _resolve_config("paddleocr_access_token", "PADDLEOCR_ACCESS_TOKEN", None)
++        self.paddleocr_access_token = access_token(config)
++        self.paddleocr_api_mode = _resolve_config("paddleocr_api_mode", "PADDLEOCR_API_MODE", "auto")
++        self.paddleocr_direct_workers = int(_resolve_config("paddleocr_direct_workers", "PADDLEOCR_DIRECT_WORKERS", 2))
++        self.paddleocr_direct_render_dpi = int(_resolve_config("paddleocr_direct_render_dpi", "PADDLEOCR_DIRECT_RENDER_DPI", 144))
++        self.paddleocr_request_timeout = int(_resolve_config("paddleocr_request_timeout", "PADDLEOCR_REQUEST_TIMEOUT", 0))
+ 
+         # Redact sensitive config keys before logging
+         redacted_config = {}
+@@ -138,12 +146,56 @@
+             base_url=self.paddleocr_base_url or None,
+             access_token=self.paddleocr_access_token,
+             algorithm=self.paddleocr_algorithm,
++            api_mode=self.paddleocr_api_mode,
++            direct_workers=self.paddleocr_direct_workers,
++            direct_render_dpi=self.paddleocr_direct_render_dpi,
++            request_timeout=self.paddleocr_request_timeout,
+         )
+ 
+     def check_available(self) -> tuple[bool, str]:
+         return self.check_installation()
+ 
++    def verify_connection(self) -> tuple[bool, str]:
++        ok, reason = self.check_installation()
++        if not ok or self.paddleocr_api_mode != "company-image":
++            return ok, reason
++        from io import BytesIO
++        from PIL import Image, ImageDraw, ImageFont
++        image = Image.new("RGB", (640, 160), "white")
++        try:
++            ImageDraw.Draw(image).text((20, 50), "OCR TEST 12345", font=ImageFont.load_default(size=36), fill="black")
++            binary = BytesIO()
++            image.save(binary, format="JPEG")
++        finally:
++            image.close()
++        # Verification is finite even when document OCR deliberately waits forever.
++        budget = int(os.environ.get("LLM_VERIFY_TIMEOUT_SECONDS", "180")) or 180
++        text = PaddleOCRParser.parse_image(self, "synthetic-verification.jpg", binary=binary.getvalue(), request_timeout=max(1, budget - 10))
++        return bool(text.strip()), "Company OCR returned no text" if not text.strip() else ""
++
++    def _apply_dataset_overrides(self, kwargs: dict) -> dict:
++        # Dataset settings are stored with paddleocr_* names, while the
++        # parser accepts generic names. Translate them for every task so
++        # all executor containers consume the shared DB value.
++        resolved = dict(kwargs)
++        for source, target in {
++            "paddleocr_api_url": "base_url",
++            "paddleocr_base_url": "base_url",
++            "paddleocr_access_token": "access_token",
++            "paddleocr_algorithm": "algorithm",
++            "paddleocr_api_mode": "api_mode",
++            "paddleocr_direct_workers": "direct_workers",
++            "paddleocr_direct_render_dpi": "direct_render_dpi",
++            "paddleocr_request_timeout": "request_timeout",
++        }.items():
++            if source in resolved and resolved[source] not in (None, ""):
++                resolved[target] = resolved.pop(source)
++        if "base_url" in resolved and resolved["base_url"].rstrip("/") != self.base_url.rstrip("/") and "access_token" not in resolved:
++            resolved["access_token"] = ""
++        return resolved
++
+     def parse_pdf(self, filepath: str, binary=None, callback=None, parse_method: str = "raw", **kwargs):
++        kwargs = self._apply_dataset_overrides(kwargs)
+         ok, reason = self.check_available()
+         if not ok:
+             raise RuntimeError(f"PaddleOCR server not accessible: {reason}")
+@@ -152,6 +204,7 @@
+         return sections, tables
+ 
+     def parse_image(self, filepath: str, binary=None, callback=None, **kwargs) -> str:
++        kwargs = self._apply_dataset_overrides(kwargs)
+         ok, reason = self.check_available()
+         if not ok:
+             raise RuntimeError(f"PaddleOCR server not accessible: {reason}")
+--- a/rag/nlp/search.py
++++ b/rag/nlp/search.py
+@@ -31,6 +31,7 @@
+ from common import settings
+ 
+ from common.misc_utils import thread_pool_exec
++from lig_runtime.index_generation import pin_search_generation
+ 
+ 
+ def build_fusion_expr(topn: int, vector_similarity_weight: float = 0.3) -> FusionExpr:
+@@ -175,6 +176,7 @@
+             condition["must_not"] = req["must_not"]
+         return condition
+ 
++    @pin_search_generation
+     async def search(self, req, idx_names: str | list[str], kb_ids: list[str], emb_mdl=None, highlight: bool | list | None = None, rank_feature: dict | None = None, min_match: bool = True):
+         if highlight is None:
+             highlight = False
+@@ -590,6 +592,7 @@
+     def hybrid_similarity(self, ans_embd, ins_embd, ans, inst):
+         return self.qryr.hybrid_similarity(ans_embd, ins_embd, rag_tokenizer.tokenize(ans).split(), rag_tokenizer.tokenize(inst).split())
+ 
++    @pin_search_generation
+     async def retrieval(
+         self,
+         question,
+--- a/rag/svr/task_executor.py
++++ b/rag/svr/task_executor.py
+@@ -13,6 +13,8 @@
+ #  See the License for the specific language governing permissions and
+ #  limitations under the License.
+ import argparse
++from lig_runtime.client_ocr import ClientOcrPending
++from pathlib import Path
+ import time
+ 
+ from rag.svr.task_executor_refactor.task_manager import TaskManager
+@@ -97,7 +99,7 @@
+     kg_limiter,
+ )
+ from common import settings
+-from common.constants import PAGERANK_FLD, TAG_FLD, SVR_CONSUMER_GROUP_NAME
++from common.constants import PAGERANK_FLD, TAG_FLD, SVR_CONSUMER_GROUP_NAME, TaskStatus
+ from common.llm_request_context import normalize_llm_user_id, reset_llm_request_context, set_llm_request_context
+ from rag.utils.table_es_metadata import (
+     aggregate_table_doc_metadata,
+@@ -200,6 +202,14 @@
+ # finish before cancelling them, so a single hung task cannot block the exit.
+ RECYCLE_SHUTDOWN_TIMEOUT = float(os.environ.get("RECYCLE_SHUTDOWN_TIMEOUT", "300"))
+ _completed_task_count = 0
++TASK_LEASE_SECONDS = int(os.environ.get("TASK_LEASE_SECONDS", "180"))
++TASK_LEASE_REFRESH_SECONDS = max(5, min(60, TASK_LEASE_SECONDS // 3))
++TASK_CANCEL_GRACE_SECONDS = max(1.0, float(os.environ.get("TASK_CANCEL_GRACE_SECONDS", "5")))
++TASK_CANCEL_POLL_SECONDS = max(0.25, float(os.environ.get("TASK_CANCEL_POLL_SECONDS", "1")))
++TASK_PENDING_CLAIM_IDLE_SECONDS = max(
++    float(WORKER_HEARTBEAT_TIMEOUT) * 2,
++    float(os.environ.get("TASK_PENDING_CLAIM_IDLE_SECONDS", "300")),
++)
+ stop_event = threading.Event()
+ 
+ 
+@@ -257,21 +267,47 @@
+         try:
+             redis_msg = next(UNACKED_ITERATOR)
+         except StopIteration:
++            redis_msg = REDIS_CONN.claim_stale_message(
++                svr_queue_names,
++                SVR_CONSUMER_GROUP_NAME,
++                CONSUMER_NAME,
++                int(TASK_PENDING_CLAIM_IDLE_SECONDS * 1000),
++            )
+             for svr_queue_name in svr_queue_names:
++                if redis_msg:
++                    break
+                 redis_msg = REDIS_CONN.queue_consumer(svr_queue_name, SVR_CONSUMER_GROUP_NAME, CONSUMER_NAME)
+                 if redis_msg:
+                     break
+     except Exception as e:
+         logging.exception(f"collect got exception: {e}")
+-        return None, None
++        return None, None, None
+ 
+     if not redis_msg:
+-        return None, None
++        return None, None, None
+     msg = redis_msg.get_message()
+     if not msg:
+         logging.error(f"collect got empty message of {redis_msg.get_msg_id()}")
+         redis_msg.ack()
+-        return None, None
++        return None, None, None
++
++    if has_canceled(msg["id"]):
++        DONE_TASKS += 1
++        logging.info("Acknowledging canceled pending task %s before lease acquisition", msg["id"])
++        redis_msg.ack()
++        return redis_msg, None, None
++
++    task_lease = RedisDistributedLock(
++        f"task_lease:{msg['id']}", timeout=TASK_LEASE_SECONDS, blocking_timeout=0
++    )
++    try:
++        lease_acquired = task_lease.acquire()
++    except Exception:
++        logging.exception("Failed to acquire task lease for %s", msg['id'])
++        lease_acquired = False
++    if not lease_acquired:
++        logging.info("Task %s is already running; leaving the message pending", msg['id'])
++        return redis_msg, None, None
+ 
+     canceled = False
+     if msg.get("doc_id", "") in [GRAPH_RAPTOR_FAKE_DOC_ID, CANVAS_DEBUG_DOC_ID]:
+@@ -291,10 +327,12 @@
+         canceled = has_canceled(task["id"])
+     if not task or canceled:
+         state = "is unknown" if not task else "has been cancelled"
+-        FAILED_TASKS += 1
++        if canceled:
++            DONE_TASKS += 1
+         logging.warning(f"collect task {msg['id']} {state}")
+         redis_msg.ack()
+-        return None, None
++        task_lease.release()
++        return redis_msg, None, None
+ 
+     task_type = msg.get("task_type", "")
+     task["task_type"] = task_type
+@@ -319,7 +357,10 @@
+     # task so handle_task can install LLM request context for embedding calls.
+     if msg.get("user_id"):
+         task["user_id"] = msg["user_id"]
+-    return redis_msg, task
++    from lig_runtime.task_snapshot import apply_snapshot
++
++    apply_snapshot(task, msg.get("lig_config_snapshot"))
++    return redis_msg, task, task_lease
+ 
+ 
+ async def get_storage_binary(bucket, name):
+@@ -329,10 +370,10 @@
+ @timed_with_recording
+ @timeout(60 * 80, 1)
+ async def build_chunks(task, progress_callback, on_chunking_start=None):
+-    if task["size"] > settings.DOC_MAXIMUM_SIZE:
+-        set_progress(task["id"], prog=-1, msg="File size exceeds( <= %dMb )" % (int(settings.DOC_MAXIMUM_SIZE / 1024 / 1024)))
++    document_max_bytes = int(os.environ.get("LIG_DOCUMENT_MAX_BYTES", "0"))
++    if document_max_bytes > 0 and task["size"] > document_max_bytes:
+         get_recording_context().record("file_size_exceeded", True)
+-        return []
++        raise ValueError("File size exceeds configured LIG_DOCUMENT_MAX_BYTES (%dMb)" % (int(document_max_bytes / 1024 / 1024)))
+     get_recording_context().record("file_size_exceeded", False)
+     get_recording_context().record("parser_id", task["parser_id"])
+ 
+@@ -366,7 +407,19 @@
+             f"roles_keys={list((parser_config_for_chunk.get('table_column_roles') or {}).keys())}"
+         )
+ 
++    from lig_runtime.document_password import DocumentPasswordError, prepare_document_for_parsing
++
++    try:
++        parser_filename, binary, parser_config_for_chunk = prepare_document_for_parsing(
++            task["name"], binary, parser_config_for_chunk
++        )
++    except DocumentPasswordError as exc:
++        progress_callback(-1, str(exc))
++        raise
++
+     # Record chunk configuration for comparison
++    from lig_runtime.client_ocr import run_document_chunker
++
+     from common.float_utils import normalize_overlapped_percent
+ 
+     chunk_config = {
+@@ -389,8 +442,11 @@
+                 on_chunking_start(timer() - chunking_wait_started_at)
+             task_language = task.get("language") or "Chinese"
+             cks = await thread_pool_exec(
++                run_document_chunker,
+                 chunker.chunk,
+-                task["name"],
++                parser_filename,
++                document_id=task["doc_id"],
++                task_id=task["id"],
+                 binary=binary,
+                 from_page=task["from_page"],
+                 to_page=task["to_page"],
+@@ -401,7 +457,7 @@
+                 tenant_id=task["tenant_id"],
+             )
+         logging.info("Chunking({}) {}/{} done".format(timer() - st, task["location"], task["name"]))
+-    except TaskCanceledException:
++    except (TaskCanceledException, ClientOcrPending):
+         raise
+     except Exception as e:
+         progress_callback(-1, "Internal server error while chunking: %s" % str(e).replace("'", ""))
+@@ -762,7 +818,7 @@
+         tts = np.tile(vts[0], (len(cnts), 1))
+         tk_count += c
+ 
+-    @timeout(60)
++    @timeout(float(os.environ.get("HUGGINGFACE_EMBEDDING_TIMEOUT_SECONDS", "300")))
+     def batch_encode(txts):
+         nonlocal mdl
+         return mdl.encode([truncate(c, mdl.max_length - 10) for c in txts])
+@@ -773,7 +829,7 @@
+             vts, c = await thread_pool_exec(batch_encode, cnts[i : i + settings.EMBEDDING_BATCH_SIZE])
+         cnts_batches.append(vts)
+         tk_count += c
+-        callback(prog=0.7 + 0.2 * (i + 1) / len(cnts), msg="")
++        callback(prog=0.7 + 0.2 * min(i + settings.EMBEDDING_BATCH_SIZE, len(cnts)) / len(cnts), msg="")
+     cnts = np.vstack(cnts_batches) if cnts_batches else np.array([])
+     filename_embd_weight = parser_config.get("filename_embd_weight", 0.1)  # due to the db support none value
+     if filename_embd_weight is None:
+@@ -880,7 +936,7 @@
+                 embd_model_config = resolve_model_config(task["tenant_id"], LLMType.EMBEDDING, embedding_id)
+             embedding_model = LLMBundle(task["tenant_id"], embd_model_config)
+ 
+-            @timeout(60)
++            @timeout(float(os.environ.get("HUGGINGFACE_EMBEDDING_TIMEOUT_SECONDS", "300")))
+             def batch_encode(txts):
+                 nonlocal embedding_model
+                 return embedding_model.encode([truncate(c, embedding_model.max_length - 10) for c in txts])
+@@ -1608,7 +1664,7 @@
+                 with_resolution=with_resolution,
+                 with_community=with_community,
+             )
+-            logging.info(f"GraphRAG task result for task {task}:\n{result}")
++            logging.info(f"GraphRAG task result for task {task.get('id', '')}:\n{result}")
+         get_recording_context().record("graphrag_result", result)
+         progress_callback(prog=1.0, msg="Knowledge Graph done ({:.2f}s)".format(timer() - start_ts))
+         return
+@@ -1777,6 +1833,36 @@
+                 logging.exception(f"Remove doc({task_doc_id}) from docStore failed when task({task_id}) canceled, exception: {e}")
+ 
+ 
++async def _refresh_task_lease(task_lease, task_id):
++    while True:
++        await asyncio.sleep(TASK_LEASE_REFRESH_SECONDS)
++        if not task_lease.refresh():
++            logging.error("Task lease ownership is uncertain for %s; stopping executor without acknowledging the task", task_id)
++            os._exit(76)
++
++
++async def _watch_canceled_tasks():
++    canceled_since = {}
++    while True:
++        active_task_ids = set(CURRENT_TASKS)
++        now = time.monotonic()
++        for task_id in active_task_ids:
++            if not has_canceled(task_id):
++                canceled_since.pop(task_id, None)
++                continue
++            first_seen = canceled_since.setdefault(task_id, now)
++            if now - first_seen >= TASK_CANCEL_GRACE_SECONDS:
++                logging.error(
++                    "Task %s ignored cancellation for %.1fs; restarting isolated executor process",
++                    task_id,
++                    now - first_seen,
++                )
++                os._exit(75)
++        for task_id in set(canceled_since) - active_task_ids:
++            canceled_since.pop(task_id, None)
++        await asyncio.sleep(TASK_CANCEL_POLL_SECONDS)
++
++
+ async def handle_task() -> bool:
+     """Pull one task off the queue and process it.
+ 
+@@ -1785,17 +1871,23 @@
+     from idling and e.g. avoid advancing the recycle counter during quiet periods.
+     """
+     global DONE_TASKS, FAILED_TASKS
+-    redis_msg, task = await collect()
++    redis_msg, task, task_lease = await collect()
+     if not task:
+-        await asyncio.sleep(5)
++        from lig_runtime.model_lifecycle import recycle_idle_gpu_executor
++
++        if recycle_idle_gpu_executor(len(CURRENT_TASKS)):
++            logging.info("Recycling idle GPU executor to release cached DeepDoc models")
++            os._exit(0)
++        # Clean terminal messages inherited from dead consumers promptly.
++        await asyncio.sleep(0.05 if redis_msg else 5)
+         return False
+-
+-    logging.info(f"handle_task begin for task {json.dumps(task)}")
+ 
+     task_type = task["task_type"]
+     pipeline_task_type = TASK_TYPE_TO_PIPELINE_TASK_TYPE.get(task_type, PipelineTaskType.PARSE) or PipelineTaskType.PARSE
+     task_id = task["id"]
+     ctx_token = set_llm_request_context(user_id=normalize_llm_user_id(task.get("user_id")))
++    lease_refresh_task = asyncio.create_task(_refresh_task_lease(task_lease, task_id))
++    deferred = False
+     try:
+         CURRENT_TASKS[task["id"]] = _redact_task_user(copy.deepcopy(task))
+         run_mode = os.environ.get("TE_RUN_MODE", "0")
+@@ -1820,10 +1912,28 @@
+ 
+         DONE_TASKS += 1
+         CURRENT_TASKS.pop(task_id, None)
+-        logging.info(f"handle_task done for task {json.dumps(_redact_task_user(task))}")
++        logging.info(f"handle_task done for task {task_id}, doc id:{task.get('doc_id', '')}")
++    except ClientOcrPending as e:
++        deferred = True
++        CURRENT_TASKS.pop(task_id, None)
++        TaskService.update_by_id(task_id, {"retry_count": max(0, task.get("retry_count", 1) - 1)})
++        set_progress(task_id, prog=0.1, msg=f"[개인 OCR 대기] {e}")
++        logging.info("Deferring offline OCR task %s without acknowledging its queue message", task_id)
+     except TaskCanceledException as e:
+         DONE_TASKS += 1
+         CURRENT_TASKS.pop(task_id, None)
++        try:
++            document_tasks = list(TaskService.query(doc_id=task["doc_id"]))
++            has_new_run = any(
++                (document_task.progress or 0) < 1 and not has_canceled(document_task.id)
++                for document_task in document_tasks
++            )
++            if not has_new_run:
++                DocumentService.update_by_id(
++                    task["doc_id"], {"run": TaskStatus.CANCEL.value, "progress": -1}
++                )
++        except Exception:
++            logging.exception("Failed to converge canceled document state for task %s", task_id)
+         logging.info(f"handle_task canceled for task {task_id}: {getattr(e, 'msg', str(e))}")
+     except Exception as e:
+         FAILED_TASKS += 1
+@@ -1837,22 +1947,31 @@
+         except Exception as e:
+             logging.exception(f"[Exception]: {str(e)}")
+             pass
+-        logging.exception(f"handle_task got exception for task {json.dumps(_redact_task_user(task))}")
++        logging.exception(f"handle_task got exception for task {task_id}, doc id:{task.get('doc_id', '')}")
+     finally:
+         reset_llm_request_context(ctx_token)
+-        if not task.get("dataflow_id", ""):
++        if not deferred and not task.get("dataflow_id", ""):
+             referred_document_id = None
+             if task_type in _KB_FANOUT_TASK_TYPES:
+                 # KB-level fan-out tasks store the participating doc list in
+                 # task["doc_ids"]; the first entry is used as a referent so
+                 # the pipeline operation log has something to anchor to.
+                 referred_document_id = (task.get("doc_ids") or [None])[0]
+-            ret = PipelineOperationLogService.record_pipeline_operation(
+-                document_id=task["doc_id"], pipeline_id="", task_type=pipeline_task_type, task_id=task_id, referred_document_id=referred_document_id
+-            )
+-            get_recording_context().save_func_return_value("PipelineOperationLogService.record_pipeline_operation", ret)
+-
+-    redis_msg.ack()
++            try:
++                ret = PipelineOperationLogService.record_pipeline_operation(
++                    document_id=task["doc_id"], pipeline_id="", task_type=pipeline_task_type, task_id=task_id, referred_document_id=referred_document_id
++                )
++                get_recording_context().save_func_return_value("PipelineOperationLogService.record_pipeline_operation", ret)
++            except Exception:
++                logging.exception("Failed to record pipeline operation for task %s", task_id)
++
++    lease_refresh_task.cancel()
++    await asyncio.gather(lease_refresh_task, return_exceptions=True)
++    try:
++        task_lease.release()
++    finally:
++        if not deferred:
++            redis_msg.ack()
+     return True
+ 
+ 
+@@ -1910,6 +2029,9 @@
+         except Exception as e:
+             logging.warning(f"Failed to report heartbeat: {e}")
+         else:
++            heartbeat_directory = Path("/tmp/lig-worker-heartbeats")
++            heartbeat_directory.mkdir(exist_ok=True)
++            (heartbeat_directory / str(pid)).write_text(os.environ.get("LIG_WORKER_BOOT_ID", ""), encoding="ascii")
+             logging.debug(f"{CONSUMER_NAME} reported heartbeat: {heartbeat}")
+             pass
+ 
+@@ -2001,6 +2123,7 @@
+     signal.signal(signal.SIGTERM, signal_handler)
+ 
+     report_task = asyncio.create_task(report_status())
++    cancel_watchdog_task = asyncio.create_task(_watch_canceled_tasks())
+     tasks = []
+ 
+     logging.info(f"RAGFlow ingestion is ready after {time.time() - start_ts}s initialization.")
+@@ -2029,7 +2152,8 @@
+             t.cancel()
+         await asyncio.gather(*tasks, return_exceptions=True)
+         report_task.cancel()
+-        await asyncio.gather(report_task, return_exceptions=True)
++        cancel_watchdog_task.cancel()
++        await asyncio.gather(report_task, cancel_watchdog_task, return_exceptions=True)
+     logging.error("BUG!!! You should not reach here!!!")
+ 
+ 
+--- a/rag/svr/task_executor_limiter.py
++++ b/rag/svr/task_executor_limiter.py
+@@ -20,9 +20,14 @@
+ MAX_CONCURRENT_TASKS = int(os.environ.get("MAX_CONCURRENT_TASKS", "5"))
+ MAX_CONCURRENT_CHUNK_BUILDERS = int(os.environ.get("MAX_CONCURRENT_CHUNK_BUILDERS", "1"))
+ MAX_CONCURRENT_MINIO = int(os.environ.get("MAX_CONCURRENT_MINIO", "10"))
++# Parser concurrency and embedding concurrency pull in opposite directions: the
++# first divides the memory budget for page batching, the second decides how many
++# requests the embedding backend can group into one forward pass. Defaulting to
++# the parser value keeps the previous behaviour when this is not set.
++MAX_CONCURRENT_EMBEDDERS = int(os.environ.get("MAX_CONCURRENT_EMBEDDERS", str(MAX_CONCURRENT_CHUNK_BUILDERS)))
+ 
+ task_limiter = LoopLocalSemaphore(MAX_CONCURRENT_TASKS)
+ chunk_limiter = LoopLocalSemaphore(MAX_CONCURRENT_CHUNK_BUILDERS)
+-embed_limiter = LoopLocalSemaphore(MAX_CONCURRENT_CHUNK_BUILDERS)
++embed_limiter = LoopLocalSemaphore(MAX_CONCURRENT_EMBEDDERS)
+ minio_limiter = LoopLocalSemaphore(MAX_CONCURRENT_MINIO)
+ kg_limiter = LoopLocalSemaphore(2)
+--- a/rag/svr/task_executor_refactor/chunk_builder.py
++++ b/rag/svr/task_executor_refactor/chunk_builder.py
+@@ -28,6 +28,7 @@
+ 
+ from common.constants import ParserType
+ from common.exceptions import TaskCanceledException
++from lig_runtime.client_ocr import ClientOcrPending
+ from common.misc_utils import thread_pool_exec
+ from rag.svr.task_executor_refactor.task_context import TaskContext
+ 
+@@ -86,16 +87,26 @@
+     """
+     st = timer()
+     try:
+-        # Merge table parser config
++        # Merge table parser config and prepare protected documents before parsing.
+         parser_config = merge_table_parser_config_from_kb(ctx.raw_task)
++        from lig_runtime.document_password import prepare_document_for_parsing
++
++        parser_filename, binary, parser_config = prepare_document_for_parsing(
++            ctx.name, binary, parser_config
++        )
+ 
+         chunking_wait_started_at = timer()
++        from lig_runtime.client_ocr import run_document_chunker
++
+         async with ctx.chunk_limiter:
+             if on_chunking_start:
+                 on_chunking_start(timer() - chunking_wait_started_at)
+             cks = await thread_pool_exec(
++                run_document_chunker,
+                 chunker.chunk,
+-                ctx.name,
++                parser_filename,
++                document_id=ctx.doc_id,
++                task_id=ctx.id,
+                 binary=binary,
+                 from_page=ctx.from_page,
+                 to_page=ctx.to_page,
+@@ -108,7 +119,7 @@
+         logging.info("Chunking({}) {}/{} done".format(timer() - st, ctx.location, ctx.name))
+         ctx.recording_context.record("parser_config_after_merge", parser_config)
+         return cks
+-    except TaskCanceledException:
++    except (TaskCanceledException, ClientOcrPending):
+         raise
+     except Exception as e:
+         ctx.progress_cb(-1, msg="Internal server error while chunking: %s" % str(e).replace("'", ""))
+--- a/rag/svr/task_executor_refactor/chunk_service.py
++++ b/rag/svr/task_executor_refactor/chunk_service.py
+@@ -27,6 +27,7 @@
+ import asyncio
+ import copy
+ import logging
++import os
+ from datetime import datetime
+ from functools import partial
+ from timeit import default_timer as timer
+@@ -156,10 +157,10 @@
+         """
+         ctx = self._task_context
+         # Validate file size
+-        if ctx.size > settings.DOC_MAXIMUM_SIZE:
+-            self._progress(prog=-1, msg="File size exceeds( <= %dMb )" % (int(settings.DOC_MAXIMUM_SIZE / 1024 / 1024)))
++        document_max_bytes = int(os.environ.get("LIG_DOCUMENT_MAX_BYTES", "0"))
++        if document_max_bytes > 0 and ctx.size > document_max_bytes:
+             self._task_context.recording_context.record("file_size_exceeded", True)
+-            return []
++            raise ValueError("File size exceeds configured LIG_DOCUMENT_MAX_BYTES (%dMb)" % (int(document_max_bytes / 1024 / 1024)))
+         ctx.recording_context.record("file_size_exceeded", False)
+         ctx.recording_context.record("parser_id", ctx.parser_id)
+ 
+--- a/rag/svr/task_executor_refactor/dataflow_service.py
++++ b/rag/svr/task_executor_refactor/dataflow_service.py
+@@ -242,7 +242,6 @@
+             return [{"text": [chunks["html"]]}] if chunks["html"] else []
+         return []
+ 
+-    @timeout(60)
+     async def _embed_chunks(self, chunks: List[Dict], token_consumption: int) -> Tuple[Optional[List[Dict]], int]:
+         """Embed chunks using the embedding model."""
+         ctx = self._task_context
+--- a/rag/svr/task_executor_refactor/embedding_service.py
++++ b/rag/svr/task_executor_refactor/embedding_service.py
+@@ -19,6 +19,7 @@
+ Provides [`EmbeddingService`](rag/svr/task_executor_refactor/embedding_service.py:42) for vector embedding operations.
+ """
+ 
++import asyncio
+ from typing import Any, Dict, List, Tuple
+ 
+ import numpy as np
+@@ -87,20 +88,34 @@
+         else:
+             tts = None
+ 
+-        # Batch encode contents using EmbeddingUtils
+-        vects_batches = []
+-        for i in range(0, len(contents), self._embedding_batch_size):
+-            batch = contents[i : i + self._embedding_batch_size]
++        # Batch encode contents using EmbeddingUtils. Batches are dispatched
++        # together so the backend can group them into one forward pass;
++        # embed_limiter bounds how many are actually in flight, and at 1 this
++        # behaves exactly like the sequential loop it replaces.
++        embedded = 0
++
++        async def encode_at(start: int):
++            nonlocal embedded
++            batch = contents[start : start + self._embedding_batch_size]
+             async with self._task_context.embed_limiter:
+                 vts, c = await thread_pool_exec(
+                     self._batch_encode_wrapper,
+                     [truncate(t, embedding_model.max_length - 10) for t in batch],
+                     embedding_model,
+                 )
+-            vects_batches.append(vts)
+-            tk_count += c
++            embedded += len(batch)
+             if self._task_context.progress_cb:
+-                self._task_context.progress_cb(prog=0.7 + 0.2 * (i + 1) / len(contents), msg="")
++                self._task_context.progress_cb(prog=0.7 + 0.2 * embedded / len(contents), msg="")
++            return vts, c
++
++        # Let the first failure propagate rather than collecting exceptions:
++        # gather marks the siblings' exceptions retrieved on its own, and the
++        # encode itself runs in a thread pool that a cancellation cannot
++        # interrupt, so waiting for them only delays unwinding past the
++        # cancellation grace period.
++        results = await asyncio.gather(*[encode_at(start) for start in range(0, len(contents), self._embedding_batch_size)])
++        vects_batches = [vts for vts, _ in results]
++        tk_count += sum(c for _, c in results)
+ 
+         # Stack vectors using EmbeddingUtils
+         cnts = EmbeddingUtils.stack_vectors(vects_batches)
+--- a/rag/svr/task_executor_refactor/task_handler.py
++++ b/rag/svr/task_executor_refactor/task_handler.py
+@@ -49,6 +49,7 @@
+ from api.db.services.task_service import GRAPH_RAPTOR_FAKE_DOC_ID, abort_doc_chunking_counter
+ from common.constants import LLMType
+ from common.exceptions import TaskCanceledException
++from lig_runtime.client_ocr import ClientOcrPending
+ from common.connection_utils import timeout
+ from common.misc_utils import thread_pool_exec
+ from rag.nlp import search
+@@ -168,6 +169,8 @@
+     async def handle_task(self) -> None:
+         try:
+             await self.handle()
++        except ClientOcrPending:
++            raise
+         except Exception:
+             if self._is_standard_chunking_task(self._task_context.task_type):
+                 abort_doc_chunking_counter(self._task_context.doc_id)
+@@ -566,7 +569,7 @@
+                     with_resolution=with_resolution,
+                     with_community=with_community,
+                 )
+-                logging.info(f"GraphRAG task result for task {ctx.raw_task}:\n{result}")
++                logging.info(f"GraphRAG task result for task {ctx.id}:\n{result}")
+ 
+             ctx.recording_context.record("graphrag_result", result)
+             ctx.progress_cb(prog=1.0, msg="Knowledge Graph done ({:.2f}s)".format(timer() - start_ts))
+@@ -579,6 +582,8 @@
+         ctx = self._task_context
+         try:
+             await self._run_standard_chunking_impl(embedding_model, vector_size)
++        except ClientOcrPending:
++            raise
+         except Exception:
+             abort_doc_chunking_counter(ctx.doc_id)
+             raise
+--- a/rag/utils/infinity_conn.py
++++ b/rag/utils/infinity_conn.py
+@@ -472,12 +472,7 @@
+                 table_name = index_name
+             else:
+                 table_name = f"{index_name}_{knowledgebase_id}"
+-            try:
+-                table_instance = db_instance.get_table(table_name)
+-            except InfinityException as e:
+-                # src/common/status.cppm, kTableNotExist = 3022
+-                if e.error_code != ErrorCode.TABLE_NOT_EXIST:
+-                    raise
++            if table_name not in db_instance.list_tables().table_names:
+                 vector_size = 0
+                 patt = re.compile(r"q_(?P<vector_size>\d+)_vec")
+                 for k in documents[0].keys():
+@@ -497,14 +492,15 @@
+                     parser_id = ParserType.TABLE.value
+                     self.logger.debug("Detected TABLE parser from document structure")
+ 
+-                # Fallback: Create table with base schema (shouldn't normally happen as init_kb() creates it)
+-                self.logger.debug(f"Fallback: Creating table {table_name} with base schema, parser_id: {parser_id}")
++                # init_kb() normally creates the table before any insert reaches here.
++                self.logger.warning(f"Creating missing table {table_name} with base schema, parser_id: {parser_id}")
+                 self.create_idx(index_name, knowledgebase_id, vector_size, parser_id)
+-                table_instance = db_instance.get_table(table_name)
++            table_instance = db_instance.get_table(table_name)
+ 
+             # embedding fields can't have a default value....
+             embedding_clmns = []
+             clmns = table_instance.show_columns().rows()
++            json_columns = {name for name, column_type, _, _ in clmns if str(column_type).lower().startswith("json")}
+             for n, ty, _, _ in clmns:
+                 r = re.search(r"Embedding\([a-z]+,([0-9]+)\)", ty)
+                 if not r:
+@@ -521,6 +517,7 @@
+                     elif k == "title_kwd":
+                         if not d.get("docnm_kwd"):
+                             d["docnm"] = self.list2str(v)
++                        d[k] = "###".join(v) if isinstance(v, list) else v
+                     elif k == "title_sm_tks":
+                         if not d.get("docnm_kwd"):
+                             d["docnm"] = self.list2str(v)
+@@ -593,6 +590,10 @@
+                             d[k] = json.dumps(v, ensure_ascii=False)
+                         else:
+                             d[k] = v if v else "{}"
++                    elif k in json_columns:
++                        # Full-row copies include JSON defaults such as aliases=[].
++                        # The thrift list encoder cannot encode an empty list.
++                        d[k] = json.dumps(v, ensure_ascii=False) if not isinstance(v, str) else v
+                     else:
+                         d[k] = v
+                 # Infinity thrift client does not accept None values.
+@@ -620,6 +621,10 @@
+                     if n in d:
+                         continue
+                     d[n] = [0] * vs
++            for document in docs:
++                empty_fields = [key for key, value in document.items() if isinstance(value, list) and not value]
++                if empty_fields:
++                    raise ValueError(f"Unencoded empty lists for Infinity fields: {', '.join(empty_fields)}")
+             ids = ["'{}'".format(d["id"]) for d in docs]
+             str_ids = ", ".join(ids)
+             str_filter = f"id IN ({str_ids})"
+--- a/rag/utils/redis_conn.py
++++ b/rag/utils/redis_conn.py
+@@ -477,6 +477,34 @@
+             logging.exception("RedisDB.get_unacked_iterator got exception: ")
+             self.__open__()
+ 
++    def claim_stale_message(self, queue_names, group_name, consumer_name, min_idle_time_ms):
++        """Claim one message abandoned by an inactive or replaced consumer."""
++        for queue_name in queue_names:
++            try:
++                group_info = self.REDIS.xinfo_groups(queue_name)
++                if not any(gi["name"] == group_name for gi in group_info):
++                    continue
++                claimed = self.REDIS.xautoclaim(
++                    queue_name, group_name, consumer_name, min_idle_time_ms,
++                    start_id="0-0", count=1,
++                )
++                messages = claimed[1] if len(claimed) > 1 else []
++                if not messages:
++                    continue
++                msg_id, payload = messages[0]
++                logging.warning(
++                    "Claimed stale queue message %s from %s for consumer %s",
++                    msg_id, queue_name, consumer_name,
++                )
++                return RedisMsg(self.REDIS, queue_name, group_name, msg_id, payload)
++            except Exception as e:
++                if "no such key" not in str(e).lower():
++                    logging.warning(
++                        "RedisDB.claim_stale_message %s got exception: %s", queue_name, e
++                    )
++                    self.__open__()
++        return None
++
+     def get_pending_msg(self, queue, group_name):
+         try:
+             messages = self.REDIS.xpending_range(queue, group_name, "-", "+", 10)
+@@ -561,5 +589,15 @@
+                 break
+             await asyncio.sleep(10)
+ 
++    def refresh(self):
++        try:
++            return bool(REDIS_CONN.REDIS.eval(
++                "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) else return 0 end",
++                1, self.lock_key, self.lock_value, int(self.timeout * 1000),
++            ))
++        except Exception:
++            logging.exception("Failed to refresh Redis lock %s", self.lock_key)
++            return False
++
+     def release(self):
+         REDIS_CONN.delete_if_equal(self.lock_key, self.lock_value)

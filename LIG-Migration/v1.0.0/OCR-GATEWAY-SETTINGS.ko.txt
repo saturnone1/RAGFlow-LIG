@@ -1,0 +1,146 @@
+사내 PaddleOCR / PaddleOCR-VL 연결 설정
+적용 대상: LIG RAGFlow 1.0.0 / v1.0.0-lig.20261124 회귀 복구본
+
+이 문서는 새 HTTP 어댑터의 설정법이다. 현재 운영 중인 이전 이미지에 이 화면과
+기능이 들어 있다고 가정하지 않는다. 최종 검증된 새 이미지/반입본에서 사용한다.
+여기 기록한 회사 주소의 실제 추론 성공을 이 PC에서 확인한 것은 아니다.
+
+1. 공급자와 인스턴스 선택
+
+모델 설정에서 PaddleOCR · HTTP (PaddleOCR / VL)를 선택한다.
+내부 공급자 식별자는 PaddleOCR.local이며 이름의 local이 로컬 PC만 뜻하지 않는다.
+사내 HTTP 게이트웨이도 이 공급자로 등록한다.
+PaddleOCR · AI Studio Jobs는 별도의 비동기 Job API이며 회사의 직접 POST 주소에
+사용하지 않는다. /v2/ocr/jobs가 404인 주소를 이 공급자로 시험할 이유가 없다.
+
+일반 OCR과 VL은 인스턴스를 각각 만든다. 예: 회사 OCR CPU / 회사 OCR VL.
+서로 다른 URL·토큰·알고리즘·전송 형식이 DB에 따로 저장된다.
+HTTP 인스턴스는 전역 PADDLEOCR_* 환경변수로 다른 모델의 주소나 알고리즘을 가져오지 않는다.
+
+일반 OCR 주소:
+http://ais.ligdefenseaerospace.com/ai_infra/llm_api/gateway/agent/PaddleOCR
+알고리즘: PaddleOCR
+
+VL 주소:
+http://ais.ligdefenseaerospace.com/ai_infra/llm_api/gateway/agent/PaddleOCRVL
+알고리즘: PaddleOCR-VL
+
+주소 해석은 Exact POST URL로 선택한다. 입력한 전체 POST 주소를 그대로 사용한다.
+Base URL + /layout-parsing은 기본 주소만 제공하는 표준 Paddle 서버에만 사용한다.
+존재하지 않는 경로를 붙여 호출한 뒤 다른 형식/주소로 자동 재시도하지 않는다.
+
+Access Token에는 해당 게이트웨이의 토큰을 입력한다. Bearer 접두사는 넣어도 되지만
+요청에는 한 번만 붙는다. JSON 템플릿이나 URL 쿼리에 토큰을 적지 않는다.
+인증이 없는 개인 Docker 내부 서비스는 토큰을 비워도 되며, 별도 장치 키는 필요 없다.
+
+2. AIS 사내 Gateway 전송 설정
+
+PDF 전송: Page PNG images
+요청 형식: AIS Gateway (image Data URI)
+DPI: 144
+사용자 지정 JSON: 비움
+응답 JSON Pointer: 비움
+선택한 응답: AIS Gateway (AIS 요청을 선택하면 자동 적용)
+
+일반 PaddleOCR와 PaddleOCRVL 모두 위 AIS 형식을 사용한다. 기존에 JSON (Base64)로
+저장한 회사 프로파일도 요청 형식을 AIS로 바꾸고 저장한 뒤 연결 검증을 다시 실행한다.
+연결 검증과 Worker 모두 같은 드라이버를 사용한다. file 필드를 image로 바꾸는 것만으로는
+Data URI 및 응답 변환이 적용되지 않는다. 파일 필드 이름 입력란은 multipart 전용이다.
+
+AIS 요청은 image="data:image/png;base64,...", merge_layout=true,
+merge_ocr=true, with_score=false를 보낸다. JPEG는 image/jpeg MIME을 사용한다.
+PDF는 PNG로 페이지별 변환하며, 응답 data 객체의 블록 순서·label·문자열 bbox를 변환한다.
+AIS를 선택하면 정확한 POST URL/페이지 이미지/응답 변환을 사용하며, 이전 표준 프로파일의
+사용자 지정 JSON과 응답 JSON Pointer는 사용하지 않는다. UI는 이 비활성 설정을 비워 저장한다.
+표준 JSON으로 다시 바꾸면 AIS 응답 형식도 표준 Paddle로 되돌린다. AIS 내부 모델명이나 model 필드를
+임의로 추가하지 않는다. API 키와 이미지 원문은 로그에 출력하지 않는다.
+
+표준 PaddleOCR 서버는 기존 JSON (Base64) / Paddle JSON 설정을 그대로 사용한다.
+개인 PC PaddleOCR-VL의 Docker 내부 API도 표준 형식이므로 AIS로 바꾸지 않는다.
+
+PDF는 페이지마다 PNG 한 장으로 바꾸고 원래 페이지 순서로 결과를 합친다.
+표/좌표/페이지 정보가 있는 Paddle 응답은 유지하고, 비어 있는 페이지도 순번에 포함한다.
+PDF를 직접 받는 API에 한해서 PDF 전송 모드를 선택할 수 있다.
+
+144 DPI는 시작값이지 모든 문서의 최적값을 보장하는 수치가 아니다.
+작은 글자·저품질 스캔은 216 등과 표본 비교하여 인식률과 시간/메모리를 측정한다.
+서버 내장 DeepDOC의 기본 해상도를 이 설정으로 바꾸는 것은 아니다.
+
+Multipart API라면 요청 형식을 Multipart로 선택한다. 기본 파일 필드는 file이다.
+게이트웨이가 image, upload[image] 등의 이름을 요구하면 파일 필드명을 그에 맞춘다.
+이 항목은 JSON 요청의 필드명을 바꾸지 않는다.
+
+3. JSON 요청을 감싸야 하는 API
+
+기본 Paddle JSON과 다른 스키마가 필요한 경우에만 사용자 지정 JSON을 입력한다.
+JSON 형식에서만 사용할 수 있으며 객체 또는 배열을 입력한다. 예:
+
+{
+  "payload": {
+    "image": "{{file_base64}}",
+    "fileType": "{{file_type}}",
+    "model": "{{model}}",
+    "algorithm": "{{algorithm}}"
+  }
+}
+
+file_base64: 이번에 전송할 이미지 또는 PDF의 Base64
+file_type: 이미지이면 숫자 1, PDF이면 숫자 0
+algorithm: 인스턴스에서 선택한 PaddleOCR / PaddleOCR-VL 등
+model: 선택한 등록 모델의 이름
+
+file_type처럼 JSON 값 전체가 치환 변수이면 숫자 형식을 유지한다.
+"data:image/png;base64,{{file_base64}}"처럼 문자열 안에서 사용할 수도 있다.
+이 PNG 접두사는 실제 입력이 PNG일 때만 사용한다.
+변수는 위 네 개만 지원한다. 코드, 명령, Go template, Jinja는 실행하지 않는다.
+file_base64를 포함하지 않는 템플릿, 잘못된 JSON/변수는 HTTP 요청 전에 거부한다.
+토큰·비밀번호를 여기에 넣지 말고 Access Token 필드를 사용한다.
+
+4. 게이트웨이 응답을 감싸는 필드 선택
+
+표준 전체 응답:
+{"result":{"layoutParsingResults":[...]}}
+→ 경로 비움 / Paddle JSON (result wrapper)
+
+게이트웨이 래퍼:
+{"code":0,"data":{"result":{"layoutParsingResults":[...]}}}
+→ /data / Paddle JSON (result wrapper)
+
+result 내부 객체를 직접 반환하는 경우:
+{"payload":{"layoutParsingResults":[...]}}
+→ /payload / Paddle result object
+
+Markdown 문자열만 반환하는 경우:
+{"data":{"markdown":"인식한 본문..."}}
+→ /data/markdown / Text / Markdown
+
+Text / Markdown은 Page PNG images 모드에서만 사용한다. 전체 게이트웨이 JSON을
+본문으로 색인하지 않도록 객체·배열·JSON 상태값을 텍스트로 처리하지 않는다.
+텍스트만 오는 서비스에서는 표의 세부 좌표나 읽기 순서를 새로 만들어낼 수 없다.
+제공된 Markdown 표는 기존 Markdown 정규화 경로로 전달된다.
+
+경로는 JSON Pointer이다. 배열 첫 항목은 /results/0, 키 안의 /는 ~1, ~는 ~0이다.
+경로가 없거나 형식이 맞지 않으면 명확한 매핑 오류로 끝나며 다른 URL로 호출하지 않는다.
+Paddle JSON 문자열이 래퍼에 들어 있는 경우도 선택 후 해석할 수 있다.
+
+5. 검증과 오류 해석
+
+검증 버튼은 글자가 있는 PNG를 실제 OCR 호출 경로에 보내는 연결 검사이다.
+단순 200 또는 빈 결과만으로 정상 인식으로 표시하지 않는다.
+검증 성공은 대용량 문서 품질/모든 페이지의 성공을 의미하지 않는다.
+실제 문서 한 장 → 표/이미지 포함 여러 장 → 큰 문서 순으로 확인한다.
+
+401/403: 토큰과 해당 게이트웨이의 권한 확인.
+404: 공급자 프로토콜, 전체 POST 주소, Exact POST URL 설정 확인.
+405: 주소가 POST를 받는지 확인.
+422/400: JSON/Multipart, 파일 필드, 요청 템플릿의 스키마 확인.
+502/503/504: 게이트웨이 또는 뒤쪽 OCR 서비스의 상태 확인.
+TLS 오류: 서버 CA 신뢰와 호스트 이름을 확인. 인증서 검증을 끄지 않는다.
+매핑 오류: 응답의 실제 래퍼 경로와 Paddle/내부 result/텍스트 구분 확인.
+
+OCR 요청/응답 본문은 provider 디버그 로그에서도 캡처하지 않는다.
+오류 본문에 반사된 토큰이나 문서 미리보기를 UI/로그로 보내지 않는다.
+저장된 토큰은 다시 읽어오지 않으며 설정만 변경할 때 기존 값을 보존한다.
+
+개인 OCR의 RAGFlow 서버 CA/API 키와 사내 모델 게이트웨이 토큰은 서로 다른 목적이다.
+팀원이 타인의 개인 OCR PC를 사용하도록 토큰을 공유하는 방식으로 운영하지 않는다.
