@@ -50,6 +50,35 @@ class DeploymentContractTests(unittest.TestCase):
         self.assertNotIn("RAGFLOW_MCP_HOST_API_KEY", self.compose)
         self.assertIn("${RAGFLOW_MCP_OFFICIAL_PORT:-127.0.0.1:42303}:9382", server)
 
+    def test_web_port_forwards_lig_v1_routes_to_the_api(self) -> None:
+        for path in ("RAGFlow/docker/nginx/ragflow.conf", "LIG-Deployment/nginx/ragflow.https.conf"):
+            conf = (self.repository / path).read_bytes().decode("latin-1")
+            block = conf.split("location ^~ /v1/ {", 1)[1].split("}", 1)[0]
+            self.assertIn("proxy_pass http://127.0.0.1:9380;", block, path)
+            self.assertIn("include proxy.conf;", block, path)
+        self.assertIn("client_max_body_size 1024M;", (self.repository / "RAGFlow/docker/nginx/nginx.conf").read_text(encoding="utf-8"))
+        proxy = (self.repository / "RAGFlow/docker/nginx/proxy.conf").read_text(encoding="utf-8")
+        self.assertIn("proxy_read_timeout 3600s;", proxy)
+        self.assertIn("v1/client_ocr/policy", self.launcher)
+        self.assertIn("WebV1Proxy", self.launcher)
+
+    def test_first_administrator_password_is_per_install_and_never_the_public_default(self) -> None:
+        upstream_env = (self.repository / "RAGFlow/docker/.env").read_text(encoding="utf-8")
+        self.assertRegex(upstream_env, r"(?m)^ADMIN_DEFAULT_PASSWORD=$")
+        self.assertIn("DEFAULT_SUPERUSER_PASSWORD: ${DEFAULT_SUPERUSER_PASSWORD:?", self.compose)
+        self.assertIn('DEFAULT_SUPERUSER_PASSWORD=$(New-RandomSecret)', self.launcher)
+        self.assertIn('$superuserPassword -eq "admin"', self.launcher)
+
+    def test_kubernetes_secret_keeps_the_first_administrator_password(self) -> None:
+        script = (self.repository / "LIG-Kubernetes/New-LigRagFlowSecret.ps1").read_text(encoding="utf-8-sig")
+        example = (self.repository / "LIG-Kubernetes/secret.example.yaml").read_text(encoding="utf-8")
+        self.assertIn("DEFAULT_SUPERUSER_PASSWORD = New-RandomValue", script)
+        self.assertIn("DEFAULT_SUPERUSER_PASSWORD", example)
+        # An existing Secret is patched, never regenerated.
+        self.assertIn("patch secret", script)
+        pod = (self.repository / "LIG-Kubernetes/templates/ragflow.yaml").read_text(encoding="utf-8")
+        self.assertIn('secretRef: { name: {{ include "lig-ragflow.secret" . }} }', pod.split("containers:", 1)[1])
+
     def test_recovery_test_is_explicit(self) -> None:
         self.assertIn('"recovery-test" { Invoke-RecoveryTest }', self.launcher)
         self.assertIn('Invoke-Docker @("restart", $server)', self.launcher)

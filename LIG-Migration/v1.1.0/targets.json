@@ -423,5 +423,8 @@
   "web/src/pages/home/templates/template-grid.test.tsx",
   "internal/entity/user.go",
   "web/src/constants/setting.ts",
-  "web/src/pages/user-setting/preferences/hooks/use-preferences.test.tsx"
+  "web/src/pages/user-setting/preferences/hooks/use-preferences.test.tsx",
+  "docker/.env",
+  "docker/nginx/ragflow.conf",
+  "internal/server/bootstrap/args.go"
 ]

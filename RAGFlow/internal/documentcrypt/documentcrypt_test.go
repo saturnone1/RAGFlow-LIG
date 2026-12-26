@@ -79,8 +79,13 @@ func TestRealEncryptedOfficeFixtures(t *testing.T) {
 }
 
 func TestUnsupportedLegacyOfficeSchemesAreExplicit(t *testing.T) {
-	for _, name := range []string{"rc4cryptoapi_password.ppt", "xor_password_123456789012345.xls"} {
-		_, err := Prepare(name, fixture(t, name), pw("Password1234_"))
+	// A FilePass record of type 0 is Excel's XOR obfuscation.
+	xorWorkbook := append(biffRecord(biffBOF, make([]byte, 16)), biffRecord(biffFilePass, make([]byte, 6))...)
+	for name, input := range map[string][]byte{
+		"rc4cryptoapi_password.ppt": fixture(t, "rc4cryptoapi_password.ppt"),
+		"xor.xls":                   buildCFB(map[string][]byte{"Workbook": xorWorkbook}),
+	} {
+		_, err := Prepare(name, input, pw("Password1234_"))
 		if !errors.Is(err, ErrUnsupported) {
 			t.Fatalf("%s: want ErrUnsupported, got %v", name, err)
 		}

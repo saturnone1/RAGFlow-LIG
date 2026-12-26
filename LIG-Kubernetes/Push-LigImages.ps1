@@ -11,7 +11,7 @@ $Registry = $Registry.Trim().TrimEnd('/')
 if (-not $Registry -or $Registry -match '\s') { throw "올바른 Registry 주소를 입력하십시오." }
 
 $images = @(
-    "lig/ragflow:v1.1.0-lig.2",
+    "lig/ragflow:v1.1.0-lig.3",
     "lig/ragflow-mcp:v1.1.0-lig.1",
     "infiniflow/infinity:v0.7.5-x64-v3",
     "mysql:8.0.40",

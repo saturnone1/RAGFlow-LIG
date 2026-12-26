@@ -3,8 +3,6 @@ package dataset
 import (
 	"context"
 	"testing"
-
-	"ragflow/internal/entity"
 )
 
 // recordingMetadataEngine embeds fakeChatDocEngine and records the metadata
@@ -31,7 +29,7 @@ func (e *recordingMetadataEngine) DeleteMetadata(_ context.Context, cond map[str
 func TestDeleteDatasetEngineDataDeletesMetadataByDataset(t *testing.T) {
 	eng := &recordingMetadataEngine{}
 	svc := &DatasetService{docEngine: eng}
-	svc.deleteDatasetEngineData(context.Background(), &entity.Knowledgebase{ID: "kb-1", TenantID: "tenant-1"})
+	svc.deleteDatasetEngineData(context.Background(), DatasetCleanupPlan{KBID: "kb-1", TenantID: "tenant-1"})
 
 	if got := eng.cond["kb_id"]; got != "kb-1" {
 		t.Fatalf("metadata condition kb_id = %v, want kb-1", got)

@@ -173,7 +173,7 @@ RUN --mount=type=cache,id=ragflow_npm,target=/root/.npm,sharing=locked \
 
 # Stamp the build version into /ragflow/VERSION. This directory is a subtree of
 # the LIG repository and has no .git of its own, so the version is passed in.
-ARG RAGFLOW_VERSION=v1.1.0-lig.2
+ARG RAGFLOW_VERSION=v1.1.0-lig.3
 RUN echo "$RAGFLOW_VERSION" > /ragflow/VERSION
 
 

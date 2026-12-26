@@ -11,7 +11,7 @@
 
 ## v1.1.0 이미지 이름과 빌드 경로
 
-현재 소스(`RAGFlow/` = 공식 v1.1.0, 43ee1ef 기준 LIG 구성)의 배포 이미지 이름은 `lig/ragflow:v1.1.0-lig.2`, `lig/ragflow-mcp:v1.1.0-lig.1`, `lig/paddleocr-ko:v1.1.0-lig.1`입니다. 서버 이미지는 `RAGFlow/Dockerfile`(`LIG-Deployment/lig-ragflow.ps1 ragflow-build`)로 빌드하며 `infiniflow/ragflow_deps`와 인터넷이 필요합니다. 위 v1.0.0 반입본에는 새 서버 이미지가 없습니다. DeepDOC GPU 이미지는 제공하지 않습니다.
+현재 소스(`RAGFlow/` = 공식 v1.1.0, 43ee1ef 기준 LIG 구성)의 배포 이미지 이름은 `lig/ragflow:v1.1.0-lig.3`, `lig/ragflow-mcp:v1.1.0-lig.1`, `lig/paddleocr-ko:v1.1.0-lig.1`입니다. 서버 이미지는 `RAGFlow/Dockerfile`(`LIG-Deployment/lig-ragflow.ps1 ragflow-build`)로 빌드하며 `infiniflow/ragflow_deps`와 인터넷이 필요합니다. 위 v1.0.0 반입본에는 새 서버 이미지가 없습니다. DeepDOC GPU 이미지는 제공하지 않습니다.
 
 
 | 묶음 | 설치 위치 | 포함 내용 |

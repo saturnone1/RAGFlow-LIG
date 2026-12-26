@@ -108,4 +108,5 @@ Docker 볼륨 백업을 Kubernetes PVC에 복원하는 작업은 실제 StorageC
 - 백업 파일을 올릴 임시 PVC 또는 사내 오브젝트 저장소
 - StatefulSet 정지와 PVC 단독 마운트 절차
 - 기존 MySQL·Kvrocks·MinIO 비밀번호와, 기존 설치가 사용 중이던 경우에만 `LIG_DOCUMENT_PASSWORD_KEY` 승계
+- 첫 관리자 비밀번호 `DEFAULT_SUPERUSER_PASSWORD`는 Secret `lig-ragflow-secrets`에 두며 파드를 다시 만들어도 유지됩니다. `New-LigRagFlowSecret.ps1`을 기존 Secret에 다시 실행하면 이 값이 없을 때만 추가하고 다른 값은 바꾸지 않습니다. 관리자 계정이 이미 있는 DB에서는 이 값이 쓰이지 않으므로 기존 비밀번호는 그대로입니다.
 - 복원 후 Infinity 인덱스와 문서 개수 대조

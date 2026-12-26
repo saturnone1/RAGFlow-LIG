@@ -300,6 +300,19 @@ function Ensure-LigSecrets {
         $ocrVlTokenLine = "PADDLEOCR_VL_INTERNAL_TOKEN=$ocrVlToken"
         if ($ocrVlTokenLineIndex -ge 0) { $lines[$ocrVlTokenLineIndex] = $ocrVlTokenLine } else { $lines += $ocrVlTokenLine }
     }
+    # The first administrator is created once, from this value. Each install gets
+    # its own random password; the public sample value is never used. An existing
+    # administrator keeps its current password, so this value does not change it.
+    $superuserLineIndex = -1
+    for ($index = 0; $index -lt $lines.Count; $index++) {
+        if ($lines[$index] -match '^\s*DEFAULT_SUPERUSER_PASSWORD=') { $superuserLineIndex = $index }
+    }
+    $superuserPassword = if ($superuserLineIndex -ge 0) { ($lines[$superuserLineIndex] -split '=', 2)[1].Trim() } else { "" }
+    if ([string]::IsNullOrWhiteSpace($superuserPassword) -or $superuserPassword -eq "admin") {
+        $superuserLine = "DEFAULT_SUPERUSER_PASSWORD=$(New-RandomSecret)"
+        if ($superuserLineIndex -ge 0) { $lines[$superuserLineIndex] = $superuserLine } else { $lines += $superuserLine }
+        Write-Host "Generated the first administrator password in LIG-Deployment\.env.secret (used only when no administrator exists yet)."
+    }
     [IO.File]::WriteAllLines($secretFile, $lines, [Text.UTF8Encoding]::new($false))
     if (-not (Test-Path -LiteralPath $persistentStateDirectory -PathType Container)) {
         New-Item -ItemType Directory -Path $persistentStateDirectory -Force | Out-Null
@@ -529,6 +542,15 @@ function Invoke-Diagnostics {
             catch { $dependencyHealth = [pscustomobject]@{ status = "unavailable" } }
         }
     }
+    # The web port must forward /v1 (document passwords, personal OCR) to the API;
+    # otherwise the single-page app answers with HTML instead of JSON.
+    $webV1Proxy = $false
+    try {
+        $policy = Invoke-WebRequest -Uri "${uiUrl}v1/client_ocr/policy" -UseBasicParsing -TimeoutSec 10
+        $null = $policy.Content | ConvertFrom-Json
+        $webV1Proxy = $policy.StatusCode -eq 200 -and "$($policy.Headers['Content-Type'])" -match 'json'
+    }
+    catch { $webV1Proxy = $false }
     if ($apiReachable) {
         $healthDetail = "RAGFlow API is reachable. Authenticated tenant details require the caller's personal API key."
     }
@@ -605,6 +627,7 @@ function Invoke-Diagnostics {
         }
         Connectivity = [pscustomobject]@{
             ApiPing = $apiReachable
+            WebV1Proxy = $webV1Proxy
             DependencyHealth = $dependencyHealth
             OfficialMcp = $officialMcpProbe
             ManagementMcp = $managementMcpProbe

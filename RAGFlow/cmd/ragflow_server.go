@@ -81,6 +81,8 @@ func parseArgsFrom(argv []string) (*bootstrap.ServerArgs, error) {
 	args.LogLevel = app.Flag("log-level", "Log level").IsSetByUser(&logLevelSet).String()
 	args.Port = app.Flag("port", "HTTP port (API by default, admin with --admin)").IsSetByUser(&portSet).Int()
 	allowNewerDatabase := app.Flag("not-check-database", "Start against a newer metadata database").Hidden().Bool()
+	pruneOrphans := app.Flag("prune-orphan-chunk-tables", "List Infinity chunk tables whose dataset no longer exists, then exit").Bool()
+	deleteOrphans := app.Flag("delete-orphan-chunk-tables", "Drop the orphan chunk tables instead of only listing them").Bool()
 	validateFlags := registerEEFlags(app, args)
 
 	modes := []string{"admin", "api", "ingestor", "syncer", "chatter", "migrate"}
@@ -116,6 +118,8 @@ func parseArgsFrom(argv []string) (*bootstrap.ServerArgs, error) {
 		return nil, err
 	}
 	args.AllowNewerDatabase = *allowNewerDatabase
+	args.PruneOrphanChunkTables = *pruneOrphans || *deleteOrphans
+	args.DeleteOrphanChunkTables = *deleteOrphans
 	if help || version {
 		return args, nil
 	}
@@ -169,6 +173,8 @@ func printHelp(_ *bootstrap.ServerArgs) {
 	fmt.Fprintln(os.Stderr, "  --chatter          \tRun only the chat-channel service")
 	fmt.Fprintln(os.Stderr, "  --migrate          \tRun database migrations and exit")
 	fmt.Fprintln(os.Stderr, "Run --migrate before starting individual services.")
+	fmt.Fprintln(os.Stderr, "  --prune-orphan-chunk-tables\tList Infinity chunk tables whose dataset no longer exists, then exit")
+	fmt.Fprintln(os.Stderr, "  --delete-orphan-chunk-tables\tDrop those tables (without it nothing is deleted)")
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "  -f, --config string\tPath to configuration file")
 	fmt.Fprintln(os.Stderr, "  --data-dir string  \tData directory for in-process backends (desktop build only)")
@@ -396,6 +402,9 @@ func runServer(ctx context.Context, _ context.CancelFunc, arguments *bootstrap.S
 			common.Error("Failed to close doc engine", err)
 		}
 	}()
+	if arguments.PruneOrphanChunkTables {
+		return runPruneOrphanChunkTables(ctx, arguments.DeleteOrphanChunkTables, os.Stdout)
+	}
 	if err = kvrocks.Init(ctx); err != nil {
 		return fmt.Errorf("initialize Kvrocks: %w", err)
 	}

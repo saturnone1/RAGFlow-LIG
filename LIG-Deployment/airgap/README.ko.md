@@ -97,7 +97,7 @@ RAGFlow 컨테이너 안에서 접근 가능한 주소여야 하며, 모델명�
 
 ## 구성 내용
 
-- `lig/ragflow:v1.1.0-lig.2` 서버 이미지
+- `lig/ragflow:v1.1.0-lig.3` 서버 이미지
 - `lig/ragflow-mcp:v1.1.0-lig.1` LIG 관리 MCP 이미지
 - `lig/paddleocr-ko:v1.1.0-lig.1` 한국어 PP-OCRv5 CPU 이미지(`-IncludePaddleOcr` 추가 패키지만)
 - `lig/qwen3-embedding-tei:0.6b-1` Qwen3 0.6B 모델 내장 TEI CPU 이미지(`-IncludeEmbedding` 번들만)
