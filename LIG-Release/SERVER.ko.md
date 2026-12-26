@@ -62,8 +62,8 @@ kubectl get pods,pvc,svc -n lig-ragflow
 
 기본 YAML만으로 외부 접속은 열리지 않습니다. 기존 Ingress Controller와 네트워크/방화벽에서 HTTP 80 접근을 준비하십시오. 인증서·CA·TLS Secret 생성은 필요 없습니다.
 
-- 웹: http://ragflow.mits3.internal
-- 자체 MCP: http://ragflow-mcp.mits3.internal/mcp
+- 웹: http://ragflow.example.internal
+- 자체 MCP: http://ragflow-mcp.example.internal/mcp
 - 공식 MCP: 웹 도메인의 /api/v1/mcp
 - DNS 또는 각 클라이언트의 hosts에서 두 도메인을 실제 원격 Windows 서버 IP/Ingress 주소로 매핑합니다. localhost/Pod IP를 다른 PC의 주소로 사용하지 않습니다.
 
@@ -91,8 +91,8 @@ kubectl apply -f access/ingress-company.yaml
 
 `diff`는 차이가 있으면 종료 코드 1을 반환할 수 있습니다. 기존 edge의 추가 annotation·TLS Secret 이름 등 회사별 설정을 확인하고 필요한 값을 YAML에 보존한 뒤 적용합니다. Secret이 없으면 먼저 운영자가 승인된 서버 인증서를 해당 namespace에 준비해야 하며, Secret 없이 적용하면 NGINX의 기본 인증서로 HTTPS 오류가 재발할 수 있습니다. 과거 Traefik용 리소스나 같은 host의 중복 Ingress는 목록으로 확인하되 자동 삭제하지 않습니다. xwiki/docs/platform 및 Controller 설정은 이 파일의 대상이 아닙니다.
 
-- 회사 웹: `https://ragflow.mits3.internal`
-- 회사 자체 MCP: `https://ragflow-mcp.mits3.internal/mcp`
+- 회사 웹: `https://ragflow.example.internal`
+- 회사 자체 MCP: `https://ragflow-mcp.example.internal/mcp`
 
 서버 이미지와 무관한 Ingress 설정이므로 위 변경에 이미지 재빌드는 필요 없습니다. ConfigMap의 Web NGINX 설정까지 바꿨다면 이 namespace의 `lig-ragflow-web` Deployment만 갱신하여 subPath 마운트를 다시 읽힙니다. 운영 클러스터 적용·재시작은 이 문서 생성만으로 자동 실행되지 않습니다.
 

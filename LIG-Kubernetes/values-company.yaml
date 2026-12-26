@@ -8,7 +8,7 @@ ragflow:
   api:
     ingress:
       enabled: true
-      host: ragflow.mits3.internal
+      host: ragflow.example.internal
       tlsSecret: ragflow-company-tls
 paddleocr:
   enabled: false

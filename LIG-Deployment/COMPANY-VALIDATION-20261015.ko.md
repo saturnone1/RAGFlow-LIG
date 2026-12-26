@@ -11,7 +11,7 @@
 - 사내 Qwen3 8B 경로형 ID·4096차원·응답 count/index 검사, query/document 분리. 서버 지시문 중복 방지용 `LIG_QWEN_QUERY_INSTRUCTION` 운영 설정 제공. OpenAI 호환 서버에 OpenAI 전용 8191토큰 제한을 중복 적용하지 않음.
 - 회사 모델 registry·키 숨김 입력 등록·기존 인스턴스 보존·선택적 기본값 지정. 모델 타입 문자열 정규화. 생성 검증은 reasoning을 최종 답변으로 오인하지 않고 스트림을 닫음.
 - 운영값 `.env.operator`와 배포 원본 분리. API/worker/Compose에서 동일 운영값 적용. 백업·복원에 운영 설정 및 TLS 자료 포함(비공개 백업).
-- HTTPS `ragflow.mits3.internal`, 인증서 SAN·유효기간·개인키 검사, 클라이언트 hosts의 백업·충돌 검사·인코딩 보존·WhatIf. 실제 hosts/CA 저장소는 개발 PC에서 변경하지 않음.
+- HTTPS `ragflow.example.internal`, 인증서 SAN·유효기간·개인키 검사, 클라이언트 hosts의 백업·충돌 검사·인코딩 보존·WhatIf. 실제 hosts/CA 저장소는 개발 PC에서 변경하지 않음.
 - classic/containerd 간 `.Id` 종류 차이를 피하도록 플랫폼·RootFS diff ID·실행 설정 해시로 이미지 내용 검사. archive SHA-256 검사는 그대로 유지. 선택형 추가 패키지에도 동일 내용 검사 적용.
 - Docker와 Helm 회사 프로필 모두 모델 서비스 기본 비활성. CPU/RAM 상한 추가 없음. 외부 모델로 자동 fallback하지 않음.
 
@@ -23,7 +23,7 @@
 - 기존 UTF-8 무BOM 실행 스크립트의 Windows PowerShell 5.1 구문 오류를 재현하고 배포 스크립트를 UTF-8 BOM으로 정리. 실제 5.1 Compose config·회사 설정·모델 등록 검사 통과.
 - 독립 nginx 컨테이너에서 해당 DNS 이름의 시험 인증서를 검증하며 HTTPS 200 및 HTML no-store 확인. 시험 인증서는 폐기하며 번들에 포함하지 않음.
 - 실제 API: 3개 합성 계정의 개인/팀 데이터셋·소유자 필터·설정·멤버 제거, 두 MCP의 동시 호출 및 세션 재사용 권한 분리 통과.
-- 공식 MCP는 `Host: ragflow.mits3.internal`로 nginx의 `/mcp` 경로를 통과한 도구 호출까지 확인. TLS 종료를 Ingress에서 수행해도 같은 경로를 제공함.
+- 공식 MCP는 `Host: ragflow.example.internal`로 nginx의 `/mcp` 경로를 통과한 도구 호출까지 확인. TLS 종료를 Ingress에서 수행해도 같은 경로를 제공함.
 - 일반 텍스트·PDF·암호화 PDF → OCR/청킹 → 로컬 시험 임베딩 → Infinity 검색 통과. 시험 데이터/계정은 정리함. 이는 회사 원격 모델을 이 PC에서 실행했다는 뜻이 아님.
 - 기존 검색 유지·수동 청크 보존·1024→8차원 shadow index 전환, 실패 시 기존 모델/검색 보존 통과(별도 시험 모델).
 - 격리 worker 하나를 정지시킨 watchdog 시험에서 해당 worker만 교체되고 나머지 실행기는 유지됨을 확인.

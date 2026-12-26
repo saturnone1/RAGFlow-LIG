@@ -1,7 +1,7 @@
 ﻿[CmdletBinding(SupportsShouldProcess)]
 param(
     [string]$ServerIP,
-    [string]$Hostname = 'ragflow.mits3.internal',
+    [string]$Hostname = 'ragflow.example.internal',
     [switch]$Remove,
     [string]$HostsPath = "$env:SystemRoot\System32\drivers\etc\hosts"
 )

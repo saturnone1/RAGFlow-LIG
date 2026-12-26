@@ -6,7 +6,7 @@
 
 인터넷 가능한 빌드 PC에서는 `LIG-Deployment/airgap-export.ps1 -Company -Destination <비어 있는 출력 폴더>`로 회사용 서버 번들을 생성합니다. 이 모드는 반입 파일의 Docker·Kubernetes 기본값을 개인 OCR/회사 원격 모델 전용으로 지정하며 개발 PC의 실행 설정은 변경하지 않습니다. TLS 인증서와 실제 서버 IP는 설치 시 아래 절차로 지정합니다. 기존 개인 OCR 추가 패키지를 다시 반입할 필요는 없습니다.
 
-Docker Desktop의 Linux containers 및 WSL 서비스를 먼저 확인합니다. 회사 관리 서버가 아니어도 됩니다. `ragflow.mits3.internal`을 SAN에 포함한 개인 원격 PC 인증서도 지원합니다. `New-ServerCertificate.ps1`로 자체 서명 인증서를 만들거나 기존 인증서를 사용합니다. PEM 인증서와 암호화되지 않은 PEM 개인키가 필요합니다. 개인키는 서버에만 보관하며 공개 인증서의 SHA-256을 별도로 확인한 뒤 클라이언트에서 신뢰 등록합니다.
+Docker Desktop의 Linux containers 및 WSL 서비스를 먼저 확인합니다. 회사 관리 서버가 아니어도 됩니다. `ragflow.example.internal`을 SAN에 포함한 개인 원격 PC 인증서도 지원합니다. `New-ServerCertificate.ps1`로 자체 서명 인증서를 만들거나 기존 인증서를 사용합니다. PEM 인증서와 암호화되지 않은 PEM 개인키가 필요합니다. 개인키는 서버에만 보관하며 공개 인증서의 SHA-256을 별도로 확인한 뒤 클라이언트에서 신뢰 등록합니다.
 
 처음 압축을 푼 폴더에서 PowerShell로 실행합니다. bash는 사용하지 않습니다.
 
@@ -39,7 +39,7 @@ Docker Desktop의 Linux containers 및 WSL 서비스를 먼저 확인합니다. 
 
 이 스크립트는 클라이언트의 hosts에 정적 이름 매핑을 기록합니다. DNS 서버 자체를 생성하는 것은 아닙니다. 백업을 남기며 충돌하는 기존 항목은 자동 덮어쓰지 않습니다. 제거는 `-Remove`입니다. 도메인 DNS에 이미 등록했다면 hosts 수정은 필요 없습니다.
 
-브라우저 주소는 **https://ragflow.mits3.internal** 입니다. `Client-Access/Install-RagflowCertificate.ps1 -CertificateFile <서버 공개 인증서> -ExpectedSha256 <서버에서 확인한 SHA-256>`로 신뢰 등록합니다. 기관 CA라면 해당 루트를 등록합니다. hosts 등록만으로 인증서 신뢰가 생기지 않습니다. 기본 공식 MCP의 HTTPS 경로는 `/mcp`입니다. LIG 관리 MCP는 기존 42306 `/mcp` 경로를 유지하며 별도 공개 시 인증·TLS 프록시를 구성하십시오.
+브라우저 주소는 **https://ragflow.example.internal** 입니다. `Client-Access/Install-RagflowCertificate.ps1 -CertificateFile <서버 공개 인증서> -ExpectedSha256 <서버에서 확인한 SHA-256>`로 신뢰 등록합니다. 기관 CA라면 해당 루트를 등록합니다. hosts 등록만으로 인증서 신뢰가 생기지 않습니다. 기본 공식 MCP의 HTTPS 경로는 `/mcp`입니다. LIG 관리 MCP는 기존 42306 `/mcp` 경로를 유지하며 별도 공개 시 인증·TLS 프록시를 구성하십시오.
 
 RAGFlow 컨테이너에서 모델 gateway 이름도 해석되어야 합니다. 클라이언트 hosts는 Docker 내부로 전파되지 않습니다. 회사 DNS가 Docker에서 동작하지 않으면 운영 서버의 Docker DNS 또는 명시적인 Compose `extra_hosts`를 구성하고 API·worker 양쪽에서 확인하십시오. gateway IP를 소스에 하드코딩하지 않습니다.
 
@@ -50,7 +50,7 @@ RAGFlow 컨테이너에서 모델 gateway 이름도 해석되어야 합니다. �
 모델 등록은 해당 팀 소유자의 개인 API 키로 수행합니다. 공유 gateway 키·임베딩 키·개인 RAGFlow API 키를 혼용하지 마십시오.
 
 ```powershell
-.\LIG-Deployment\Register-CompanyModels.ps1 -BaseUrl https://ragflow.mits3.internal -SetDefaults
+.\LIG-Deployment\Register-CompanyModels.ps1 -BaseUrl https://ragflow.example.internal -SetDefaults
 ```
 
 세 종류 키를 숨김 입력으로 받으며 스크립트나 이미지에 저장하지 않습니다. 키는 RAGFlow 모델 인스턴스에 저장되므로 DB 백업은 비밀 데이터로 관리하십시오. 기존 동명 인스턴스는 보존합니다. 연결 오류가 나면 UI에서 저장값을 검토하며 임의 모델로 fallback하지 않습니다. 사내 endpoint가 HTTP인 경우 gateway까지의 트래픽은 TLS가 아니므로 신뢰된 사내 네트워크에서 사용하십시오.

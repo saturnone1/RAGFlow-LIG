@@ -3,7 +3,7 @@ param(
     [string]$CertificateFile,
     [string]$PrivateKeyFile,
     [switch]$HttpOnly,
-    [string]$Hostname = 'ragflow.mits3.internal',
+    [string]$Hostname = 'ragflow.example.internal',
     [int]$HttpsPort = 443
 )
 $ErrorActionPreference = 'Stop'

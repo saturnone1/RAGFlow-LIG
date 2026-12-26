@@ -9,7 +9,7 @@ $target=Join-Path $temporaryDirectory '.env.operator'
 if((Get-Item -LiteralPath $target).Length -ne 0){throw 'WhatIf modified configuration'}
 & $scriptPath -HttpOnly
 $configuration=Get-Content -LiteralPath $target -Raw
-foreach($required in @('LIG_REMOTE_MODELS_ONLY=true','LIG_HTTPS_ENABLED=false','LIG_PUBLIC_HOST=ragflow.mits3.internal','SVR_WEB_HTTPS_PORT=0.0.0.0:443','PADDLEOCR_DIRECT_WORKERS=2','PADDLEOCR_REQUEST_TIMEOUT=0')){
+foreach($required in @('LIG_REMOTE_MODELS_ONLY=true','LIG_HTTPS_ENABLED=false','LIG_PUBLIC_HOST=ragflow.example.internal','SVR_WEB_HTTPS_PORT=0.0.0.0:443','PADDLEOCR_DIRECT_WORKERS=2','PADDLEOCR_REQUEST_TIMEOUT=0')){
     if(-not $configuration.Contains($required)){throw "Missing company setting: $required"}
 }
 $rejected=$false

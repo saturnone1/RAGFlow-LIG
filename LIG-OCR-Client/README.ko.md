@@ -14,9 +14,9 @@
 
 ```powershell
 # 서버 주소는 origin만 허용합니다(경로·쿼리·사용자 정보 불가).
-.\Install.ps1 -ServerUrl https://ragflow.mits3.internal -ApiKeyFile .\my.key
+.\Install.ps1 -ServerUrl https://ragflow.example.internal -ApiKeyFile .\my.key
 # 사내 DNS가 없으면 hosts 대신 컨테이너에 주소를 지정합니다.
-.\Install.ps1 -ServerUrl https://ragflow.mits3.internal -ServerIP 10.0.0.10 -ApiKeyFile .\my.key
+.\Install.ps1 -ServerUrl https://ragflow.example.internal -ServerIP 10.0.0.10 -ApiKeyFile .\my.key
 # PaddleOCR-VL 사용
 .\Install.ps1 -Engine paddleocr-vl -ApiKeyFile .\my.key
 ```

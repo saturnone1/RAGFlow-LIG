@@ -6,20 +6,20 @@ foreach ($encoding in @([Text.UTF8Encoding]::new($false),[Text.UTF8Encoding]::ne
     $target=Join-Path $temporaryDirectory ([Guid]::NewGuid().ToString('N'))
     $original="# 한글 주석`r`n127.0.0.1 localhost`r`n"
     [IO.File]::WriteAllText($target,$original,$encoding)
-    & $script -HostsPath $target -ServerIP '192.168.0.11' -WhatIf
+    & $script -HostsPath $target -ServerIP '192.0.2.11' -WhatIf
     if([IO.File]::ReadAllText($target) -ne $original){throw 'WhatIf modified hosts'}
-    & $script -HostsPath $target -ServerIP '192.168.0.11'
+    & $script -HostsPath $target -ServerIP '192.0.2.11'
     $first=[IO.File]::ReadAllText($target)
-    & $script -HostsPath $target -ServerIP '192.168.0.11'
+    & $script -HostsPath $target -ServerIP '192.0.2.11'
     if([IO.File]::ReadAllText($target) -ne $first){throw 'Not idempotent'}
-    & $script -HostsPath $target -ServerIP '192.168.0.12'
+    & $script -HostsPath $target -ServerIP '192.0.2.12'
     if([IO.File]::ReadAllText($target) -notmatch '192\.168\.0\.12'){throw 'IP update failed'}
     & $script -HostsPath $target -Remove
     if([IO.File]::ReadAllText($target) -ne $original){throw 'Remove or encoding preservation failed'}
 }
 $target=Join-Path $temporaryDirectory 'conflict'
-[IO.File]::WriteAllText($target,"192.168.0.1 ragflow.mits3.internal`n")
+[IO.File]::WriteAllText($target,"192.0.2.1 ragflow.example.internal`n")
 $rejected=$false
-try{& $script -HostsPath $target -ServerIP '192.168.0.11'}catch{$rejected=$true}
+try{& $script -HostsPath $target -ServerIP '192.0.2.11'}catch{$rejected=$true}
 if(-not $rejected){throw 'Existing unmanaged entry was overwritten'}
 Write-Host "PASS: UTF-8/BOM/UTF-16, WhatIf, idempotence, IP update, removal, conflict. Temporary fixtures: $temporaryDirectory"
