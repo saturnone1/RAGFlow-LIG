@@ -154,7 +154,7 @@ func (s *UserService) Register(ctx context.Context, req *RegisterRequest) (*enti
 	isSuperuser := false
 	language := defaultUserLanguage()
 	colorSchema := "Bright"
-	timezone := "UTC+8\tAsia/Shanghai"
+	timezone := defaultUserTimezone
 
 	now := time.Now().Truncate(time.Second)
 	user := &entity.User{
@@ -515,6 +515,10 @@ func (s *UserService) constantTimeCompare(a, b []byte) bool {
 	return result == 0
 }
 
+// defaultUserTimezone is stored for new accounts and shown for accounts
+// that have no saved time zone.
+const defaultUserTimezone = "UTC+9\tAsia/Seoul"
+
 func defaultUserLanguage() string {
 	if strings.Contains(common.GetEnv(common.EnvLang), "zh_CN") {
 		return "Chinese"
@@ -621,7 +625,7 @@ func (s *UserService) GetUserProfile(ctx context.Context, user *entity.User) map
 	}
 
 	// Get timezone
-	timezone := "UTC+8\tAsia/Shanghai"
+	timezone := defaultUserTimezone
 	if user.Timezone != nil && *user.Timezone != "" {
 		timezone = *user.Timezone
 	}

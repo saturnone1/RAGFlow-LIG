@@ -420,5 +420,8 @@
   "web/src/pages/agent/form/agent-form/tool-popover/tool-command.tsx",
   "web/src/pages/agent/form/begin-form/webhook/index.tsx",
   "web/src/pages/agent/form/begin-form/webhook/response.tsx",
-  "web/src/pages/home/templates/template-grid.test.tsx"
+  "web/src/pages/home/templates/template-grid.test.tsx",
+  "internal/entity/user.go",
+  "web/src/constants/setting.ts",
+  "web/src/pages/user-setting/preferences/hooks/use-preferences.test.tsx"
 ]

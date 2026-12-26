@@ -28,7 +28,7 @@ type User struct {
 	Avatar          *string    `gorm:"column:avatar;type:longtext" json:"avatar,omitempty"`
 	Language        *string    `gorm:"column:language;size:32;index;default:'English'" json:"language,omitempty"`
 	ColorSchema     *string    `gorm:"column:color_schema;size:32;index;default:'Bright'" json:"color_schema,omitempty"`
-	Timezone        *string    `gorm:"column:timezone;size:64;index;default:'UTC+8\tAsia/Shanghai'" json:"timezone,omitempty"`
+	Timezone        *string    `gorm:"column:timezone;size:64;index;default:'UTC+9\tAsia/Seoul'" json:"timezone,omitempty"`
 	LastLoginTime   *time.Time `gorm:"column:last_login_time;index" json:"last_login_time,omitempty"`
 	LastLoginTenant *string    `gorm:"column:last_login_tenant;size:32" json:"-"`
 	IsAuthenticated string     `gorm:"column:is_authenticated;size:1;not null;default:1;index" json:"is_authenticated"`

@@ -58,11 +58,12 @@ describe('usePreferences', () => {
     expect(timezone).toBe(ShanghaiTimezone.name);
   });
 
-  it('falls back to the browser time zone when none is saved', () => {
+  it('falls back to Asia/Seoul when none is saved', () => {
     expect(DEFAULT_TIMEZONE).toBeDefined();
 
     const { timezone } = setupHook({ timezone: '' });
 
+    expect(DEFAULT_TIMEZONE.id).toBe('Asia/Seoul');
     expect(timezone).toBe(DEFAULT_TIMEZONE.name);
   });
 
