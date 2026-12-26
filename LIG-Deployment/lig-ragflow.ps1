@@ -700,7 +700,8 @@ switch ($Action) {
         $ragflowImage = Get-ConfigurationValue $configuration "RAGFLOW_IMAGE"
         if ([string]::IsNullOrWhiteSpace($ragflowImage)) { throw "RAGFLOW_IMAGE 설정이 없습니다." }
         if (-not (Test-Path -LiteralPath $ragflowDockerfile -PathType Leaf)) { throw "RAGFlow v1.1.0 Dockerfile을 찾을 수 없습니다: $ragflowDockerfile" }
-        Invoke-Docker @("build", "--file", $ragflowDockerfile, "--tag", $ragflowImage, $ragflowDirectory)
+        $ragflowVersion = $ragflowImage.Substring($ragflowImage.LastIndexOf(':') + 1)
+        Invoke-Docker @("build", "--file", $ragflowDockerfile, "--build-arg", "RAGFLOW_VERSION=$ragflowVersion", "--tag", $ragflowImage, $ragflowDirectory)
         Write-Host "Built $ragflowImage"
     }
     "mcp-build" {
