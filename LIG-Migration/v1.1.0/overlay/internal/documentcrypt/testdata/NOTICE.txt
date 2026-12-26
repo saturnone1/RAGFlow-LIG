@@ -1,0 +1,5 @@
+The *_password.* files in this directory are test inputs from
+https://github.com/nolze/msoffcrypto-tool (commit 6d9e72c58de2cf7df1ab45ac0d74ebedac8c58e3,
+tests/inputs), distributed under the MIT License, Copyright (c) 2015 nolze.
+All use the password "Password1234_" except xor_password_123456789012345.xls
+("123456789012345"). They are used unchanged.
