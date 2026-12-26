@@ -1,6 +1,6 @@
 LIG-Migration v1.1.0 (공식 RAGFlow v1.1.0 = 43ee1ef 기준)
 ==========================================================
-v1.0.0 디렉터리는 그대로 보존한다. 이 디렉터리는 v1.1.0 위에 LIG 개선을 얹은 결과(RAGFlow/)를 재현한다.
+v1.0.0 디렉터리에는 v1.1.0 도구가 읽는 targets.json만 남겼다. 나머지는 git 태그 release/ragflow-v1.0.0-lig-canonical 에서 복구한다. 이 디렉터리는 v1.1.0 위에 LIG 개선을 얹은 결과(RAGFlow/)를 재현한다.
 
 도구
 - merge3.mjs          v1.0.0(base) / v1.1.0(theirs) / LIG(ours) 3-way 병합. 충돌은 conflicts.json 으로 보고(작업 후 삭제).

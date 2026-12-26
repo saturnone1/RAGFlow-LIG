@@ -7,7 +7,7 @@ LIG RAGFlow 작업 이력 정리
 1. 원본과 확장 분리
 - RAGFlow/는 LIG-Deployment/upstream-version.json에 고정한 v0.27.2 소스입니다.
 - 기존 Docker/Helm 운영 구성은 LIG-Deployment와 LIG-Kubernetes에 있습니다.
-- 1.0.0 이식은 LIG-Migration/v1.0.0의 해시 고정 패치와 오버레이로 관리합니다.
+- 1.0.0 이식 정본은 git 태그 release/ragflow-v1.0.0-lig-canonical 에서 복구합니다(LIG-Migration/v1.0.0은 targets.json만 남김). 현재 이식은 LIG-Migration/v1.1.0입니다.
   루트 RAGFlow/를 1.0.0 원본이라고 해석하지 마십시오.
 
 2. LIG 기능과 운영 개선
@@ -28,7 +28,7 @@ LIG RAGFlow 작업 이력 정리
 4. 최근 회귀 검증과 수정
 - 2026-11-24: 느린 응답·장애 주입 환경의 UI, 권한, 저장 동작과
   장시간 모델 응답 경로를 점검하고 수정했습니다.
-  세부 결과는 LIG-Migration/v1.0.0/tests의 BROWSER 관련 기록에 있습니다.
+  세부 결과는 git 태그 release/ragflow-v1.0.0-lig-canonical 의 LIG-Migration/v1.0.0/tests BROWSER 기록에 있습니다.
 - 2026-11-26: 모델 API 키 저장 칼럼을 VARCHAR(512)에서 TEXT로 확장했습니다.
   기존 데이터 보존과 긴 합성 키의 생성·수정·DB 왕복 검증을 포함합니다.
   서버 전용 이미지와 DB 마이그레이션 적용 절차를 별도로 제공합니다.
