@@ -119,7 +119,7 @@ static class ToolContracts
         foreach (var field in fields)
             Check(allowed.Contains(field), $"{where} sends body field '{field}' that the Go handler does not accept");
         if (request.Path == "api/v1/datasets" && request.Method == "POST")
-            Check(!fields.Contains("chunk_method") && fields.Contains("parser_id"), $"{where} must use parser_id, not chunk_method");
+            Check(!fields.Contains("chunk_method") && fields.Contains("parser_id") && fields.Contains("parse_type"), $"{where} must use parser_id with parse_type, not chunk_method");
     }
 
     static async Task BehaviourAsync(string filesRoot)
@@ -136,6 +136,8 @@ static class ToolContracts
             var error = await Assert<McpException>(() => Tools(rejected, true, filesRoot).ListRagFlowDocuments("d"));
             Check(error.Message.Contains("API key"), "an invalid key is reported with a clear message");
         }
+        var invalid = await Assert<McpException>(() => Tools(new Recorder { Body = "{\"code\":102,\"message\":\"parse_type is required\"}" }, true, filesRoot).ListRagFlowDocuments("d"));
+        Check(!invalid.Message.Contains("API key") && invalid.Message.Contains("parse_type"), "a validation error is not reported as a rejected API key");
 
         // Writes disabled: a clear MCP error, no request.
         var readOnly = new Recorder();
