@@ -13,7 +13,7 @@ type deliveryMsg struct {
 }
 
 func (m *deliveryMsg) Metadata() (*jetstream.MsgMetadata, error) { return m.meta, nil }
-func (m *deliveryMsg) Term() error                                { m.termd++; return nil }
+func (m *deliveryMsg) Term() error                               { m.termd++; return nil }
 
 func TestNatsMessageHandleDeliveryCountAndTerm(t *testing.T) {
 	msg := &deliveryMsg{meta: &jetstream.MsgMetadata{NumDelivered: 7}}
