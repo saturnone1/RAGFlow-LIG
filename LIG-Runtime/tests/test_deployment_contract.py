@@ -10,7 +10,6 @@ class DeploymentContractTests(unittest.TestCase):
         cls.launcher = (cls.repository / "LIG-Deployment/lig-ragflow.ps1").read_text(encoding="utf-8")
         cls.airgap_export = (cls.repository / "LIG-Deployment/airgap-export.ps1").read_text(encoding="utf-8")
         cls.airgap_import = (cls.repository / "LIG-Deployment/airgap-import.ps1").read_text(encoding="utf-8")
-        cls.ui_dockerfile = (cls.repository / "LIG-UI/Dockerfile").read_text(encoding="utf-8")
 
     def test_database_migration_is_a_one_shot_dependency(self) -> None:
         self.assertIn("ragflow-migrate:", self.compose)
@@ -35,11 +34,10 @@ class DeploymentContractTests(unittest.TestCase):
         self.assertNotIn("LIG_MCP_API_KEY:", management)
         self.assertIn("LIG_LEGACY_MCP_API_KEY:", self.compose)
 
-    def test_airgapped_team_membership_patch_is_packaged(self) -> None:
+    def test_runtime_patch_manifest_includes_team_membership(self) -> None:
         import json
         manifest = json.loads((self.repository / "LIG-Runtime/patches/manifest.json").read_text(encoding="utf-8"))
         self.assertIn("api/apps/restful_apis/tenant_api.py", manifest["files"])
-        self.assertIn("COPY LIG-Runtime/patches/", self.ui_dockerfile)
 
     def test_recovery_test_is_explicit(self) -> None:
         self.assertIn('"recovery-test" { Invoke-RecoveryTest }', self.launcher)

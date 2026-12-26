@@ -1,5 +1,5 @@
 ﻿param(
-    [ValidateSet("config", "pull", "build", "gpu-build", "ui-build", "mcp-build", "ocr-build", "paddleocr-start", "paddleocr-stop", "paddleocr-status", "paddleocr-test", "paddleocr-vl-build", "paddleocr-vl-pull", "paddleocr-vl-start", "paddleocr-vl-stop", "paddleocr-vl-status", "paddleocr-vl-test", "embedding-build", "embedding-start", "embedding-stop", "embedding-status", "embedding-test", "start", "stop", "status", "diagnostics", "recovery-test", "logs")]
+    [ValidateSet("config", "pull", "build", "mcp-build", "ocr-build", "paddleocr-start", "paddleocr-stop", "paddleocr-status", "paddleocr-test", "paddleocr-vl-build", "paddleocr-vl-pull", "paddleocr-vl-start", "paddleocr-vl-stop", "paddleocr-vl-status", "paddleocr-vl-test", "embedding-build", "embedding-start", "embedding-stop", "embedding-status", "embedding-test", "start", "stop", "status", "diagnostics", "recovery-test", "logs")]
     [string]$Action = "status"
 )
 
@@ -16,8 +16,6 @@ $persistentStateDirectory = Join-Path ([Environment]::GetFolderPath("LocalApplic
 $persistentSecretFile = Join-Path $persistentStateDirectory ".env.secret"
 $logDirectory = Join-Path $deploymentDirectory "ragflow-logs"
 $mcpDataDirectory = Join-Path $deploymentDirectory "mcp-files"
-$uiDockerfile = Join-Path $workspaceDirectory "LIG-UI\Dockerfile"
-$gpuUiDockerfile = Join-Path $workspaceDirectory "LIG-UI\Dockerfile.gpu"
 $mcpDirectory = Join-Path $workspaceDirectory "RAGFlow-MCP-LIG"
 $mcpDockerfile = Join-Path $mcpDirectory "Dockerfile"
 $ocrDirectory = Join-Path $workspaceDirectory "LIG-PaddleOCR"
@@ -796,11 +794,6 @@ switch ($Action) {
         Invoke-Docker @("pull", "infiniflow/ragflow:v0.27.2")
         Invoke-Compose @("pull", "infinity", "mysql", "minio", "redis")
     }
-    "ui-build" {
-        Assert-FreeSpace
-        Invoke-Docker @("build", "--file", $uiDockerfile, "--tag", "lig/ragflow-ui:v0.27.2-4", $workspaceDirectory)
-        Write-Host "Built lig/ragflow-ui:v0.27.2-4"
-    }
     "mcp-build" {
         Assert-FreeSpace
         Invoke-Docker @("build", "--file", $mcpDockerfile, "--tag", "lig/ragflow-mcp:v0.27.2-1", $mcpDirectory)
@@ -810,11 +803,6 @@ switch ($Action) {
         Assert-FreeSpace
         Invoke-Docker @("build", "--file", $ocrDockerfile, "--tag", "lig/paddleocr-ko:v0.27.2-1", $ocrDirectory)
         Write-Host "Built lig/paddleocr-ko:v0.27.2-1"
-    }
-    "gpu-build" {
-        Assert-FreeSpace
-        Invoke-Docker @("build", "--file", $gpuUiDockerfile, "--tag", "lig/ragflow-ui-gpu:v0.27.2-3", $workspaceDirectory)
-        Write-Host "RAGFlow/DeepDOC용 CUDA 이미지를 빌드했습니다. 일반 PaddleOCR는 CPU 이미지를 공용으로 사용합니다."
     }
     "embedding-build" {
         Assert-FreeSpace
@@ -850,10 +838,9 @@ switch ($Action) {
     }
     "build" {
         Assert-FreeSpace
-        Invoke-Docker @("build", "--file", $uiDockerfile, "--tag", "lig/ragflow-ui:v0.27.2-4", $workspaceDirectory)
         Invoke-Docker @("build", "--file", $mcpDockerfile, "--tag", "lig/ragflow-mcp:v0.27.2-1", $mcpDirectory)
         Invoke-Docker @("build", "--file", $ocrDockerfile, "--tag", "lig/paddleocr-ko:v0.27.2-1", $ocrDirectory)
-        Write-Host "Built LIG UI, management MCP, and Korean PaddleOCR images."
+        Write-Host "Built management MCP and Korean PaddleOCR images."
     }
     "start" {
         Assert-LigConfiguration
@@ -879,13 +866,7 @@ switch ($Action) {
 
         $ragflowImageInspect = Invoke-DockerCapture -Arguments @("image", "inspect", "--format", "{{.Id}}", $ragflowImage) -AllowFailure
         if ($ragflowImageInspect.ExitCode -ne 0) {
-            if ($device -eq "gpu") {
-                throw "Required GPU RAGFlow image is missing: $ragflowImage. Run gpu-build or import the GPU air-gap bundle first."
-            }
-            if (-not (Test-Path -LiteralPath $uiDockerfile -PathType Leaf)) {
-                throw "RAGFlow image is missing and its Dockerfile is unavailable: $ragflowImage"
-            }
-            Invoke-Docker @("build", "--file", $uiDockerfile, "--tag", $ragflowImage, $workspaceDirectory)
+            throw "Required RAGFlow image is missing: $ragflowImage. Import the air-gap bundle or load the image first."
         }
 
         $mcpImageInspect = Invoke-DockerCapture -Arguments @("image", "inspect", "--format", "{{.Id}}", $mcpImage) -AllowFailure

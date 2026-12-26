@@ -18,7 +18,7 @@
 
 Docker Desktop Linux 컨테이너 또는 Linux Docker Engine/Compose v2를 준비합니다. PaddleOCR-VL은 NVIDIA GPU와 정상적인 NVIDIA Container Toolkit/WSL GPU 전달이 필요합니다. 12 GiB라는 용량만으로 모든 GPU에서 기동/성능을 보장하지 않습니다. DeepDOC은 CPU 설치가 가능하고 GPU 설치는 선택입니다.
 
-인터넷이 가능한 빌드 PC에서 저장소의 `LIG-Deployment/lig-ragflow.ps1 build`로 기본 UI 이미지를 준비한 뒤, 이 폴더의 `Build.ps1`로 `lig/ocr-client:v0.27.2-2`를 만듭니다. DeepDOC GPU가 필요하면 `Build.ps1 -DeepDocGPU`도 실행합니다. PaddleOCR-VL은 기존 LIG 배포의 모델 이미지 준비 기능으로 아래 이미지들을 미리 확보합니다.
+기본 UI 이미지 `lig/ragflow-ui:v0.27.2-4`가 있는 빌드 PC에서 이 폴더의 `Build.ps1`로 `lig/ocr-client:v0.27.2-2`를 만듭니다. UI 이미지 빌드 정의(LIG-UI/Dockerfile)와 GPU 이미지(`lig/ragflow-ui-gpu`, `Build.ps1 -DeepDocGPU`) 빌드는 삭제됐으므로 태그 `archive/ragflow-v0.27.2-9a3c29a`에서 복구합니다. PaddleOCR-VL은 기존 LIG 배포의 모델 이미지 준비 기능으로 아래 이미지들을 미리 확보합니다.
 
 | 선택 | 반입할 이미지 |
 |---|---|
