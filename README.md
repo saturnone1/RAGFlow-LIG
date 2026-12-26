@@ -1,23 +1,81 @@
-# RAG-LIG workspace
+# RAGFlow-LIG
 
-## 회사용 수동 배포 반입본
+[한국어](README.ko.md) · **English**
 
-별도 환경에서 검증한 v1.0.0 Go 서버 이미지 + Kubernetes YAML과 개인 OCR 이미지 + Compose를 분리해 제공합니다. 시스템 서비스·WSL·방화벽을 제어하는 설치 스크립트는 반입본에 포함하지 않습니다. 배포 버전·설치·검증 범위는 [LIG-Release/README.ko.md](LIG-Release/README.ko.md)를 참고하십시오. 기존 0.27.2 Docker Compose/차트와 원본 폴더는 별도로 보존하며 운영 데이터를 자동 이전하지 않습니다.
+> Customization and deployment workspace for [RAGFlow](https://github.com/infiniflow/ragflow) v1.1.0: Korean UI, air-gapped packaging, split server/client OCR, and a management MCP adapter.
 
-1.0 패키징 도구는 삭제했으며 태그 `release/ragflow-v1.0.0-lig-canonical`에서 복구합니다. 기능별 변경과 검증의 경계는 [복구·검증 정리](LIG-Release/RECOVERY-RESULT.ko.md), 실제 반입 완료 여부는 각 묶음의 manifest.json을 기준으로 확인합니다.
+![Upstream](https://img.shields.io/badge/upstream-RAGFlow%20v1.1.0-blue)
+![Languages](https://img.shields.io/badge/code-Go%20%7C%20Python%20%7C%20TypeScript-informational)
+![Deploy](https://img.shields.io/badge/deploy-Docker%20Compose%20%7C%20Helm%20(k3s)-success)
+![Upstream license](https://img.shields.io/badge/RAGFlow%20license-Apache--2.0-green)
 
-- 서버: 기존 **Windows WSL의 Kubernetes/k3s**에 이미지와 YAML을 반입합니다. 서버에서 Docker를 함께 운영할 필요가 없습니다. [서버 안내](LIG-Release/SERVER.ko.md)
-- 개인 OCR: 본인 PC의 **일반 Docker Compose**로 실행합니다. 서버 HTTP/HTTPS 주소와 본인 API 키만 설정합니다. HTTPS 강제·CA 파일·인증서 검증은 없으며 사용자 권한 검사는 유지합니다. 신뢰하는 폐쇄망 전용입니다. [클라이언트 안내](LIG-Release/CLIENT.ko.md)
-- 연결: 클라이언트가 서버에 접속해 본인 작업을 가져옵니다. PC 수신 포트, IP 등록, 장치별 인증서·토큰·Keyring은 필요 없습니다. 팀에 문서를 공유해도 다른 사람의 개인 OCR로 실행되지 않습니다.
+This repository keeps the upstream RAGFlow source under `RAGFlow/` and layers LIG-specific changes and deployment tooling beside it. The goal is a RAG platform that can be installed in a closed (air-gapped) network, with heavy document OCR running on the uploader's own PC.
 
-- `RAGFlow/`: RAGFlow v1.1.0 (43ee1ef) with LIG changes; see LIG-Migration/v1.1.0
-- `RAGFlow-MCP-LIG/`: LIG management MCP adapter (admin tools only; search uses the official RAGFlow MCP, enabled in the Compose and Helm deployments). Client setup for both: [`LIG-Release/MCP-CLIENT.ko.md`](LIG-Release/MCP-CLIENT.ko.md)
-- `LIG-Deployment/`: local Docker Compose overlay, environment files, and air-gap scripts
+## Highlights
 
-RAGFlow is started from `LIG-Deployment/lig-ragflow.ps1` while the upstream source remains isolated under `RAGFlow/`.
+- **Upstream kept isolated** — `RAGFlow/` is RAGFlow v1.1.0 (commit `43ee1ef`) with LIG changes; the deployment overlay never edits it in place.
+- **Air-gapped deployment** — Docker Compose overlay (`LIG-Deployment/`) and a Helm chart (`LIG-Kubernetes/`) with export/import scripts for offline image transfer.
+- **Server/client split** — the server runs web, API, admin, workers and MCP on Kubernetes; OCR (DeepDOC CPU or PaddleOCR-VL) runs in a plain Docker Compose stack on the user's PC and pulls that user's own jobs.
+- **Management MCP** — `RAGFlow-MCP-LIG/` exposes admin tools; search uses the official RAGFlow MCP.
+- **Korean localization** — Korean home page, template translations and Asia/Seoul default time zone (`LIG-UI/`).
+- **Optional components** — Korean PaddleOCR service (`LIG-PaddleOCR/`), CPU embedding adapter based on Qwen3-Embedding-0.6B (`LIG-Embedding/`).
 
-Deployment, document-processing architecture, parser policy, worker tuning, and diagnostics are documented in [`LIG-Deployment/README.ko.md`](LIG-Deployment/README.ko.md). Run `./LIG-Deployment/lig-ragflow.ps1 diagnostics` to collect a redacted operational report.
-# 개인 PC OCR
+## Architecture
 
-회사 임베딩·대화 모델은 원격 API로 사용하고, PaddleOCR-VL/DeepDOC은 문서 업로더 본인 PC에서 실행합니다. 현재 1.0용 설치·연결 방법은 [LIG-Release/CLIENT.ko.md](LIG-Release/CLIENT.ko.md), 모델·이미지 구성은 [LIG-Release/OCR-RUNTIMES.ko.txt](LIG-Release/OCR-RUNTIMES.ko.txt)를 참고하십시오. 현재 DeepDOC은 Go CPU 경로입니다.
+```mermaid
+flowchart LR
+  user[Browser / MCP client] --> web[Web UI + REST API]
+  subgraph Server["Server (Kubernetes / k3s or Compose)"]
+    web --> ragflow[RAGFlow Go server<br/>+ ingestor]
+    ragflow --> infinity[(Infinity)]
+    ragflow --> mysql[(MySQL)]
+    ragflow --> minio[(MinIO)]
+    ragflow --> queue[(Kvrocks / NATS JetStream)]
+    mcp[LIG management MCP] --> ragflow
+  end
+  subgraph PC["Uploader PC (Docker Compose)"]
+    ocr[DeepDOC CPU / PaddleOCR-VL]
+  end
+  ocr -- fetches own jobs --> ragflow
+  ragflow -. remote chat / embedding API .-> models[(Model APIs)]
+```
 
+## Repository layout
+
+| Path | Purpose |
+|---|---|
+| `RAGFlow/` | Upstream RAGFlow v1.1.0 source with LIG changes |
+| `RAGFlow-MCP-LIG/` | LIG management MCP adapter |
+| `LIG-Deployment/` | Docker Compose overlay, env files, air-gap and backup scripts |
+| `LIG-Kubernetes/` | Helm chart (`lig-ragflow`, appVersion v1.1.0) |
+| `LIG-Release/` | Hand-carry deployment guides (server / client / MCP client) |
+| `LIG-OCR-Client/` | Personal-PC OCR client stack |
+| `LIG-PaddleOCR/`, `LIG-PaddleOCR-VL/`, `LIG-Embedding/` | Optional OCR and embedding runtimes |
+| `LIG-UI/` | Korean UI overlay and assets |
+| `LIG-Migration/` | Per-version migration notes |
+
+## Quick start
+
+All documentation is in Korean. The local Compose flow:
+
+```powershell
+# Windows PowerShell, from the repository root
+./LIG-Deployment/lig-ragflow.ps1 diagnostics   # collect a redacted operational report
+```
+
+Then follow [`LIG-Deployment/README.ko.md`](LIG-Deployment/README.ko.md) for the full Compose workflow (build, start, models, backup/restore). For a server install on Kubernetes use [`LIG-Release/SERVER.ko.md`](LIG-Release/SERVER.ko.md) and [`LIG-Kubernetes/README.ko.md`](LIG-Kubernetes/README.ko.md); for a personal OCR client see [`LIG-Release/CLIENT.ko.md`](LIG-Release/CLIENT.ko.md); for MCP clients see [`LIG-Release/MCP-CLIENT.ko.md`](LIG-Release/MCP-CLIENT.ko.md).
+
+Do not overwrite an existing 0.27.x database or volume with the new manifests; take a full backup and run the separate migration checks first. Real secrets, tokens, certificates and API keys are never part of the repository — use the `*.example.yaml` templates.
+
+## Requirements
+
+- Server: Kubernetes (k3s) or Docker Compose; the Go server targets Go 1.27 and the Python side Python 3.13 (see `RAGFlow/go.mod` and `RAGFlow/pyproject.toml`).
+- Client OCR: Docker; PaddleOCR-VL additionally needs an NVIDIA GPU.
+- Chat and embedding models are not bundled; register your own API endpoints.
+- Network: designed for trusted, closed networks — it does not enforce HTTPS or certificate validation on the OCR client link.
+
+## License and provenance
+
+- `RAGFlow/` is derived from [infiniflow/ragflow](https://github.com/infiniflow/ragflow), licensed under **Apache License 2.0** (`RAGFlow/LICENSE`).
+- The repository root has no LICENSE file; the LIG-specific files outside `RAGFlow/` therefore carry no declared license. Add one if you intend to allow reuse.
+- Model weights and third-party runtimes keep their own licenses (see `LIG-PaddleOCR/MODEL-ASSETS.md` and `LIG-Embedding/ASSET-MANIFEST.md`).
