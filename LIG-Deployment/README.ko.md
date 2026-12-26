@@ -51,6 +51,9 @@
 
 `RAGFlow/docker/.env`는 공식 v1.1.0 파일 그대로이며 Compose가 컨테이너 환경으로도 읽습니다. `LIG-Deployment/.env.lig`는 이를 덮어쓰고, `LIG-Deployment/docker-compose.lig.yml`은 로그 크기 상한과 LIG 서비스 구성을 추가합니다. 서버는 공식 v1.1.0 Go 바이너리(`ragflow_server`)이며 `ragflow-migrate`가 `--migrate`로 DB를 먼저 올린 뒤 `ragflow-cpu`가 admin·API·ingestor를 한 프로세스로 시작합니다(DB 버전이 코드보다 새로우면 서버가 시작을 거부합니다). 컨테이너별 CPU·시스템 RAM 상한은 두지 않습니다. 로그 회전 상한은 디스크 고갈 방지 설정이므로 유지합니다. 공식 소스와 Compose는 `RAGFlow/` 아래에 원본 그대로 유지되며, 데이터는 named volume에 저장되므로 컨테이너를 다시 만들어도 유지됩니다. `.env.operator`의 `LIG_HTTPS_ENABLED=true`이면 `LIG-Deployment/tls/tls.crt`·`tls.key`를 쓰는 `nginx/ragflow.https.conf`가 마운트됩니다.
 
+### 첫 관리자 비밀번호
+`lig-ragflow.ps1`이 설치마다 난수 `DEFAULT_SUPERUSER_PASSWORD`를 `LIG-Deployment/.env.secret`에 한 번 만들고(이미 있으면 유지) Compose가 서버에 주입합니다. 공개 기본값 `admin`은 사용하지 않으며 `RAGFlow/docker/.env`의 `ADMIN_DEFAULT_PASSWORD`는 비어 있습니다. 이 값은 관리자 계정이 아직 없을 때 첫 계정을 만드는 데만 쓰이므로, **이미 `admin`으로 설치된 기존 컴퓨터는 값을 바꿔도 비밀번호가 바뀌지 않습니다. 관리자 화면에서 비밀번호를 직접 바꾸십시오.** 관리자 포트(`42300`)는 사내망에 열려 있으면 초기 비밀번호가 곧 접근 권한입니다.
+
 ## 실행
 
 PowerShell에서 다음 명령을 사용합니다.
@@ -67,7 +70,7 @@ Copy-Item .env.secret.example .env.secret
 
 `config`는 OCR 내부 통신 토큰만 생성합니다. MCP 인증 정보는 서버에 만들지 않으며 각 클라이언트가 개인 RAGFlow API 키를 Bearer로 전달합니다. `verify-cpu-images.ps1`은 별도 테스트 패키지를 설치하지 않고 빌드된 이미지 안에서 암호 PDF의 실제 본문 보존, 일반 문서의 잔존 암호 제거, 청킹 방식 변경 시 봉인 암호 승계, OCR/청킹 런타임 패치 포함, 한국어 PP-OCRv5 모델 메타데이터와 대형 페이지 축소 계산, MCP .NET 런타임을 검사합니다.
 
-서버 이미지 `lig/ragflow:v1.1.0-lig.2`은 `RAGFlow/Dockerfile`로 `lig-ragflow.ps1 ragflow-build`가 만듭니다(인터넷 연결 PC, `infiniflow/ragflow_deps` 필요). 로컬 이미지가 없으면 `start`가 이 절차를 안내하며 중단합니다. 이전 v0.27.2 UI/GPU 이미지는 지원하지 않습니다. 서버 서비스는 공식 `entrypoint.sh`와 Go `ragflow_server`를 그대로 사용하며, 시작 전에 `ragflow-migrate`(`--migrate`)가 한 번 실행됩니다. `RAGFlow/docker/.env`는 v1.1.0 공식 기본값 사본입니다.
+서버 이미지 `lig/ragflow:v1.1.0-lig.3`은 `RAGFlow/Dockerfile`로 `lig-ragflow.ps1 ragflow-build`가 만듭니다(인터넷 연결 PC, `infiniflow/ragflow_deps` 필요). 로컬 이미지가 없으면 `start`가 이 절차를 안내하며 중단합니다. 이전 v0.27.2 UI/GPU 이미지는 지원하지 않습니다. 서버 서비스는 공식 `entrypoint.sh`와 Go `ragflow_server`를 그대로 사용하며, 시작 전에 `ragflow-migrate`(`--migrate`)가 한 번 실행됩니다. `RAGFlow/docker/.env`는 v1.1.0 공식 기본값 사본입니다.
 
 RAGFlow UI에서 **설정 → 모델 공급자 → NVIDIA**를 열어 다음 임베딩 모델을 등록하고 기본 Embedding 모델로 지정합니다.
 

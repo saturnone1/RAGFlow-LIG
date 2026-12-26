@@ -8,7 +8,7 @@ v1.0.0 디렉터리에는 v1.1.0 도구가 읽는 targets.json만 남겼다. 나
 - apply.mjs record|apply  patches.json(파일별 sha256 고정 패치) 기록/적용. 공식 소스와 작업 트리는 반드시 분리.
 - verify-patches.mjs  공식 v1.1.0 에서 patches.json+overlay+brand 를 적용해 RAGFlow/ 와 동일한지, 기록되지 않은 변경이 없는지 확인.
 재현: node prepare-record.mjs <v1.1.0 소스> && node apply.mjs record <v1.1.0 소스> <RAGFlow> && node verify-patches.mjs <v1.1.0 소스>
-검증 결과: 422 패치, 169 overlay 모두 RAGFlow/ 와 일치, 기록 누락 변경 없음.
+검증 결과: 428 패치, 174 overlay 모두 RAGFlow/ 와 일치, 기록 누락 변경 없음.
 
 이식된 개선
 - DB: api_key 컬럼 TEXT 확장(internal/migration/lig_schema.go). 번호 순서 밖의 멱등 검사로 마이그레이션 시작·--migrate 때 실행하며 데이터는 그대로 둔다. 이전 LIG 빌드가 번호 v000002 로 남긴 database_version 기록은 제거한다(업스트림이 같은 번호를 쓰므로 번호는 업스트림 몫)

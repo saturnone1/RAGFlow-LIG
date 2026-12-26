@@ -549,6 +549,9 @@ type DatasetCleanupPlan struct {
 	DatasetName  string
 	DocLocations []string
 	DocIDs       []string
+	// Stores are the chunk-store generations the dataset owned, read before the
+	// rows that record them are deleted.
+	Stores []types.DatasetIndexSnapshot
 }
 
 // DeleteDatasetTx deletes a dataset's metadata rows through the caller-supplied
@@ -580,6 +583,11 @@ func (d *DatasetService) DeleteDatasetTx(ctx context.Context, db *gorm.DB, kb *e
 			plan.DocLocations = append(plan.DocLocations, *document.Location)
 		}
 		docIDs := plan.DocIDs
+		stores, err := indexstate.DeletionStores(tx, kb)
+		if err != nil {
+			return fmt.Errorf("list index generations for dataset %s: %w", kb.ID, err)
+		}
+		plan.Stores = stores
 
 		// Serialize cleanup with event writers on the task rows before deleting logs.
 		var ingestionTaskIDs []string
@@ -702,7 +710,7 @@ func (d *DatasetService) CleanupDatasetExternal(ctx context.Context, plan Datase
 	} else if err := storageImpl.RemoveBucket(cleanupCtx, plan.KBID); err != nil {
 		common.Error("Dataset cleanup could not remove bucket", err, zap.String("dataset", plan.DatasetName), zap.String("kb_id", plan.KBID))
 	}
-	d.deleteDatasetEngineData(cleanupCtx, &entity.Knowledgebase{ID: plan.KBID, TenantID: plan.TenantID})
+	d.deleteDatasetEngineData(cleanupCtx, plan)
 	// The metadata values of the removed documents live in the document engine,
 	// which the DB transaction cannot reach: drop them once the rows that named
 	// them are committed away.
@@ -1003,23 +1011,23 @@ func extractDocIDs(docs []entity.Document) []string {
 // deleteDatasetEngineData drops the dataset's per-dataset chunk stores and metadata
 // after its rows are committed away. Failures are logged: the rows that named
 // the data are already gone, so a retry has no handle left.
-func (d *DatasetService) deleteDatasetEngineData(ctx context.Context, kb *entity.Knowledgebase) {
+func (d *DatasetService) deleteDatasetEngineData(ctx context.Context, plan DatasetCleanupPlan) {
 	if d.docEngine == nil {
 		return
 	}
-	indexName := fmt.Sprintf("ragflow_%s", kb.TenantID)
+	indexName := fmt.Sprintf("ragflow_%s", plan.TenantID)
 
 	if cleaner, ok := d.docEngine.(interface {
-		DropDatasetStores(context.Context, string, string) error
+		DropDatasetStores(context.Context, string, []types.DatasetIndexSnapshot) error
 	}); ok {
-		if err := cleaner.DropDatasetStores(ctx, indexName, kb.ID); err != nil {
-			common.Warn("deleteDataset: failed to drop chunk stores", zap.String("kb_id", kb.ID), zap.Error(err))
+		if err := cleaner.DropDatasetStores(ctx, indexName, plan.Stores); err != nil {
+			common.Warn("deleteDataset: failed to drop chunk stores", zap.String("kb_id", plan.KBID), zap.Error(err))
 		}
-	} else if err := d.docEngine.DropChunkStore(ctx, indexName, kb.ID); err != nil && !errors.Is(err, types.ErrIndexNotFound) {
-		common.Warn("deleteDataset: failed to drop chunk store", zap.String("kb_id", kb.ID), zap.Error(err))
+	} else if err := d.docEngine.DropChunkStore(ctx, indexName, plan.KBID); err != nil && !errors.Is(err, types.ErrIndexNotFound) {
+		common.Warn("deleteDataset: failed to drop chunk store", zap.String("kb_id", plan.KBID), zap.Error(err))
 	}
-	if _, err := d.docEngine.DeleteMetadata(ctx, map[string]interface{}{"kb_id": kb.ID}, kb.TenantID); err != nil && !errors.Is(err, types.ErrIndexNotFound) {
-		common.Warn("deleteDataset: failed to delete metadata", zap.String("kb_id", kb.ID), zap.Error(err))
+	if _, err := d.docEngine.DeleteMetadata(ctx, map[string]interface{}{"kb_id": plan.KBID}, plan.TenantID); err != nil && !errors.Is(err, types.ErrIndexNotFound) {
+		common.Warn("deleteDataset: failed to delete metadata", zap.String("kb_id", plan.KBID), zap.Error(err))
 	}
 }
 

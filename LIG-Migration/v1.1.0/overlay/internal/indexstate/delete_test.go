@@ -12,16 +12,13 @@ import (
 	"ragflow/internal/entity"
 )
 
-func TestDeletionAdmissionFencesEnqueueAndCleansAllGenerations(t *testing.T) {
+func TestDeletionAdmissionFencesEnqueueAndListsAllGenerations(t *testing.T) {
 	s, kb := fixture(t)
 	job := queue(t, s, kb, "discarded")
 	if err := s.Cancel(t.Context(), job.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DeleteStores(t.Context(), kb.ID, func(types.DatasetIndexSnapshot) error { t.Error("unadmitted cleanup ran"); return nil }); !errors.Is(err, ErrPaused) {
-		t.Fatal(err)
-	}
-	var generations []uint64
+	var stores []types.DatasetIndexSnapshot
 	err := s.WithMutation(WithDatasetDeletion(t.Context()), []string{kb.ID}, func(ctx context.Context) error {
 		if err := s.WithMutation(t.Context(), []string{kb.ID}, func(context.Context) error { t.Error("write entered deleting dataset"); return nil }); !errors.Is(err, ErrPaused) {
 			t.Fatal(err)
@@ -42,16 +39,24 @@ func TestDeletionAdmissionFencesEnqueueAndCleansAllGenerations(t *testing.T) {
 		}); !errors.Is(err, ErrPaused) {
 			t.Fatalf("model transition entered deletion: %v", err)
 		}
-		return s.DeleteStores(ctx, kb.ID, func(snapshot types.DatasetIndexSnapshot) error {
-			generations = append(generations, snapshot.Generation)
-			return nil
+		return s.db.Transaction(func(tx *gorm.DB) error {
+			var err error
+			stores, err = DeletionStores(tx, kb)
+			return err
 		})
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	var generations []uint64
+	for _, store := range stores {
+		if store.DatasetID != kb.ID || store.TenantID != kb.TenantID {
+			t.Fatalf("store names another dataset: %+v", store)
+		}
+		generations = append(generations, store.Generation)
+	}
 	if !reflect.DeepEqual(generations, []uint64{0, 1}) {
-		t.Fatalf("generation cleanup incomplete: %v", generations)
+		t.Fatalf("generation listing incomplete: %v", generations)
 	}
 }
 

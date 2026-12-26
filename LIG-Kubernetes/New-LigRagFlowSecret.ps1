@@ -21,6 +21,26 @@ if ($LASTEXITCODE -ne 0) {
     if ($LASTEXITCODE -ne 0) { throw "namespace 생성 실패: $Namespace" }
 }
 
+# 이미 Secret이 있으면 기존 값을 그대로 두고, 없는 첫 관리자 비밀번호만 채웁니다.
+$existing = & kubectl --namespace $Namespace get secret $Name -o "jsonpath={.data.DEFAULT_SUPERUSER_PASSWORD}" 2>$null
+if ($LASTEXITCODE -eq 0) {
+    if ([string]::IsNullOrEmpty($existing)) {
+        $patch = @{ stringData = @{ DEFAULT_SUPERUSER_PASSWORD = (New-RandomValue) } } | ConvertTo-Json -Compress
+        $patchFile = New-TemporaryFile
+        try {
+            [IO.File]::WriteAllText($patchFile.FullName, $patch, [Text.UTF8Encoding]::new($false))
+            & kubectl --namespace $Namespace patch secret $Name --type merge --patch-file $patchFile.FullName | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Secret 갱신 실패" }
+        }
+        finally { Remove-Item -LiteralPath $patchFile.FullName -Force }
+        Write-Host "기존 Secret에 첫 관리자 비밀번호(DEFAULT_SUPERUSER_PASSWORD)를 추가했습니다. 다른 값은 바꾸지 않았습니다."
+    }
+    else {
+        Write-Host "기존 Secret을 유지했습니다: $Namespace/$Name"
+    }
+    return
+}
+
 $mysqlPassword = New-RandomValue
 $minioPassword = New-RandomValue
 $secret = [ordered]@{
@@ -38,6 +58,7 @@ $secret = [ordered]@{
         REDIS_PASSWORD = New-RandomValue
         PADDLEOCR_INTERNAL_TOKEN = New-RandomValue
         PADDLEOCR_VL_INTERNAL_TOKEN = New-RandomValue
+        DEFAULT_SUPERUSER_PASSWORD = New-RandomValue
         LIG_DOCUMENT_PASSWORD_KEY_ID = "primary"
         LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS = ""
     }

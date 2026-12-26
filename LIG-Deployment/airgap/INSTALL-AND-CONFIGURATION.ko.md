@@ -25,7 +25,7 @@ cd D:\LIG-RAGFlow-Airgap-20260728
 설치 프로그램은 다음 작업을 자동 수행합니다.
 
 1. manifest와 모든 파일의 SHA-256 검증
-2. RAGFlow 서버 이미지(`lig/ragflow:v1.1.0-lig.2`)와 관리 MCP 이미지가 포함된 gzip 아카이브 로드
+2. RAGFlow 서버 이미지(`lig/ragflow:v1.1.0-lig.3`)와 관리 MCP 이미지가 포함된 gzip 아카이브 로드
 3. `.env.secret` 예제 생성
 4. 로그와 MCP 파일 교환 폴더 생성
 5. RAGFlow, Infinity, MySQL, MinIO, Valkey, 공식 MCP, LIG 관리 MCP 시작
@@ -292,7 +292,7 @@ pwsh LIG-Deployment\lig-ragflow.ps1 paddleocr-vl-status
 
 새 번들은 기존 폴더 위에 덮어쓰지 말고 별도 폴더에 설치 설명서와 manifest를 함께 보관합니다. 데이터 이전 및 호환성을 확인한 후 전환합니다.
 
-문제가 생기면 이전 번들 폴더로 되돌립니다. 서버 이미지는 `lig/ragflow:v1.1.0-lig.2`만 지원하며 공식 이미지로 바꾸는 롤백 경로는 없습니다.
+문제가 생기면 이전 번들 폴더로 되돌립니다. 서버 이미지는 `lig/ragflow:v1.1.0-lig.3`만 지원하며 공식 이미지로 바꾸는 롤백 경로는 없습니다.
 백엔드 버전을 올리는 작업은 단순 이미지 교체로 처리하지 말고 DB 마이그레이션과 릴리스 노트를 별도로 검토해야 합니다.
 
 ## 12. 사내 운영 전 필수 변경

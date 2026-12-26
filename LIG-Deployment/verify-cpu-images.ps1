@@ -1,5 +1,5 @@
 ﻿param(
-    [string]$RagFlowImage = "lig/ragflow:v1.1.0-lig.2",
+    [string]$RagFlowImage = "lig/ragflow:v1.1.0-lig.3",
     [string]$PaddleOcrImage = "",
     [string]$McpImage = "lig/ragflow-mcp:v1.1.0-lig.1"
 )
