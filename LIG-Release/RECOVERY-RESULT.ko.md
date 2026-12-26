@@ -26,7 +26,7 @@
 
 ## 핵심 수정 소스
 
-RAGFlow 원본 폴더를 배포용으로 직접 편집하지 않습니다. 별도 1.0 작업 공간을 공식 원본 해시 고정 패치와 `LIG-Migration/v1.0.0/overlay`로 재현합니다.
+RAGFlow 원본 폴더를 배포용으로 직접 편집하지 않습니다. 별도 1.0 작업 공간을 공식 원본 해시 고정 패치와 git 태그 release/ragflow-v1.0.0-lig-canonical 의 `LIG-Migration/v1.0.0/overlay`로 재현합니다.
 
 - `internal/documentsecret`, `internal/deepdoc/parser/pdf/pdfium`: 원본 보존 PDF 전처리, 암호 저장/이전 기록 읽기, 권한 API.
 - `internal/clientocr`, `internal/ocrclient`: 사용자별 pull 작업·객체·임대와 CPU DeepDOC/VL 실행기.

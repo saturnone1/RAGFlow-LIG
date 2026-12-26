@@ -1,5 +1,7 @@
 # LIG AI Knowledge Hub — 서버/클라이언트 분리 반입본
 
+> 이 패키징 도구(build_release.py, artifacts.json 등)는 v1.0.0 전용이며 LIG-Migration/v1.0.0 전체를 입력으로 씁니다. 해당 디렉터리는 삭제됐으므로 git 태그 `release/ragflow-v1.0.0-lig-canonical`을 체크아웃해 사용하십시오.
+
 반입 버전: **v1.0.0-lig.20261124-4**. RAGFlow 1.0.0 Go 기반입니다. 현재 소스·이미지 ID·검사 로그가 일치하는 검증 기록이 없으면 패키징을 거부합니다. 실제 검사 범위와 결과는 server/verification/artifacts.json, server/verification/RECOVERY-RESULT.ko.md 및 REVIEW-20261124-4.ko.txt에서 확인합니다. 회사 k3s에서 실행 시험을 마친 운영 인증본이라는 뜻은 아닙니다.
 
 이번 반입본에는 데이터셋 저장 중 편집 잠금, 모델 목록 오류·재시도 안내, 사용자 접근 불가 화면, 문서 시각 통일과 느린 모델 응답의 제한 경로 수정이 포함됩니다. JSON·SSE 190초 지연 응답 수신 및 실제 브라우저 장애 시험을 통과했습니다. 변경 없는 C# MCP·VL 추론/전처리 이미지는 검증한 기존 태그를 유지하고, Go 바이너리를 공유하는 서버·개인 OCR 실행기는 -4로 통일합니다.
