@@ -24,6 +24,11 @@ jobs:
           CGO_ENABLED: '0'
         working-directory: RAGFlow
         run: go test ./internal/utility/...
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Run MCP adapter contract tests
+        run: dotnet run --project RAGFlow-MCP-LIG/tests/contracts -c Release
 
   ci-gate:
     name: CI Gate

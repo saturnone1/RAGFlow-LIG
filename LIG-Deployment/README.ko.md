@@ -12,11 +12,11 @@
 - 온라인 임베딩 선택지: NVIDIA 공개 API의 `nvidia/llama-nemotron-embed-vl-1b-v2`
 - 선택 설치 임베딩: TEI CPU 기반 `Qwen/Qwen3-Embedding-0.6B`(1024차원, 모델과 런타임을 별도 에어갭 아카이브에 포함)
 - 제외: Kibana, Sandbox, 별도 Docling 서비스
-- 네트워크: 웹 UI·REST API·공식 MCP·LIG 관리 MCP만 `0.0.0.0`에 공개하고 DB·Kvrocks·NATS·MinIO·Infinity·OCR 상태 포트는 `127.0.0.1` 유지
+- 네트워크: 웹 UI·REST API·LIG 관리 MCP만 `0.0.0.0`에 공개합니다. 공식 MCP 독립 리스너(`42303`)와 DB·Kvrocks·NATS·MinIO·Infinity·OCR 상태 포트는 `127.0.0.1`을 유지합니다. 공식 MCP를 다른 PC에 열려면 `RAGFLOW_MCP_OFFICIAL_PORT`를 바꿉니다.
 - 포트 블록: 다른 로컬 MCP 서버와 분리한 `42300`~`42318`
 - 웹 UI: `http://127.0.0.1:42300`
 - REST API: `http://127.0.0.1:42301`
-- 공식 MCP: `http://127.0.0.1:42301/api/v1/mcp` (REST API 포트의 경로)
+- 공식 MCP: `http://127.0.0.1:42303/mcp` (독립 리스너, host 모드), `http://127.0.0.1:42301/api/v1/mcp` (REST API 포트의 경로)
 - LIG 관리 MCP: `http://127.0.0.1:42306/mcp`
 - 한국어 PaddleOCR 상태: `http://127.0.0.1:42316/health`
 - 선택형 Qwen3 임베딩 상태: `http://127.0.0.1:42317/health`
@@ -33,6 +33,7 @@
 | `42300` | LIG 웹 UI |
 | `42301` | RAGFlow REST API |
 | `42302` | RAGFlow Admin API |
+| `42303` | 공식 MCP (`RAGFLOW_MCP_OFFICIAL_PORT`, 기본 `127.0.0.1`) |
 | `42306` | LIG 관리 MCP |
 | `42307` | LIG 웹 HTTPS |
 | `42308` | MySQL |
@@ -259,7 +260,7 @@ RAGFlow 기본 MCP는 검색과 데이터셋·채팅 목록 조회에 집중합�
 
 폐쇄망 팀 구성은 이메일 초대를 사용하지 않습니다. 사용자가 초기 가입 화면에서 사내 계정을 먼저 만든 뒤 팀 소유자가 `개인 설정 → 팀 → 멤버 추가`에서 그 계정의 이메일을 입력합니다. 등록된 활성 계정이면 수락 대기 없이 즉시 일반 팀원으로 추가되며 메일 서버나 외부 링크가 필요하지 않습니다. 데이터셋 권한을 `team`으로 바꾸면 추가된 팀원은 자신의 Web UI 세션과 개인 API 키를 사용하는 MCP에서 같은 데이터셋을 볼 수 있습니다. `me` 데이터셋은 계속 소유자에게만 보입니다.
 
-`9382`는 RAGFlow 컨테이너 내부 MCP 포트이며 이 배포의 Windows 호스트 접속 포트가 아닙니다. REST API는 `http://127.0.0.1:42301/api/v1/...`에 호출합니다. `42300`은 웹 UI이므로 `http://127.0.0.1:42300/api/v1/chat` 같은 호출은 404가 정상이며, RAGFlow에는 범용 `/api/v1/chat` 단일 엔드포인트가 없습니다. MCP 클라이언트에는 REST API 주소가 아니라 위 `/mcp` 주소를 등록하십시오.
+`9382`는 RAGFlow 컨테이너 내부 MCP 포트이며 호스트 `42303`(기본 `127.0.0.1`)에 연결됩니다. 클라이언트 설정과 키 권한은 `LIG-Release/MCP-CLIENT.ko.md`를 따르십시오. REST API는 `http://127.0.0.1:42301/api/v1/...`에 호출합니다. `42300`은 웹 UI이므로 `http://127.0.0.1:42300/api/v1/chat` 같은 호출은 404가 정상이며, RAGFlow에는 범용 `/api/v1/chat` 단일 엔드포인트가 없습니다. MCP 클라이언트에는 REST API 주소가 아니라 위 `/mcp` 주소를 등록하십시오.
 
 관리 MCP의 파일 작업은 사용자별로 분리됩니다. `rag_flow_file_workspace`가 반환한 계정 전용 폴더에 파일을 넣고 상대 파일명을 전달하십시오. Compose에서는 `LIG-Deployment/mcp-files` 아래에 계정 ID 해시별 폴더가 생성됩니다. 다른 사용자의 폴더, 상위 경로, 심볼릭 링크와 junction을 통한 파일 접근은 거부합니다.
 

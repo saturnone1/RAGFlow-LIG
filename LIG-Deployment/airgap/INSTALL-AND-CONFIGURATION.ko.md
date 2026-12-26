@@ -73,7 +73,7 @@ cd D:\LIG-RAGFlow-Airgap-20260728
 
 ## 4. 포트
 
-웹 UI `42300`, REST API `42301`, 공식 MCP `42303`, LIG 관리 MCP `42306`과 웹 HTTPS `42307`은 `0.0.0.0`에 바인딩됩니다. DB·Redis·MinIO·Infinity·OCR 상태 포트는 대상 PC의 `127.0.0.1`에만 공개됩니다. Windows 방화벽에서는 실제로 필요한 사용자용 포트만 사내망 프로필에 허용하십시오.
+웹 UI `42300`, REST API `42301`, LIG 관리 MCP `42306`과 웹 HTTPS `42307`은 `0.0.0.0`에 바인딩됩니다. 공식 MCP `42303`은 기본으로 `127.0.0.1`에만 바인딩되며, 다른 PC에 열려면 `LIG-Deployment\.env.lig`의 `RAGFLOW_MCP_OFFICIAL_PORT`를 `0.0.0.0:42303` 또는 사내 IP로 바꿉니다. DB·Redis·MinIO·Infinity·OCR 상태 포트는 대상 PC의 `127.0.0.1`에만 공개됩니다. Windows 방화벽에서는 실제로 필요한 사용자용 포트만 사내망 프로필에 허용하십시오.
 
 RAGFlow 컨테이너 내부의 `9382`는 Windows에서 직접 접속할 포트가 아닙니다. 이 번들은 공식 MCP를 호스트 `42303`에 매핑합니다. `42300`은 UI, `42301`은 REST API이므로 UI 포트의 `/api/v1/chat`을 API 연결 시험에 사용하지 마십시오.
 

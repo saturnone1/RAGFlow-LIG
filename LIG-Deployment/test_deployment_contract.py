@@ -43,6 +43,13 @@ class DeploymentContractTests(unittest.TestCase):
         self.assertNotIn("RAGFLOW_API_KEY:", management)
         self.assertNotIn("LIG_MCP_API_KEY:", management)
 
+    def test_official_mcp_is_enabled_in_host_mode_on_an_internal_binding(self) -> None:
+        server = self.compose.split("  ragflow-cpu:", 1)[1].split("  paddleocr-cpu:", 1)[0]
+        for setting in ('RAGFLOW_MCP_ENABLED: "true"', "RAGFLOW_MCP_LAUNCH_MODE: host", 'RAGFLOW_MCP_PORT: "9382"'):
+            self.assertIn(setting, server)
+        self.assertNotIn("RAGFLOW_MCP_HOST_API_KEY", self.compose)
+        self.assertIn("${RAGFLOW_MCP_OFFICIAL_PORT:-127.0.0.1:42303}:9382", server)
+
     def test_recovery_test_is_explicit(self) -> None:
         self.assertIn('"recovery-test" { Invoke-RecoveryTest }', self.launcher)
         self.assertIn('Invoke-Docker @("restart", $server)', self.launcher)

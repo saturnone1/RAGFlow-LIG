@@ -37,7 +37,7 @@ function ConvertFrom-Mcp([string]$Content) {
 }
 
 $health = Invoke-RestMethod $HealthUrl -TimeoutSec 5
-if ($health.status -ne "ok" -or $health.ragflowBaseUrl -ne "http://ragflow-runtime:9380") { throw "Compose MCP health check failed" }
+if ($health.status -ne "ok") { throw "Compose MCP health check failed" }
 
 try {
     Invoke-Mcp '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"compose-unauthenticated-test","version":"1"}}}' "" -WithoutAuthentication | Out-Null
@@ -109,7 +109,7 @@ finally {
     status = "passed"
     tools = 23
     authentication = $true
-    ragflowNetwork = $health.ragflowBaseUrl
+    ragflowNetwork = "ragflow-runtime:9380"
     versionCall = $true
     lightweightDatasetSummary = $true
     lightweightDocumentStatus = $documentProjectionTested

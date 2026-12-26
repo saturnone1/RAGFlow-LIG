@@ -4,9 +4,13 @@
     <OutputType>Exe</OutputType>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <RollForward>Major</RollForward>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="1.4.0" />
     <Compile Include="../../src/RagFlowClient.cs" Link="RagFlowClient.cs" />
     <Compile Include="../../src/RagFlowSettings.cs" Link="RagFlowSettings.cs" />
+    <Compile Include="../../src/RagFlowTools.cs" Link="RagFlowTools.cs" />
+    <Compile Include="../../src/RagFlowApiCatalog.cs" Link="RagFlowApiCatalog.cs" />
   </ItemGroup>
 </Project>
