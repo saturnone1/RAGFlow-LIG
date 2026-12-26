@@ -51,6 +51,13 @@ func register(summary string, apply func(context.Context, *gorm.DB) error) {
 
 // NeedsMigration reports whether the metadata database needs an upgrade.
 func NeedsMigration(ctx context.Context, db *gorm.DB, allowNewerDatabase bool) (bool, error) {
+	pending, err := ligSchemaPending(ctx, db)
+	if err != nil {
+		return false, err
+	}
+	if pending {
+		return true, nil
+	}
 	latest, initialized, err := readVersion(ctx, db)
 	if err != nil {
 		return false, err
@@ -80,6 +87,9 @@ func Migrate(ctx context.Context, db *gorm.DB) error {
 }
 
 func migrate(ctx context.Context, db *gorm.DB, baseline func(context.Context, *gorm.DB) error, ordered []migrationStep) error {
+	if err := applyLIGSchema(ctx, db); err != nil {
+		return err
+	}
 	latest, initialized, err := readVersion(ctx, db)
 	if err != nil {
 		return err
@@ -115,7 +125,7 @@ func migrate(ctx context.Context, db *gorm.DB, baseline func(context.Context, *g
 			return err
 		}
 	}
-	return nil
+	return applyLIGSchema(ctx, db)
 }
 
 func readVersion(ctx context.Context, db *gorm.DB) (latest int, initialized bool, err error) {

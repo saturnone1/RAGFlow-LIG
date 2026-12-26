@@ -1,6 +1,7 @@
 import { BrandSignature } from '@/brand/brand-logo';
 import { LIG_BRAND } from '@/brand/config';
 import { useTranslation } from 'react-i18next';
+import { BannerCarousel } from './banner-carousel';
 
 export function NextBanner() {
   const { t, i18n } = useTranslation();
@@ -22,6 +23,7 @@ export function NextBanner() {
           {LIG_BRAND.productName}
         </span>
       </h1>
+      <BannerCarousel />
     </div>
   );
 }
