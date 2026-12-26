@@ -4,6 +4,8 @@
 
 RAGFlow가 기대하는 `/api/v2/ocr/jobs` 계약을 제공하는 내부 OCR 서비스입니다.
 
+이미지는 `python:3.13-slim-bookworm` 위에 필요한 패키지만 설치한 독립 서비스이며 RAGFlow 코드나 DB에 접근하지 않습니다. 테넌트의 `paddleocr-from-env` 모델은 v1.1.0 Go 서버가 `PADDLEOCR_BASE_URL`·`PADDLEOCR_ACCESS_TOKEN` 환경 변수로 등록합니다. 만료 작업 정리는 `PADDLEOCR_CLEANUP_INTERVAL_SECONDS`(기본 30초) 주기로 실행합니다.
+
 RAGFlow 데이터셋 또는 모델 설정에서 번들 내부 서비스를 사용할 때 API 방식은 `자동` 또는 `RAGFlow Job API`를 선택합니다. 사내 별도 PaddleX `/ocr`·`/layout-parsing` endpoint를 사용할 때는 `PaddleX Image API`를 선택하며, PDF 페이지는 이미지 Base64 JSON 요청으로 변환되어 설정한 동시 요청 수만큼 전송됩니다. `PDF 이미지 해상도(DPI)`는 두 방식 모두 작업별로 적용되며 기본값은 144입니다.
 
 - 인식: 공식 `korean_PP-OCRv5_mobile_rec` 계열 모델

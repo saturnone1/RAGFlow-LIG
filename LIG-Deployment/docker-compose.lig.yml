@@ -71,18 +71,9 @@ services:
     profiles:
       - paddleocr
     image: ${PADDLEOCR_IMAGE:?Set PADDLEOCR_IMAGE in LIG-Deployment/.env.lig}
-    depends_on:
-      mysql:
-        condition: service_healthy
-    env_file:
-      - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
-      - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
-      - ${LIG_OPERATOR_ENV_FILE:?Set LIG_OPERATOR_ENV_FILE}
     environment:
       PADDLEOCR_DEVICE: cpu
       PADDLEOCR_INTERNAL_TOKEN: ${PADDLEOCR_INTERNAL_TOKEN:?Set PADDLEOCR_INTERNAL_TOKEN in LIG-Deployment/.env.secret}
-      PADDLEOCR_VL_BASE_URL: http://paddleocr-vl:8080
-      PADDLEOCR_VL_ACCESS_TOKEN: ${PADDLEOCR_VL_INTERNAL_TOKEN:?Set PADDLEOCR_VL_INTERNAL_TOKEN in LIG-Deployment/.env.secret}
       PADDLEOCR_INTERNAL_BASE_URL: http://paddleocr:8080
       PADDLEOCR_JOB_WORKERS: ${PADDLEOCR_JOB_WORKERS:-1}
       PADDLEOCR_MAX_UPLOAD_BYTES: ${PADDLEOCR_MAX_UPLOAD_BYTES:-0}

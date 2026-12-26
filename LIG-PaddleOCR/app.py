@@ -6,7 +6,6 @@ import gc
 import hmac
 import json
 import os
-import re
 import shutil
 import threading
 import time
@@ -93,7 +92,7 @@ MIN_FREE_BYTES = int(os.getenv("PADDLEOCR_MIN_FREE_BYTES", str(512 * 1024 * 1024
 MAX_PAGE_PIXELS = int(os.getenv("PADDLEOCR_MAX_PAGE_PIXELS", "50000000"))
 OCR_BYTES_PER_PIXEL = int(os.getenv("PADDLEOCR_ESTIMATED_BYTES_PER_PIXEL", "48"))
 MEMORY_POLL_SECONDS = float(os.getenv("PADDLEOCR_MEMORY_POLL_SECONDS", "2"))
-PROVISION_INTERVAL_SECONDS = int(os.getenv("PADDLEOCR_PROVISION_INTERVAL_SECONDS", "30"))
+CLEANUP_INTERVAL_SECONDS = int(os.getenv("PADDLEOCR_CLEANUP_INTERVAL_SECONDS", "30"))
 for setting_name, setting_value in (
     ("PADDLEOCR_JOB_TTL_SECONDS", JOB_TTL_SECONDS),
     ("PADDLEOCR_JOB_WORKERS", JOB_WORKERS),
@@ -101,7 +100,7 @@ for setting_name, setting_value in (
     ("PADDLEOCR_MIN_FREE_BYTES", MIN_FREE_BYTES),
     ("PADDLEOCR_MAX_PAGE_PIXELS", MAX_PAGE_PIXELS),
     ("PADDLEOCR_ESTIMATED_BYTES_PER_PIXEL", OCR_BYTES_PER_PIXEL),
-    ("PADDLEOCR_PROVISION_INTERVAL_SECONDS", PROVISION_INTERVAL_SECONDS),
+    ("PADDLEOCR_CLEANUP_INTERVAL_SECONDS", CLEANUP_INTERVAL_SECONDS),
 ):
     if setting_value < 1:
         raise RuntimeError(f"{setting_name} must be positive")
@@ -129,7 +128,7 @@ try:
     _malloc_trim = ctypes.CDLL("libc.so.6").malloc_trim
 except (OSError, AttributeError):
     _malloc_trim = None
-provisioner_stop = threading.Event()
+cleanup_stop = threading.Event()
 
 
 class OcrResourceLimitError(ValueError):
@@ -145,55 +144,12 @@ async def request_too_large(_error):
     return jsonify(error=f"request exceeds the {MAX_UPLOAD_BYTES} byte OCR upload limit"), 413
 
 
-def _render_ragflow_service_config() -> None:
-    template_path = Path("/ragflow/conf/service_conf.yaml.template")
-    config_path = Path("/ragflow/conf/service_conf.yaml")
-    template = template_path.read_text(encoding="utf-8")
-
-    def replace_default(match: re.Match[str]) -> str:
-        name, default = match.group(1), match.group(2)
-        return os.getenv(name) or default
-
-    rendered = re.sub(r"\$\{([^}:]+):-([^}]*)\}", replace_default, template)
-    rendered = re.sub(
-        r"\$\{([^}]+)\}",
-        lambda match: os.getenv(match.group(1), ""),
-        rendered,
-    )
-    config_path.write_text(rendered, encoding="utf-8")
-
-
-def _provision_ragflow_tenants() -> None:
-    """Register environment-backed OCR models for existing and new tenants."""
-    while not provisioner_stop.is_set():
+def _cleanup_expired_jobs_periodically() -> None:
+    while not cleanup_stop.wait(CLEANUP_INTERVAL_SECONDS):
         try:
-            from api.db.db_models import Tenant
-            from api.db.joint_services.tenant_model_service import (
-                ensure_paddleocr_from_env,
-                ensure_paddleocr_vl_from_env,
-            )
-
-            tenant_ids = [
-                row.id
-                for row in Tenant.select(Tenant.id)
-                .where(Tenant.status == "1")
-                .order_by(Tenant.create_time, Tenant.id)
-            ]
-            for tenant_id in tenant_ids:
-                for attempt in range(2):
-                    try:
-                        ensure_paddleocr_from_env(tenant_id)
-                        ensure_paddleocr_vl_from_env(tenant_id)
-                        break
-                    except AttributeError:
-                        # The first call can persist a new OCR instance before its
-                        # object is available; retry to complete model provisioning.
-                        if attempt:
-                            raise
+            _cleanup_jobs()
         except Exception:
-            app.logger.exception("Failed to provision environment-backed OCR models")
-        _cleanup_jobs()
-        provisioner_stop.wait(PROVISION_INTERVAL_SECONDS)
+            app.logger.exception("Failed to clean up expired OCR jobs")
 
 
 def _authorized() -> bool:
@@ -637,11 +593,10 @@ async def get_result(job_id: str):
 
 
 if __name__ == "__main__":
-    _render_ragflow_service_config()
     _cleanup_job_files_at_startup()
     threading.Thread(
-        target=_provision_ragflow_tenants,
-        name="paddleocr-tenant-provisioner",
+        target=_cleanup_expired_jobs_periodically,
+        name="paddleocr-job-cleanup",
         daemon=True,
     ).start()
     app.run(host="0.0.0.0", port=8080, use_reloader=False)
