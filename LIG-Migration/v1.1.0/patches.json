@@ -368,10 +368,6 @@
         "  \"url_hint\": \"http://host.docker.internal:8080/layout-parsing\",\n"
       ]
     },
-    "docker/.env": {
-      "source_sha256": "78bb6644ad58cbef5b3f50a6d235ca2b507d1e47c684d2384e1453ef9c1b6c62",
-      "delete": true
-    },
     "internal/agent/tool/retrieval_nlp.go": {
       "source_sha256": "f6093e63d77b599c5607d230cf39f7c65a3583ecab41eaf7860e054f1f21fad3",
       "output_sha256": "d963c12b185e4840f08dd70333a8a4e01f7d877697006662b76518c0ac05d17f",
@@ -35470,7 +35466,7 @@
     },
     "internal/service/model_service.go": {
       "source_sha256": "6348672c32bbbe551acbba593f5a3d53ba5c8cf25f9372eb87df2a15a59894e9",
-      "output_sha256": "70aea524d54b4e2e1de207fb1a3e132906cfb13c65d422fdae5d816b6ae94ed8",
+      "output_sha256": "2a251531efaf276339ea50d1396485dbccb0c09bab32631404ef887b4b8a577c",
       "start": 35,
       "end": 3010,
       "lines": [
@@ -37398,6 +37394,7 @@
         "\t\t_ = m.ensureMonkeyOCRv2FromEnv(ctx, tenantID)\n",
         "\t\t_ = m.ensureMonkeyOCRFromEnv(ctx, tenantID)\n",
         "\t\t_ = m.ensurePaddleOCREnabledFromEnv(ctx, tenantID)\n",
+        "\t\t_ = m.ensurePaddleOCRVLFromEnv(ctx, tenantID)\n",
         "\t\t_ = m.ensureOpenDataLoaderFromEnv(ctx, tenantID)\n",
         "\t}\n",
         "\n",
@@ -85688,11 +85685,11 @@
       "delete": true
     },
     "mcp/src/RagFlowTools.cs": {
-      "source_sha256": "cb456f5f26bdee6f5d6872075ace5b3399a38fdaa742712b8523311d61e83494",
+      "source_sha256": "97373f8278be02cf3798d93c47e2bead7037eb1faefe1e73421c743c1abc23fa",
       "delete": true
     },
     "mcp/src/RagFlowApiCatalog.cs": {
-      "source_sha256": "d3aa99495a66a7a00cde2cc98d534a55004c6eae88ff592788bfd8be73fe8fb9",
+      "source_sha256": "ceb626b333bf18c79af49495618635e2348bd7c96603d8db6dba274711288dc1",
       "delete": true
     }
   }
