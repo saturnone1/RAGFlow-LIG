@@ -22,8 +22,15 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # 이미 Secret이 있으면 기존 값을 그대로 두고, 없는 첫 관리자 비밀번호만 채웁니다.
-$existing = & kubectl --namespace $Namespace get secret $Name -o "jsonpath={.data.DEFAULT_SUPERUSER_PASSWORD}" 2>$null
-if ($LASTEXITCODE -eq 0) {
+# 조회 실패는 "없음"이 아닙니다. NotFound일 때만 새로 만들고, 그 밖의 오류는 중단합니다.
+$existing = & kubectl --namespace $Namespace get secret $Name -o "jsonpath={.data.DEFAULT_SUPERUSER_PASSWORD}" 2>&1
+$secretExists = $LASTEXITCODE -eq 0
+if (-not $secretExists) {
+    if (($existing | Out-String) -notmatch "NotFound") {
+        throw "Secret 조회 실패(없음이 아님): $Namespace/$Name. 기존 Secret을 덮어쓰지 않도록 중단합니다."
+    }
+}
+if ($secretExists) {
     if ([string]::IsNullOrEmpty($existing)) {
         $patch = @{ stringData = @{ DEFAULT_SUPERUSER_PASSWORD = (New-RandomValue) } } | ConvertTo-Json -Compress
         $patchFile = New-TemporaryFile
@@ -65,7 +72,7 @@ $secret = [ordered]@{
 }
 
 $json = $secret | ConvertTo-Json -Depth 6 -Compress
-$json | & kubectl apply -f -
-if ($LASTEXITCODE -ne 0) { throw "Secret 적용 실패" }
+$json | & kubectl create -f -
+if ($LASTEXITCODE -ne 0) { throw "Secret 생성 실패" }
 Write-Host "Secret을 생성했습니다: $Namespace/$Name"
 Write-Host "재해 복구를 위해 Kubernetes Secret을 암호화된 관리 저장소에 백업하십시오."
