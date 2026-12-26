@@ -37,10 +37,10 @@ v1.0.0 디렉터리에는 v1.1.0 도구가 읽는 targets.json만 남겼다. 나
 
 검증 결과
 - Go(WSL, build.sh --test ./cmd/... ./internal/...): 161개 패키지 통과(이후 정합 작업은 embedding, reembedding, ingestion/task, indexstate, migration, service/dataset 패키지 재검증)
-- Web: 변경 관련 jest 통과(app-sidebar; help-menu.test 1건은 LIG 가 수정하지 않은 업스트림 파일의 실패로, 테스트가 'sidebar.version' 문구를 기대하지만 컴포넌트는 버전 값을 그대로 렌더링한다), 변경 파일에 tsc 오류 없음, vite build 성공, tsc 오류는 공식 v1.1.0 기준 오류의 부분집합, oxlint 오류 없음
+- lig.2에서 홈·도움말 Jest 7개 모음 18건과 Vite 빌드 통과. 도움말의 버전 표기를 복구하고 외부 별 수 조회를 제거했다.
+- 기존 MySQL 환경에서 워크플로가 영어로 보이면 저장소 루트에서 node LIG-Migration/v1.1.0/seed-ko-mysql.mjs 로 생성한 SQL을 해당 DB에 적용한다. 내장 ID와 영문이 일치할 때 누락된 ko 필드만 추가한다.
 - 공식 v1.1.0 에서도 동일하게 실패하는 web 테스트는 그대로 둠
 
 미검증
-- 회사 서버, 실제 GPU, 실제 MySQL/Infinity/MinIO 통합, 이미지 빌드(요청에 따라 생략),
-  브라우저 렌더링(스크롤 수정은 클래스 기반 jest 검증), 공식 clang 대신 g++ 로 빌드한 리눅스 토크나이저 라이브러리
+- 회사 서버, 실제 GPU, 대규모 문서 처리와 팀 스크롤 브라우저 검증, 공식 clang 대신 g++ 로 빌드한 리눅스 토크나이저 라이브러리
 - v1.0.0 에도 같은 스크롤 결함 존재(추정): .teamWrapper 에 height:100%; min-height:0, Card 에 flex-1 min-h-0 적용 권장(v1.0.0 디렉터리는 수정하지 않음)
