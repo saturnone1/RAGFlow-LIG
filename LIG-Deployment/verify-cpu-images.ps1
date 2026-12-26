@@ -30,7 +30,7 @@ function Invoke-ContainerPython([string]$Image, [string]$Program, [string[]]$Env
         $arguments += @("--env", $entry)
     }
     $arguments += @(
-        "--entrypoint", "/ragflow/.venv/bin/python",
+        "--entrypoint", "python",
         $Image,
         "-c", "import base64; exec(base64.b64decode('$encodedProgram'))"
     )
@@ -67,8 +67,7 @@ assert all(providers[0] == "CPUExecutionProvider" for providers in app.OCR_SESSI
 app_source = Path(app.__file__).read_text(encoding="utf-8")
 assert 'PADDLEOCR_DEVICE' in app_source
 assert 'CUDAExecutionProvider' in app_source
-for marker in ("ensure_paddleocr_vl_from_env", "ensure_paddleocr_from_env"):
-    assert marker in app_source, f"missing PaddleOCR provisioning marker: {marker}"
+assert "api.db" not in app_source, "the OCR service must not import RAGFlow server code"
 scale = app._pdf_render_scale(app.MAX_PAGE_PIXELS, 2, 144)
 assert scale < 1.0
 assert app.MAX_PAGE_PIXELS * 2 * scale * scale <= app.MAX_PAGE_PIXELS + 1
