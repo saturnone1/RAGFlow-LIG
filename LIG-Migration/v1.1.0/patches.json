@@ -370,10 +370,7 @@
     },
     "docker/.env": {
       "source_sha256": "78bb6644ad58cbef5b3f50a6d235ca2b507d1e47c684d2384e1453ef9c1b6c62",
-      "output_sha256": "78bb6644ad58cbef5b3f50a6d235ca2b507d1e47c684d2384e1453ef9c1b6c62",
-      "start": 594,
-      "end": 594,
-      "lines": []
+      "delete": true
     },
     "internal/agent/tool/retrieval_nlp.go": {
       "source_sha256": "f6093e63d77b599c5607d230cf39f7c65a3583ecab41eaf7860e054f1f21fad3",
@@ -2978,24 +2975,15 @@
     },
     "internal/deepdoc/parser/pdf/table/parity/orphan_row_extra_test.go": {
       "source_sha256": "647b68daa73340fb33aaf5076be4824955777c39ab3a2e17f8c00193decd32c2",
-      "output_sha256": "647b68daa73340fb33aaf5076be4824955777c39ab3a2e17f8c00193decd32c2",
-      "start": 146,
-      "end": 146,
-      "lines": []
+      "delete": true
     },
     "internal/deepdoc/parser/pdf/table/parity/orphan_row_test.go": {
       "source_sha256": "5a219edc3ea16ee904138ea0044c662c3b29baf93224abfb89d100ee906f56b8",
-      "output_sha256": "5a219edc3ea16ee904138ea0044c662c3b29baf93224abfb89d100ee906f56b8",
-      "start": 273,
-      "end": 273,
-      "lines": []
+      "delete": true
     },
     "internal/deepdoc/parser/pdf/table/testdata/parity/known_diffs.json": {
       "source_sha256": "07e13c021d16996fa095d33358fbed8ecf893ffb8a0dd40b16e676309cefac48",
-      "output_sha256": "07e13c021d16996fa095d33358fbed8ecf893ffb8a0dd40b16e676309cefac48",
-      "start": 361,
-      "end": 361,
-      "lines": []
+      "delete": true
     },
     "internal/engine/global.go": {
       "source_sha256": "5854b1e9455e59abea8e756a6cbf47bc070dd44ae21132fb06a66da16ae7de82",
@@ -11700,185 +11688,107 @@
     },
     "internal/ingestion/component/chunker/testdata/parity/README.md": {
       "source_sha256": "f9a814505a08b7b416547ae4650c667dc11f35a358964389b6973e76b096426f",
-      "output_sha256": "f9a814505a08b7b416547ae4650c667dc11f35a358964389b6973e76b096426f",
-      "start": 116,
-      "end": 116,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/_manifest.json": {
       "source_sha256": "d20149a3971367c7562be9cb21fed4dc0df5580e4c191e40cf748d48737cb848",
-      "output_sha256": "d20149a3971367c7562be9cb21fed4dc0df5580e4c191e40cf748d48737cb848",
-      "start": 6,
-      "end": 6,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/cases/token__empty_input.json": {
       "source_sha256": "de8dbe9205d7f21f94a50605f3d058e10fe26af17c3f8a763d9dcf0c702c6add",
-      "output_sha256": "de8dbe9205d7f21f94a50605f3d058e10fe26af17c3f8a763d9dcf0c702c6add",
-      "start": 16,
-      "end": 16,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/cases/token__json_backtick.json": {
       "source_sha256": "82253a01a741566e4b15db3db7d13f58c8241f05187ba01994a63624eead91f1",
-      "output_sha256": "82253a01a741566e4b15db3db7d13f58c8241f05187ba01994a63624eead91f1",
-      "start": 25,
-      "end": 25,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/cases/token__json_children_delim.json": {
       "source_sha256": "46bc7582d3f6b8fe17d56061537ab826440feb03f7287d07578e600499d25159",
-      "output_sha256": "46bc7582d3f6b8fe17d56061537ab826440feb03f7287d07578e600499d25159",
-      "start": 23,
-      "end": 23,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/cases/token__json_img_id.json": {
       "source_sha256": "6f58a7d5bdaf9a9239e18e590f7bf537551046c365bc2eb9327861e944137c78",
-      "output_sha256": "6f58a7d5bdaf9a9239e18e590f7bf537551046c365bc2eb9327861e944137c78",
-      "start": 26,
-      "end": 26,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/cases/token__json_multi_item_40.json": {
       "source_sha256": "8f86b3721c6d676a575b777d6036c6fc2955e771bc1d16a96820b5287ebfcf33",
-      "output_sha256": "8f86b3721c6d676a575b777d6036c6fc2955e771bc1d16a96820b5287ebfcf33",
-      "start": 177,
-      "end": 177,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/cases/token__json_overlap.json": {
       "source_sha256": "8a772becef433534e4283edd53effa9f8ecb49a9342e8fa621edd3edd55cdcab",
-      "output_sha256": "8a772becef433534e4283edd53effa9f8ecb49a9342e8fa621edd3edd55cdcab",
-      "start": 22,
-      "end": 22,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/cases/token__json_single.json": {
       "source_sha256": "d31f2cd01b2882f885d7eff59e40122970a961ca85ed39b207841b758f954ee2",
-      "output_sha256": "d31f2cd01b2882f885d7eff59e40122970a961ca85ed39b207841b758f954ee2",
-      "start": 18,
-      "end": 18,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/cases/token__json_single_long.json": {
       "source_sha256": "b77adc3e9555b8583a4be0630024dd47e5c98e08900c55e5a302b3b2d0c60fe1",
-      "output_sha256": "b77adc3e9555b8583a4be0630024dd47e5c98e08900c55e5a302b3b2d0c60fe1",
-      "start": 18,
-      "end": 18,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/cases/token__json_table_context.json": {
       "source_sha256": "ac2a1e2e75f922c17cd972dea8961d12934d0f1212c0b39cb1307602d5a99506",
-      "output_sha256": "ac2a1e2e75f922c17cd972dea8961d12934d0f1212c0b39cb1307602d5a99506",
-      "start": 22,
-      "end": 22,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/cases/token__json_two_item.json": {
       "source_sha256": "3a43783fefe6a3cffc09ae6050c9fc994c55cc0a3e891d5fdca476fb721c5def",
-      "output_sha256": "3a43783fefe6a3cffc09ae6050c9fc994c55cc0a3e891d5fdca476fb721c5def",
-      "start": 22,
-      "end": 22,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/go_snapshot/token__json_children_delim.json": {
       "source_sha256": "027dd7ad530f69783b51c5394db2e10cfe8f4d0f2d7dcc310aa396247ca3a3e6",
-      "output_sha256": "027dd7ad530f69783b51c5394db2e10cfe8f4d0f2d7dcc310aa396247ca3a3e6",
-      "start": 20,
-      "end": 20,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/go_snapshot/token__json_multi_item_40.json": {
       "source_sha256": "673540560c6da0ae27b94aed6c5b7fbd5f61fca0e573d6ba09d76d27d4afd209",
-      "output_sha256": "673540560c6da0ae27b94aed6c5b7fbd5f61fca0e573d6ba09d76d27d4afd209",
-      "start": 37,
-      "end": 37,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/go_snapshot/token__json_single_long.json": {
       "source_sha256": "c371f311c59d16ef37d0f628f8e6a4c58fc0b1d575d6f87ed8e36e1b3758790f",
-      "output_sha256": "c371f311c59d16ef37d0f628f8e6a4c58fc0b1d575d6f87ed8e36e1b3758790f",
-      "start": 13,
-      "end": 13,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/golden/token__empty_input.json": {
       "source_sha256": "fe2cf5619eea0ba4fd67d27d3ff623c7a1b3344fe6ff0e84371abaf6534e587c",
-      "output_sha256": "fe2cf5619eea0ba4fd67d27d3ff623c7a1b3344fe6ff0e84371abaf6534e587c",
-      "start": 4,
-      "end": 4,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/golden/token__json_backtick.json": {
       "source_sha256": "5ad6261fc0d289d04b82567bdfd20846ba6e641044a9053fac388806106e651a",
-      "output_sha256": "5ad6261fc0d289d04b82567bdfd20846ba6e641044a9053fac388806106e651a",
-      "start": 21,
-      "end": 21,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/golden/token__json_children_delim.json": {
       "source_sha256": "81bef34e0ee6c0cb9618d1910dc1615dc9067e4ccdf60cab46922728cae988e1",
-      "output_sha256": "81bef34e0ee6c0cb9618d1910dc1615dc9067e4ccdf60cab46922728cae988e1",
-      "start": 20,
-      "end": 20,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/golden/token__json_img_id.json": {
       "source_sha256": "81b70a26ac48f9c203ed60a256e55aa91208f0db1cd2e0aad2f9becd658a74be",
-      "output_sha256": "81b70a26ac48f9c203ed60a256e55aa91208f0db1cd2e0aad2f9becd658a74be",
-      "start": 14,
-      "end": 14,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/golden/token__json_multi_item_40.json": {
       "source_sha256": "f995772b6f0b0c1f2444cec61fea49593e9c1f527c2c32cfa7ae9b97134eb422",
-      "output_sha256": "f995772b6f0b0c1f2444cec61fea49593e9c1f527c2c32cfa7ae9b97134eb422",
-      "start": 29,
-      "end": 29,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/golden/token__json_overlap.json": {
       "source_sha256": "6e525761f9e4fe648cbb547f58737e674210e739ac5e6e6bc1f4c2b397622675",
-      "output_sha256": "6e525761f9e4fe648cbb547f58737e674210e739ac5e6e6bc1f4c2b397622675",
-      "start": 9,
-      "end": 9,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/golden/token__json_single.json": {
       "source_sha256": "6a431c141d05435dc03f9d9cdb781ef4703360bed0488bd72d07c29fec3924e1",
-      "output_sha256": "6a431c141d05435dc03f9d9cdb781ef4703360bed0488bd72d07c29fec3924e1",
-      "start": 9,
-      "end": 9,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/golden/token__json_single_long.json": {
       "source_sha256": "350df0c4cdf1a45f78ed427e674033d5292bbe21d64143e7a36fa4d48eea2e2b",
-      "output_sha256": "350df0c4cdf1a45f78ed427e674033d5292bbe21d64143e7a36fa4d48eea2e2b",
-      "start": 9,
-      "end": 9,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/golden/token__json_table_context.json": {
       "source_sha256": "8ebe6fcf3dbb0e48cbeb1b04af0ce904f8875698e2b8098fcb3e17c1c6d95586",
-      "output_sha256": "8ebe6fcf3dbb0e48cbeb1b04af0ce904f8875698e2b8098fcb3e17c1c6d95586",
-      "start": 13,
-      "end": 13,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/golden/token__json_two_item.json": {
       "source_sha256": "3d03785fbf64aaf45dcb9ae5fcee458cd67497fc5472cbf3881e3b56b076c678",
-      "output_sha256": "3d03785fbf64aaf45dcb9ae5fcee458cd67497fc5472cbf3881e3b56b076c678",
-      "start": 9,
-      "end": 9,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/chunker/testdata/parity/known_diffs.json": {
       "source_sha256": "4479ed3be8fc58c1228f730bfb5dcf48929a851e5ade4c89db4267115cdf97a4",
-      "output_sha256": "4479ed3be8fc58c1228f730bfb5dcf48929a851e5ade4c89db4267115cdf97a4",
-      "start": 56,
-      "end": 56,
-      "lines": []
+      "delete": true
     },
     "internal/ingestion/component/image_ocr_resolution_test.go": {
       "source_sha256": "ba808f6b7284c3bca205b70d3ebc3420ad1f75765160cc7c17f48f7d56df19dc",
@@ -18495,7 +18405,7 @@
     },
     "internal/ingestion/task/embedder.go": {
       "source_sha256": "3bf604c42987e1a662a21e923b680453de72d1cf45c91e4c5e967f11bd9a353f",
-      "output_sha256": "10c66a49d87b8e29df76c3eb6d029748d3416b72ab315cf4432a3c68d20037a3",
+      "output_sha256": "ef22796120cd96c75e54467155f72f291dc0b5109158c7ffee6fc85983c19072",
       "start": 20,
       "end": 781,
       "lines": [
@@ -18556,7 +18466,7 @@
         "\t\tif model == nil {\n",
         "\t\t\treturn nil, \"\", fmt.Errorf(\"embedder: resolved embedding model is nil for embd_id=%s\", embdID)\n",
         "\t\t}\n",
-        "\t\treturn embedding.NewEncoder(model), embdID, nil\n"
+        "\t\treturn embedding.NewGroupEncoder(model, tenantID, embdID, embedderResolverDB, getEmbeddingModel), embdID, nil\n"
       ]
     },
     "internal/ingestion/task/embedder_count_once_test.go": {
@@ -27314,7 +27224,7 @@
     },
     "internal/service/dataset/crud.go": {
       "source_sha256": "9f6d3ea1dd41d69ad2fecb9d52b62a70c8ba8e990e433ee25283b88b683071dc",
-      "output_sha256": "a198d721dff6a68c483c0e627ef56fdabc4ccd908d916b9e6af731a5370b6562",
+      "output_sha256": "41c7af48e3bf60097f8ab77a0f8ed0a24c2f222e0c59aa9126455905c7fc24be",
       "start": 12,
       "end": 995,
       "lines": [
@@ -27952,21 +27862,6 @@
         "\t\t\treturn fmt.Errorf(\"delete dataset error for %s\", kb.ID)\n",
         "\t\t}\n",
         "\t\tif err := tx.Where(\"dataset_id = ?\", kb.ID).Delete(&entity.EmbeddingMigration{}).Error; err != nil {\n",
-        "\t\t\treturn err\n",
-        "\t\t}\n",
-        "\t\tvar ingestionIDs []string\n",
-        "\t\tif err := tx.Model(&entity.IngestionTask{}).Where(\"dataset_id = ?\", kb.ID).Pluck(\"id\", &ingestionIDs).Error; err != nil {\n",
-        "\t\t\treturn err\n",
-        "\t\t}\n",
-        "\t\tif len(ingestionIDs) > 0 {\n",
-        "\t\t\tif err := tx.Where(\"task_id IN ?\", ingestionIDs).Delete(&entity.IngestionTaskLog{}).Error; err != nil {\n",
-        "\t\t\t\treturn err\n",
-        "\t\t\t}\n",
-        "\t\t}\n",
-        "\t\tif err := tx.Where(\"dataset_id = ?\", kb.ID).Delete(&entity.IngestionTask{}).Error; err != nil {\n",
-        "\t\t\treturn err\n",
-        "\t\t}\n",
-        "\t\tif err := tx.Where(\"kb_id = ?\", kb.ID).Delete(&entity.PipelineOperationLog{}).Error; err != nil {\n",
         "\t\t\treturn err\n",
         "\t\t}\n",
         "\t\t// The per-chunk history and index state of the removed documents have no\n",
@@ -39231,10 +39126,7 @@
     },
     "web/.env": {
       "source_sha256": "8c73ad56c3912b0ee9c643943600c97e3d4fdb97c7e7551fee78fa82dcf68753",
-      "output_sha256": "8c73ad56c3912b0ee9c643943600c97e3d4fdb97c7e7551fee78fa82dcf68753",
-      "start": 3,
-      "end": 3,
-      "lines": []
+      "delete": true
     },
     "web/index.html": {
       "source_sha256": "fa8fcdf91b9bc29c220207f8cbc51a4574bb2b899243c10e81381e59f73101b3",
@@ -68082,6 +67974,10 @@
       "end": 142,
       "lines": []
     },
+    "web/public/home-banner.json": {
+      "source_sha256": "f4a9f48bc929ddf3ae9f163a6007cb91c7326e7d9d5c8124f7f23a7f88ba0dfb",
+      "delete": true
+    },
     "web/src/app.tsx": {
       "source_sha256": "d84535aef1b2f8549c62b4f2e076126eca9d8917f97587c8a826736b2b4b9ce6",
       "output_sha256": "bb2578337cf751f1be56ecc43fea8439ba191fb57d2be52c4c382c65b69d2371",
@@ -72021,6 +71917,274 @@
         "    | 'password_required'\n",
         "    | 'invalid_pdf'\n",
         "    | 'inspection_unavailable';\n"
+      ]
+    },
+    "web/src/layouts/components/app-sidebar/index.test.tsx": {
+      "source_sha256": "c1de259b530a368dcd5afe68a65829e70197cdfdaf72b46b2feeb1b6d31ba6a9",
+      "output_sha256": "b747662edbb46df2fb389b9961c01b364b122e57dcfa293d4ada91645ae5bee8",
+      "start": 154,
+      "end": 275,
+      "lines": [
+        "    expect(screen.getByRole('link', { name: 'LIG AI Knowledge Hub' })).toBeInTheDocument();\n",
+        "  });\n",
+        "\n",
+        "  it('expands the agent secondary sidebar on agent detail routes', () => {\n",
+        "    mockAgentSidebarCollapsed = true;\n",
+        "    mockDatasetSidebarCollapsed = true;\n",
+        "    renderAppSidebar('/agent/agent-1/setting');\n",
+        "\n",
+        "    const expandButton = screen.getByRole('button', {\n",
+        "      name: 'sidebar.expandSidebar',\n",
+        "    });\n",
+        "\n",
+        "    expect(screen.getByRole('link', { name: 'LIG AI Knowledge Hub' })).toBeInTheDocument();\n",
+        "    expect(expandButton.parentElement).toHaveClass('md:ml-auto');\n",
+        "    fireEvent.click(expandButton);\n",
+        "\n",
+        "    expect(mockToggleAgentSidebar).toHaveBeenCalledTimes(1);\n",
+        "    expect(mockToggleDatasetSidebar).not.toHaveBeenCalled();\n",
+        "    expect(mockTogglePrimarySidebar).not.toHaveBeenCalled();\n",
+        "  });\n",
+        "\n",
+        "  it('uses the header control only for the secondary sidebar when the primary sidebar is collapsed', () => {\n",
+        "    mockPrimarySidebarCollapsed = true;\n",
+        "    mockAgentSidebarCollapsed = true;\n",
+        "    const { container } = renderAppSidebar('/agent/agent-1/setting');\n",
+        "    const header = container.querySelector('header');\n",
+        "\n",
+        "    expect(header).not.toBeNull();\n",
+        "    fireEvent.click(\n",
+        "      within(header as HTMLElement).getByRole('button', {\n",
+        "        name: 'sidebar.expandSidebar',\n",
+        "      }),\n",
+        "    );\n",
+        "\n",
+        "    expect(mockToggleAgentSidebar).toHaveBeenCalledTimes(1);\n",
+        "    expect(mockTogglePrimarySidebar).not.toHaveBeenCalled();\n",
+        "  });\n",
+        "\n",
+        "  it('expands the chat secondary sidebar on chat detail routes', () => {\n",
+        "    mockChatSidebarCollapsed = true;\n",
+        "    mockDatasetSidebarCollapsed = true;\n",
+        "    renderAppSidebar('/chat/chat-1');\n",
+        "\n",
+        "    fireEvent.click(\n",
+        "      screen.getByRole('button', { name: 'sidebar.expandSidebar' }),\n",
+        "    );\n",
+        "\n",
+        "    expect(mockToggleChatSidebar).toHaveBeenCalledTimes(1);\n",
+        "    expect(mockToggleDatasetSidebar).not.toHaveBeenCalled();\n",
+        "  });\n",
+        "\n",
+        "  it('expands the search secondary sidebar on search detail routes', () => {\n",
+        "    mockSearchSidebarCollapsed = true;\n",
+        "    renderAppSidebar('/search/search-1');\n",
+        "\n",
+        "    fireEvent.click(\n",
+        "      screen.getByRole('button', { name: 'sidebar.expandSidebar' }),\n",
+        "    );\n",
+        "\n",
+        "    expect(mockToggleSearchSidebar).toHaveBeenCalledTimes(1);\n",
+        "    expect(mockToggleChatSidebar).not.toHaveBeenCalled();\n",
+        "  });\n",
+        "\n",
+        "  it('does not show a secondary sidebar expander on built-in pipeline routes', () => {\n",
+        "    mockAgentSidebarCollapsed = true;\n",
+        "    renderAppSidebar('/pipeline/general');\n",
+        "\n",
+        "    expect(\n",
+        "      screen.queryByRole('button', { name: 'sidebar.expandSidebar' }),\n",
+        "    ).not.toBeInTheDocument();\n",
+        "    expect(screen.getByRole('link', { name: 'LIG AI Knowledge Hub' })).toBeInTheDocument();\n",
+        "  });\n",
+        "\n",
+        "  it('expands the compilation template secondary sidebar on its editor routes', () => {\n",
+        "    mockCompilationTemplateSidebarCollapsed = true;\n",
+        "    renderAppSidebar('/compilation-templates/edit-next/group-1');\n",
+        "\n",
+        "    fireEvent.click(\n",
+        "      screen.getByRole('button', { name: 'sidebar.expandSidebar' }),\n",
+        "    );\n",
+        "\n",
+        "    expect(mockToggleCompilationTemplateSidebar).toHaveBeenCalledTimes(1);\n",
+        "    expect(mockToggleAgentSidebar).not.toHaveBeenCalled();\n",
+        "    expect(mockToggleDatasetSidebar).not.toHaveBeenCalled();\n",
+        "  });\n",
+        "\n",
+        "  it('expands the memory secondary sidebar on memory detail routes', () => {\n",
+        "    mockMemorySidebarCollapsed = true;\n",
+        "    renderAppSidebar('/memory/memory-setting/memory-1');\n",
+        "\n",
+        "    fireEvent.click(\n",
+        "      screen.getByRole('button', { name: 'sidebar.expandSidebar' }),\n",
+        "    );\n",
+        "\n",
+        "    expect(mockToggleMemorySidebar).toHaveBeenCalledTimes(1);\n",
+        "    expect(mockToggleDatasetSidebar).not.toHaveBeenCalled();\n",
+        "  });\n",
+        "\n",
+        "  it('keeps the dataset expansion behavior on dataset routes', () => {\n",
+        "    mockDatasetSidebarCollapsed = true;\n",
+        "    mockAgentSidebarCollapsed = true;\n",
+        "    renderAppSidebar('/dataset/files/dataset-1');\n",
+        "\n",
+        "    fireEvent.click(\n",
+        "      screen.getByRole('button', { name: 'sidebar.expandSidebar' }),\n",
+        "    );\n",
+        "\n",
+        "    expect(mockToggleDatasetSidebar).toHaveBeenCalledTimes(1);\n",
+        "    expect(mockToggleAgentSidebar).not.toHaveBeenCalled();\n",
+        "  });\n",
+        "\n",
+        "  it('shows the logo instead of an expand button when the agent sidebar is visible', () => {\n",
+        "    renderAppSidebar('/agent/agent-1');\n",
+        "\n",
+        "    expect(\n",
+        "      screen.queryByRole('button', { name: 'sidebar.expandSidebar' }),\n",
+        "    ).not.toBeInTheDocument();\n",
+        "    expect(\n",
+        "      screen.queryByRole('button', { name: 'sidebar.collapseSidebar' }),\n",
+        "    ).not.toBeInTheDocument();\n",
+        "    expect(screen.getByRole('link', { name: 'LIG AI Knowledge Hub' })).toBeInTheDocument();\n"
+      ]
+    },
+    "web/src/layouts/components/app-sidebar/index.tsx": {
+      "source_sha256": "59b13552e0cb87ec8242fa3c965d9d3c1ee54ef6db224ed5f97d9f7dfa9d3e59",
+      "output_sha256": "abbda4904e5ab1e0c32450053982775c97081bc7c41f1466a773884253ecbe7e",
+      "start": 0,
+      "end": 136,
+      "lines": [
+        "import { BrandMark } from '@/brand/brand-logo';\n",
+        "import { LIG_BRAND } from '@/brand/config';\n",
+        "import { SidebarHeader } from '@/components/sidebar-header';\n",
+        "import { Button } from '@/components/ui/button';\n",
+        "import { Separator } from '@/components/ui/separator';\n",
+        "import { EnterpriseSidebarTenantSwitcher } from '@/ee/layouts/components/header-enterprise';\n",
+        "import { OrganizationNavGroup } from '@/ee/layouts/components/app-sidebar/organization-nav-group';\n",
+        "import { useVisibleNavItems } from '@/ee/hooks/use-visible-nav-items';\n",
+        "import { useAgentSidebarCollapse } from '@/hooks/use-agent-sidebar-collapse';\n",
+        "import { useChatSidebarCollapse } from '@/hooks/use-chat-sidebar-collapse';\n",
+        "import { useCompilationTemplateSidebarCollapse } from '@/hooks/use-compilation-template-sidebar-collapse';\n",
+        "import { useDatasetSidebarCollapse } from '@/hooks/use-dataset-sidebar-collapse';\n",
+        "import { useFilesSidebarCollapse } from '@/hooks/use-files-sidebar-collapse';\n",
+        "import { useMemorySidebarCollapse } from '@/hooks/use-memory-sidebar-collapse';\n",
+        "import { useSearchSidebarCollapse } from '@/hooks/use-search-sidebar-collapse';\n",
+        "import { cn } from '@/lib/utils';\n",
+        "import { Routes } from '@/routes';\n",
+        "import { LucidePanelLeftOpen } from 'lucide-react';\n",
+        "import { useTranslation } from 'react-i18next';\n",
+        "import { Link, useLocation } from 'react-router';\n",
+        "import { IntegrationsNavGroup, NavItemLink } from './nav-item';\n",
+        "import { matchesPath, NavItemKey, NavItems } from './navigation';\n",
+        "import { useSidebarCollapse } from './use-sidebar-collapse';\n",
+        "import { UserFooter } from './user-footer';\n",
+        "\n",
+        "function AppSidebarContent() {\n",
+        "  const { t } = useTranslation();\n",
+        "  const { collapsed } = useSidebarCollapse();\n",
+        "  const {\n",
+        "    collapsed: datasetSidebarCollapsed,\n",
+        "    toggleCollapsed: toggleDatasetSidebar,\n",
+        "  } = useDatasetSidebarCollapse();\n",
+        "  const {\n",
+        "    collapsed: filesSidebarCollapsed,\n",
+        "    toggleCollapsed: toggleFilesSidebar,\n",
+        "  } = useFilesSidebarCollapse();\n",
+        "  const {\n",
+        "    collapsed: agentSidebarCollapsed,\n",
+        "    toggleCollapsed: toggleAgentSidebar,\n",
+        "  } = useAgentSidebarCollapse();\n",
+        "  const {\n",
+        "    collapsed: chatSidebarCollapsed,\n",
+        "    toggleCollapsed: toggleChatSidebar,\n",
+        "  } = useChatSidebarCollapse();\n",
+        "  const {\n",
+        "    collapsed: searchSidebarCollapsed,\n",
+        "    toggleCollapsed: toggleSearchSidebar,\n",
+        "  } = useSearchSidebarCollapse();\n",
+        "  const {\n",
+        "    collapsed: compilationTemplateSidebarCollapsed,\n",
+        "    toggleCollapsed: toggleCompilationTemplateSidebar,\n",
+        "  } = useCompilationTemplateSidebarCollapse();\n",
+        "  const {\n",
+        "    collapsed: memorySidebarCollapsed,\n",
+        "    toggleCollapsed: toggleMemorySidebar,\n",
+        "  } = useMemorySidebarCollapse();\n",
+        "  const { pathname } = useLocation();\n",
+        "  const visibleNavItems = useVisibleNavItems(NavItems);\n",
+        "  const primaryNavItems = visibleNavItems.filter(\n",
+        "    (item) => item.key !== NavItemKey.Team,\n",
+        "  );\n",
+        "  const teamNavItems = visibleNavItems.filter(\n",
+        "    (item) => item.key === NavItemKey.Team,\n",
+        "  );\n",
+        "\n",
+        "  const activeSecondarySidebar =\n",
+        "    pathname === Routes.Files\n",
+        "      ? {\n",
+        "          collapsed: filesSidebarCollapsed,\n",
+        "          onExpand: toggleFilesSidebar,\n",
+        "        }\n",
+        "      : [\n",
+        "          {\n",
+        "            route: Routes.DatasetBase,\n",
+        "            collapsed: datasetSidebarCollapsed,\n",
+        "            onExpand: toggleDatasetSidebar,\n",
+        "          },\n",
+        "          {\n",
+        "            route: Routes.Agent,\n",
+        "            collapsed: agentSidebarCollapsed,\n",
+        "            onExpand: toggleAgentSidebar,\n",
+        "          },\n",
+        "          {\n",
+        "            route: Routes.Chat,\n",
+        "            collapsed: chatSidebarCollapsed,\n",
+        "            onExpand: toggleChatSidebar,\n",
+        "          },\n",
+        "          {\n",
+        "            route: Routes.Search,\n",
+        "            collapsed: searchSidebarCollapsed,\n",
+        "            onExpand: toggleSearchSidebar,\n",
+        "          },\n",
+        "          {\n",
+        "            route: Routes.CompilationTemplatesEditNext,\n",
+        "            collapsed: compilationTemplateSidebarCollapsed,\n",
+        "            onExpand: toggleCompilationTemplateSidebar,\n",
+        "          },\n",
+        "          {\n",
+        "            route: Routes.Memory,\n",
+        "            collapsed: memorySidebarCollapsed,\n",
+        "            onExpand: toggleMemorySidebar,\n",
+        "          },\n",
+        "        ].find((sidebar) => matchesPath(pathname, sidebar.route));\n",
+        "  const collapsedSecondarySidebar = activeSecondarySidebar?.collapsed\n",
+        "    ? activeSecondarySidebar\n",
+        "    : undefined;\n",
+        "\n",
+        "  return (\n",
+        "    <aside\n",
+        "      className={cn(\n",
+        "        'flex h-full w-16 shrink-0 flex-col overflow-hidden bg-bg-base transition-[width] duration-300 ease-in-out',\n",
+        "        !collapsed && 'md:w-60',\n",
+        "        collapsed && activeSecondarySidebar && 'border-r border-border-button',\n",
+        "      )}\n",
+        "    >\n",
+        "      <SidebarHeader\n",
+        "        className={cn(\n",
+        "          'justify-center px-4',\n",
+        "          !collapsed && 'md:justify-start pl-4',\n",
+        "        )}\n",
+        "      >\n",
+        "        {!(collapsed && collapsedSecondarySidebar) && (\n",
+        "          <Link\n",
+        "            to={Routes.Root}\n",
+        "            aria-label={LIG_BRAND.productName}\n",
+        "            className={cn(\n",
+        "              'flex size-10 shrink-0 items-center justify-center',\n",
+        "              collapsedSecondarySidebar && 'max-md:hidden',\n",
+        "            )}\n",
+        "          >\n",
+        "            <BrandMark />\n"
       ]
     },
     "web/src/lib/editor/plugins/floating-selection-toolbar.tsx": {
@@ -80825,34 +80989,34 @@
     },
     "web/src/pages/home/banner.tsx": {
       "source_sha256": "eac235025c36e4898adda683c35ba4cf7d3509e778682059574225b498cd93fa",
-      "output_sha256": "0c4957a177ec6eafe171252594493677d144356abf5fbfd8bff111a1540eb07d",
+      "output_sha256": "ab30345c91b4436e74aec2897b729d53e9e05d87f09c6a4ef4458e6d144e8f27",
       "start": 0,
-      "end": 21,
+      "end": 20,
       "lines": [
         "import { BrandSignature } from '@/brand/brand-logo';\n",
-        "import { BrandVideo } from '@/brand/brand-video';\n",
-        "import { LIG_BRAND, localizedBrandCopy } from '@/brand/config';\n",
+        "import { LIG_BRAND } from '@/brand/config';\n",
         "import { useTranslation } from 'react-i18next';\n",
         "\n",
-        "export function Banner() {\n",
-        "  return <NextBanner />;\n",
-        "}\n",
         "export function NextBanner() {\n",
-        "  const { i18n } = useTranslation();\n",
-        "  const copy = localizedBrandCopy(i18n.language, LIG_BRAND.homeCopy);\n",
+        "  const { t, i18n } = useTranslation();\n",
         "\n",
         "  return (\n",
-        "    <section className=\"lig-home-hero\" aria-label={LIG_BRAND.productName}>\n",
-        "      <BrandVideo className=\"lig-home-hero-media\" />\n",
-        "      <div className=\"lig-home-hero-shade\" />\n",
-        "      <div className=\"lig-home-hero-content\">\n",
-        "        <BrandSignature inverse className=\"lig-home-signature\" />\n",
-        "        <p className=\"lig-home-kicker\">AI KNOWLEDGE HUB</p>\n",
-        "        <h1>{copy}</h1>\n",
-        "        <p>{LIG_BRAND.productName}</p>\n",
+        "    <div className=\"space-y-6\">\n",
+        "      <div className=\"h-6\">\n",
+        "        <BrandSignature className=\"h-full w-auto lig-logo-light\" />\n",
+        "        <BrandSignature inverse className=\"h-full w-auto lig-logo-dark\" />\n",
         "      </div>\n",
-        "      <div className=\"lig-home-diagonal\" aria-hidden />\n",
-        "    </section>\n"
+        "      <h1\n",
+        "        className=\"text-5xl leading-normal text-left\"\n",
+        "        dir={i18n.language?.startsWith('ar') ? 'rtl' : 'ltr'}\n",
+        "      >\n",
+        "        <span className=\"font-normal text-text-primary\">\n",
+        "          {t('header.welcome')}{' '}\n",
+        "        </span>\n",
+        "        <span className=\"bg-accent-gradient bg-clip-text font-bold text-transparent\">\n",
+        "          {LIG_BRAND.productName}\n",
+        "        </span>\n",
+        "      </h1>\n"
       ]
     },
     "web/src/pages/home/use-banner-slides.ts": {

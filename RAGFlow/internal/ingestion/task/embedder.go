@@ -75,7 +75,7 @@ func newEmbedderResolver(
 		if model == nil {
 			return nil, "", fmt.Errorf("embedder: resolved embedding model is nil for embd_id=%s", embdID)
 		}
-		return embedding.NewEncoder(model), embdID, nil
+		return embedding.NewGroupEncoder(model, tenantID, embdID, embedderResolverDB, getEmbeddingModel), embdID, nil
 	}
 }
 

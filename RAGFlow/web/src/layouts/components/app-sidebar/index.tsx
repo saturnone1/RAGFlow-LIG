@@ -1,3 +1,5 @@
+import { BrandMark } from '@/brand/brand-logo';
+import { LIG_BRAND } from '@/brand/config';
 import { SidebarHeader } from '@/components/sidebar-header';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -120,20 +122,13 @@ function AppSidebarContent() {
         {!(collapsed && collapsedSecondarySidebar) && (
           <Link
             to={Routes.Root}
-            aria-label="RAGFlow"
+            aria-label={LIG_BRAND.productName}
             className={cn(
               'flex size-10 shrink-0 items-center justify-center',
               collapsedSecondarySidebar && 'max-md:hidden',
             )}
           >
-            <img
-              src="/logo.svg"
-              alt="RAGFlow logo"
-              className={cn(
-                'size-8 transition-[width,height] duration-300 ease-in-out',
-                { 'size-5': collapsed },
-              )}
-            />
+            <BrandMark />
           </Link>
         )}
         {!collapsed && (

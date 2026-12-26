@@ -8,33 +8,34 @@ v1.0.0 디렉터리에는 v1.1.0 도구가 읽는 targets.json만 남겼다. 나
 - apply.mjs record|apply  patches.json(파일별 sha256 고정 패치) 기록/적용. 공식 소스와 작업 트리는 반드시 분리.
 - verify-patches.mjs  공식 v1.1.0 에서 patches.json+overlay+brand 를 적용해 RAGFlow/ 와 동일한지, 기록되지 않은 변경이 없는지 확인.
 재현: node prepare-record.mjs <v1.1.0 소스> && node apply.mjs record <v1.1.0 소스> <RAGFlow> && node verify-patches.mjs <v1.1.0 소스>
-검증 결과: 290 패치, 149 overlay 모두 RAGFlow/ 와 일치, 기록 누락 변경 없음.
+검증 결과: 293 패치, 151 overlay 모두 RAGFlow/ 와 일치, 기록 누락 변경 없음.
 
 이식된 개선
 - DB: api_key 컬럼 TEXT 확장(번호 마이그레이션 v000002, 기존 LIG 데이터 보존, 백필 상한 65535 바이트)
 - 임베딩 모델 전환(reembedding 빌더를 internal/ingestion/ingestor/server.go 에 재연결)
+- 임베더 그룹 failover: 업스트림 방식(gp- 참조, 멤버 비활성 후 다음 멤버 재해석, over-limit 은 failover 대상 아님)을 embedding.Encoder(NewGroupEncoder)로 이식. 인제스트 resolver 와 reembedding 빌더가 모두 사용한다. 빌더는 배치마다 계획 차원을 검증하므로 차원이 다른 멤버로 넘어가면 혼합 색인 없이 빌드가 실패한다.
+- UI 브랜드: 업스트림 컴포넌트 안에서 표시. 사이드바 로고 자리에 LIG 서명(BrandMark, "LIG" 글자만 잘라 표시, 접근성 이름은 제품명), 홈은 업스트림 환영 제목에 LIG 제품명과 서명
 - 개인 OCR / PaddleOCR 드라이버, PDF 암호 처리 및 엄격한 PDF 검증(PreparePDF)
 - 사용자/팀/MCP/권한: 팀 구성원은 데이터셋 Read/Run/Use 만 허용
 - UI: LIG 브랜드 로그인/홈 히어로, 팀 설정 TeamAccessGuide, 직접 멤버 추가 흐름
 - 팀 멤버 목록 스크롤 결함 수정(setting-team, 50명 테스트 추가)
 
 미이식 / 업스트림으로 대체
-- 업스트림 임베더 그룹 failover 는 LIG embedding.Encoder 에 미이식
-- api_key varchar(4096)(업스트림) -> TEXT + v000002 로 대체
-- 데이터셋 삭제는 업스트림 DB 우선 + 커밋 후 외부 정리(엔진 정리 실패는 로그만), 단일 배치 lease
+- api_key: 업스트림 varchar(4096)을 적용하지 않고 TEXT 유지(의도적 차이). 이미 TEXT 로 운영된 LIG DB 에 4096 상한을 되돌리면 그보다 긴 키가 잘리거나(비엄격 모드) 마이그레이션이 중단되어(엄격 모드) 데이터 손실 위험이 있다. 신규/공식 v1.1.0 기준선 DB 는 v000002 가 TEXT 로 넓힌다. 업스트림이 같은 번호의 마이그레이션을 추가하면 번호가 충돌하므로 그때 재번호 필요
+- 데이터셋 삭제: 업스트림 방식(DB 우선, 커밋 후 외부 정리, 엔진 정리 실패는 로그만)과 일치. LIG 고유 차이는 인덱스 세대 때문에 필요한 것만 유지(삭제 배치 단일 lease, EmbeddingMigration 행 삭제, 모든 세대 저장소 DropDatasetStores). 업스트림과 중복이던 ingestion task/log 재삭제와 PipelineOperationLog 삭제는 제거
 - 모델 제거는 업스트림 soft-inactive, 데이터셋 사이드바 조정은 업스트림 SecondarySidebar 로 대체
 - txt-preview/오류 처리, date.ts parseDate 제거(ISO 기본)는 업스트림에 수렴
 - fileReadQueryScope 빠른 경로 제거
-- header/global-navbar/mobile-menu-footer 의 LIG 브랜드 서명은 업스트림에서 파일이 삭제되어 미이식(사이드바는 /logo.svg 유지, 시각 결정 필요)
-- 홈 배너 캐러셀(+테스트, 훅) 삭제, LIG 브랜드 히어로 유지
+- header/global-navbar/mobile-menu-footer 는 되살리지 않음. 홈 배너 캐러셀(+테스트, 훅, public/home-banner.json)은 삭제 유지, LIG 히어로(영상) 홈 배너와 BrandHeaderLogo·lig-header/lig-home CSS 제거(로그인 화면의 LIG 영상 쉘은 유지). 참고: 공식 v1.1.0 에는 banner-carousel 이 아직 존재한다
+- 레거시 v0.27.2 용 LIG-UI/overlay 의 pages/home/banner.tsx, layouts/components/mobile-menu-footer.tsx 는 v1.1.0 도구가 읽지 않지만 v0.27.2 빌드 산출물이어서 이번에 건드리지 않음
 - 업스트림 삭제로 소실된 LIG 패치: cmd/ragflow_server_test.go, dataset_artifact_keyword_integration_test.go, use-copy-builtin-pipeline.ts, version-dialog/index.test.tsx, document-view-switch/index.tsx, compilation-templates/edit-next/utils.test.ts
 - 삭제 유지: ingestion/task/embedder_{limit,ratelimit,count_once}_test.go, login-next/{card.tsx,bg.tsx,index.less}
 - 업스트림 테스트 중 팀원 쓰기를 가정한 것은 소유자/거부 기준으로 수정
 - 미검토: 채팅 mode 6/7 제거, OpenSearch 2.19+, docker 스크립트 변경(별도 확인 필요)
 
 검증 결과
-- Go(WSL, build.sh --test ./cmd/... ./internal/...): 161개 패키지 통과
-- Web: 변경 관련 jest 통과, vite build 성공, tsc 오류는 공식 v1.1.0 기준 오류의 부분집합, oxlint 오류 없음
+- Go(WSL, build.sh --test ./cmd/... ./internal/...): 161개 패키지 통과(이후 정합 작업은 embedding, reembedding, ingestion/task, indexstate, migration, service/dataset 패키지 재검증)
+- Web: 변경 관련 jest 통과(app-sidebar, home banner; help-menu.test 1건은 이번 변경과 무관한 파일), 변경 파일에 tsc 오류 없음, vite build 성공, tsc 오류는 공식 v1.1.0 기준 오류의 부분집합, oxlint 오류 없음
 - 공식 v1.1.0 에서도 동일하게 실패하는 web 테스트는 그대로 둠
 
 미검증

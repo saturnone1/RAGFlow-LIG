@@ -34,48 +34,76 @@ import (
 
 	"go.uber.org/zap"
 
+	"gorm.io/gorm"
+
 	"ragflow/internal/common"
+	"ragflow/internal/dao"
+	"ragflow/internal/entity"
 	"ragflow/internal/entity/models"
 	componentpkg "ragflow/internal/ingestion/component"
 	"ragflow/internal/tokenizer"
 )
 
 type Encoder struct {
+	// mu guards model and the limiter cache: a group failover swaps the model
+	// mid-run and the limiter must be recomputed for the replacement model.
+	mu    sync.Mutex
 	model *models.EmbeddingModel
 
-	// limiter is resolved once per Encoder (one Encoder is built per tokenizer
+	// limiter is resolved lazily per model (one Encoder is built per tokenizer
 	// invocation, i.e. per document) and binds the model's tokenizer, the
 	// declared input window and the calibration for this provider instance.
-	limiterOnce sync.Once
-	limiterVal  tokenizer.Limiter
+	limiterReady bool
+	limiterVal   tokenizer.Limiter
 	// limiterErr records the model declaring a tokenizer whose asset is not on disk.
 	// It is not a warning: the counter that would be used instead is a calibrated
 	// estimate of a *different* tokenizer, so the Encoder refuses to run (limiter()).
 	limiterErr error
+
+	// Group failover state, set by NewGroupEncoder. embedWithFailover cascades
+	// through the group's members on repeated terminal failures. A plain Encoder
+	// leaves these fields zero and embedWithFailover is a pass-through.
+	tenantID string
+	modelRef string
+	db       *gorm.DB
+	resolve  func(ctx context.Context, tenantID, embdID string) (*models.EmbeddingModel, error)
+}
+
+// currentModel returns the model a new embedding attempt would use.
+func (e *Encoder) currentModel() *models.EmbeddingModel {
+	if e == nil {
+		return nil
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.model
 }
 
 func (e *Encoder) MaxTokens() int {
-	if e == nil || e.model == nil {
+	model := e.currentModel()
+	if model == nil {
 		return 0
 	}
-	return e.model.MaxTokens
+	return model.MaxTokens
 }
 
 // ResolveMaxTokens is the input window to actually honour: the model's declared
 // value, then the provider catalog's context_length, then a conservative
 // default. MaxTokens() stays as the raw declaration for compatibility.
 func (e *Encoder) ResolveMaxTokens() int {
-	if e == nil || e.model == nil {
+	model := e.currentModel()
+	if model == nil {
 		return tokenizer.EmbeddingTokenLimitDefault
 	}
-	return tokenizer.ResolveEmbeddingMaxTokens(e.model.ResolveMaxTokens(), 0)
+	return tokenizer.ResolveEmbeddingMaxTokens(model.ResolveMaxTokens(), 0)
 }
 
 func (e *Encoder) BatchSize() int {
-	if e == nil || e.model == nil {
+	model := e.currentModel()
+	if model == nil {
 		return models.DefaultEmbeddingBatchSize
 	}
-	return e.model.ResolveBatchSize()
+	return model.ResolveBatchSize()
 }
 
 // limiter returns the counter+margin+calibration for this embedding model.
@@ -87,18 +115,22 @@ func (e *Encoder) BatchSize() int {
 // cannot report it - the EmbedderTrimmer seam returns no error - so it surfaces on the
 // first Encode(), which every ingest reaches.
 func (e *Encoder) limiter() tokenizer.Limiter {
-	e.limiterOnce.Do(func() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.limiterReady {
+		e.limiterReady = true
 		id := ""
 		if e.model != nil {
 			id = e.model.ResolveTokenizerID()
 		}
+		quotaKey := quotaKeyOf(e.model)
 		if id != "" && !tokenizer.CounterExact(id) {
 			e.limiterErr = fmt.Errorf(
 				"embedding tokenizer %q is declared for %s but its asset is unavailable (check that deps/huggingface.co is present; run `uv run deps/download_deps.py`): refusing to count with the calibrated estimate",
-				id, e.quotaKey())
+				id, quotaKey)
 		}
-		e.limiterVal = tokenizer.LimiterFor(id, string(e.quotaKey()), tokenizer.DefaultCalibration())
-	})
+		e.limiterVal = tokenizer.LimiterFor(id, string(quotaKey), tokenizer.DefaultCalibration())
+	}
 	return e.limiterVal
 }
 
@@ -122,15 +154,16 @@ func (e *Encoder) Trim(text string) (string, int) {
 //  3. It records an over-limit rejection against the calibration, so the next
 //     attempt - and the next document - starts from a tighter bound.
 func (e *Encoder) Encode(ctx context.Context, texts []string) ([]componentpkg.EmbeddingResult, error) {
-	if e.model.ModelDriver == nil {
-		return nil, fmt.Errorf("Encoder: embedding model driver is nil for model %v", e.model.ModelName)
+	model := e.currentModel()
+	if model.ModelDriver == nil {
+		return nil, fmt.Errorf("Encoder: embedding model driver is nil for model %v", model.ModelName)
 	}
 	if len(texts) == 0 {
 		return []componentpkg.EmbeddingResult{}, nil
 	}
 	limiter := e.limiter()
-	if e.limiterErr != nil {
-		return nil, e.limiterErr
+	if err := e.limiterError(); err != nil {
+		return nil, err
 	}
 	maxTokens := e.ResolveMaxTokens()
 	cal, calKey := limiter.Calibration()
@@ -138,7 +171,7 @@ func (e *Encoder) Encode(ctx context.Context, texts []string) ([]componentpkg.Em
 	var lastErr error
 	for _, limit := range overLimitLadder(limiter.Limit(maxTokens)) {
 		candidate, own := trimAll(texts, limiter.Counter(), limit)
-		embeds, usage, err := e.embedWithRetry(ctx, candidate)
+		embeds, usage, err := e.embedWithFailover(ctx, candidate)
 		if err == nil {
 			e.recordUsage(cal, calKey, own, usage)
 			return distributeTokenCount(embeds, usage, own), nil
@@ -155,7 +188,7 @@ func (e *Encoder) Encode(ctx context.Context, texts []string) ([]componentpkg.Em
 			cal.ObserveOverLimit(calKey, slices.Max(own), maxTokens)
 		}
 		common.Warn("embedding input over the model limit; shrinking and retrying",
-			zap.String("model", derefString(e.model.ModelName)),
+			zap.String("model", derefString(model.ModelName)),
 			zap.Int("limit", limit),
 			zap.String("counter", limiter.Counter().ID()),
 			zap.Float64("ratio", limiter.Ratio()))
@@ -226,6 +259,7 @@ func trimAll(texts []string, counter tokenizer.Counter, limit int) ([]string, []
 // cooldown damps all workers at once). It returns the provider's token usage for
 // the request.
 func (e *Encoder) embedWithRetry(ctx context.Context, texts []string) ([]models.EmbeddingData, int, error) {
+	model := e.currentModel()
 	config := &models.EmbeddingConfig{Dimension: 0}
 	req := models.EmbedRequest{Texts: texts}
 	// The cooldown is scoped to this provider instance: workers embedding
@@ -245,8 +279,8 @@ func (e *Encoder) embedWithRetry(ctx context.Context, texts []string) ([]models.
 		if cerr := waitOutCooldown(ctx, quota); cerr != nil {
 			return nil, 0, cerr
 		}
-		usage := &common.ModelUsage{}
-		embeds, err = e.model.Embed(ctx, req, config, usage)
+		usage := &common.ModelUsage{StartAt: time.Now()}
+		embeds, err = model.Embed(ctx, req, config, usage)
 		if err == nil {
 			return embeds, usage.InputTokens, nil
 		}
@@ -343,7 +377,7 @@ func (e *Encoder) encodeIsolating(ctx context.Context, texts []string, limiter t
 			trimmed := counter.TrimToLimit(text, limit)
 			own := counter.Count(trimmed)
 			candidate := []string{trimmed}
-			embeds, usage, err := e.embedWithRetry(ctx, candidate)
+			embeds, usage, err := e.embedWithFailover(ctx, candidate)
 			if err == nil {
 				e.recordUsage(cal, calKey, []int{own}, usage)
 				out[i] = distributeTokenCount(embeds, usage, []int{own})[0]
@@ -464,10 +498,7 @@ func waitOutCooldown(ctx context.Context, key providerQuotaKey) error {
 // comes from the model (EmbeddingModel.QuotaKey) so every Encoder - ingestion,
 // dataset nav, the knowledge compiler - learns the same ratio for a deployment.
 func (e *Encoder) quotaKey() providerQuotaKey {
-	if e == nil || e.model == nil {
-		return providerQuotaKey("Encoder:unknown")
-	}
-	return providerQuotaKey(e.model.QuotaKey())
+	return quotaKeyOf(e.currentModel())
 }
 
 // derefString safely dereferences an optional string.
@@ -627,5 +658,117 @@ func isRetryableNetErr(err error, netErr net.Error) bool {
 	return false
 }
 
+// quotaKeyOf derives the quota key of one embedding model.
+func quotaKeyOf(model *models.EmbeddingModel) providerQuotaKey {
+	if model == nil {
+		return providerQuotaKey("Encoder:unknown")
+	}
+	return providerQuotaKey(model.QuotaKey())
+}
+
+// limiterError reports the limiter's asset error for the current model.
+func (e *Encoder) limiterError() error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.limiterErr
+}
+
+// embedWithFailover wraps embedWithRetry with cascading group failover: when
+// the current member fails terminally (retryable errors are already exhausted
+// by embedWithRetry's own backoff loop) and the dataset's embd_id is a gp-
+// reference, that member flips inactive in the group and the batch is retried
+// on the next member. Every member that fails terminally is flipped too, so
+// the cascade walks the group until a member serves the batch, the context
+// ends, or the group runs out of members - exhaustion returns an error
+// joining the per-member failures. A flip reporting false with a nil error
+// (the member was already retired by a concurrent failover, or the edition
+// does not persist flips) still re-resolves: only a fresh pick that is empty
+// or repeats the member that just failed stops the cascade. Over-limit errors
+// are never a failover trigger: they belong to Encode's shrinking ladder.
+//
+// A member with a different vector dimension is not screened here: callers that
+// persist vectors (the shadow reembedding build) validate every batch against
+// the dimension they planned and fail the build instead of mixing dimensions.
+func (e *Encoder) embedWithFailover(ctx context.Context, texts []string) ([]models.EmbeddingData, int, error) {
+	for {
+		embeds, usage, err := e.embedWithRetry(ctx, texts)
+		if err == nil || ctx.Err() != nil {
+			return embeds, usage, err
+		}
+		if isOverLimitErr(err) {
+			return embeds, usage, err
+		}
+		groupID, ok := common.ParseGroupModelRef(e.modelRef)
+		if !ok || e.resolve == nil || e.db == nil || strings.TrimSpace(e.tenantID) == "" {
+			return embeds, usage, err
+		}
+		// A flip error is terminal. A flip reporting false with a nil error
+		// (already retired by a concurrent failover, or the edition does not
+		// persist flips) is not exhaustion: re-resolve either way - a
+		// concurrent worker may have moved the group forward - and stop only
+		// when the fresh pick is empty or repeats the member that just failed.
+		_, ferr := dao.MarkGroupMemberInactive(ctx, e.db, e.tenantID, groupID, e.currentModelID(), entity.ModelTypeEmbedding)
+		if ferr != nil {
+			common.Warn("embedder: model group failover could not mark member inactive",
+				zap.String("embd_id", e.modelRef), zap.Error(ferr))
+			return embeds, usage, exhaustedEncoderError(e.modelRef, err, ferr)
+		}
+		fresh, rerr := e.resolve(ctx, e.tenantID, e.modelRef)
+		if rerr != nil {
+			common.Warn("embedder: model group failover re-resolve failed, no member left to try",
+				zap.String("embd_id", e.modelRef), zap.Error(rerr))
+			return embeds, usage, exhaustedEncoderError(e.modelRef, err, nil)
+		}
+		if fresh == nil || strings.TrimSpace(fresh.ModelID) == "" || strings.TrimSpace(fresh.ModelID) == e.currentModelID() {
+			return embeds, usage, exhaustedEncoderError(e.modelRef, err, nil)
+		}
+		e.swapModel(fresh)
+		common.Warn("embedder: model group failover retrying on the next member",
+			zap.String("embd_id", e.modelRef), zap.Error(err))
+	}
+}
+
+// exhaustedEncoderError reports that a gp- embedding group ran out of members:
+// the last member failure (and, when known, the flip failure) are joined so
+// errors.Is matches either cause.
+func exhaustedEncoderError(modelRef string, lastErr, flipErr error) error {
+	if flipErr != nil {
+		return fmt.Errorf("embedding model group %s exhausted: %w (flip failed: %w)", modelRef, lastErr, flipErr)
+	}
+	return fmt.Errorf("embedding model group %s exhausted: %w", modelRef, lastErr)
+}
+
+// swapModel replaces the embedded model (a group failover re-resolution) and
+// invalidates the limiter cached for the previous model.
+func (e *Encoder) swapModel(model *models.EmbeddingModel) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.model = model
+	e.limiterReady = false
+	e.limiterErr = nil
+}
+
+// currentModelID reports the tenant-model ID of the member a new embedding
+// attempt would use - the identity the failover flip retires.
+func (e *Encoder) currentModelID() string {
+	model := e.currentModel()
+	if model == nil {
+		return ""
+	}
+	return strings.TrimSpace(model.ModelID)
+}
+
 // NewEncoder shares provider calibration and retry handling across ingestion and index rebuilds.
 func NewEncoder(model *models.EmbeddingModel) *Encoder { return &Encoder{model: model} }
+
+// NewGroupEncoder is NewEncoder plus group failover: when modelRef is a gp-
+// reference, a member that fails terminally flips inactive and resolve picks
+// the next member. A non-group modelRef behaves exactly like NewEncoder.
+func NewGroupEncoder(
+	model *models.EmbeddingModel,
+	tenantID, modelRef string,
+	db *gorm.DB,
+	resolve func(ctx context.Context, tenantID, embdID string) (*models.EmbeddingModel, error),
+) *Encoder {
+	return &Encoder{model: model, tenantID: tenantID, modelRef: modelRef, db: db, resolve: resolve}
+}

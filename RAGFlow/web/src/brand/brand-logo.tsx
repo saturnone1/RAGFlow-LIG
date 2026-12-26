@@ -15,13 +15,17 @@ export function BrandSignature({
     />
   );
 }
-export function BrandHeaderLogo() {
+// The signature is a wide wordmark; the sidebar slot is square, so only its
+// leading "LIG" lettering is shown and the full name is the accessible label.
+export function BrandMark() {
   return (
-    <span className="lig-header-brand" aria-label={LIG_BRAND.productName}>
-      <BrandSignature className="lig-header-signature lig-logo-light" />
-      <BrandSignature inverse className="lig-header-signature lig-logo-dark" />
-      <span className="lig-header-divider" aria-hidden />
-      <span className="lig-header-product">{LIG_BRAND.productName}</span>
+    <span
+      className="lig-brand-mark"
+      role="img"
+      aria-label={LIG_BRAND.productName}
+    >
+      <img src={LIG_BRAND.signatureBlue} alt="" className="lig-logo-light" />
+      <img src={LIG_BRAND.signatureWhite} alt="" className="lig-logo-dark" />
     </span>
   );
 }
