@@ -35,8 +35,8 @@ beforeEach(() => {
 
 it('opens an accessible password field, preserves whitespace, and closes after saving', async () => {
   render(<DocumentPasswordButton documentId="document-one" />);
-  fireEvent.click(screen.getByRole('button', { name: 'PDF 비밀번호' }));
-  const input = screen.getByLabelText('PDF 열기 비밀번호');
+  fireEvent.click(screen.getByRole('button', { name: '문서 비밀번호' }));
+  const input = screen.getByLabelText('문서 열기 비밀번호');
   expect(input).toHaveAttribute('type', 'password');
   fireEvent.change(input, { target: { value: '  한글 암호  ' } });
   fireEvent.click(screen.getByRole('button', { name: '저장' }));
@@ -46,14 +46,14 @@ it('opens an accessible password field, preserves whitespace, and closes after s
   await waitFor(() =>
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'PDF 비밀번호' }));
-  expect(screen.getByLabelText('PDF 열기 비밀번호')).toHaveValue('');
+  fireEvent.click(screen.getByRole('button', { name: '문서 비밀번호' }));
+  expect(screen.getByLabelText('문서 열기 비밀번호')).toHaveValue('');
 });
 
 it('clears a saved password without sending an empty replacement value', async () => {
   mockConfigured = true;
   render(<DocumentPasswordButton documentId="document-one" />);
-  fireEvent.click(screen.getByRole('button', { name: 'PDF 비밀번호' }));
+  fireEvent.click(screen.getByRole('button', { name: '문서 비밀번호' }));
   fireEvent.click(screen.getByRole('button', { name: '저장된 암호 삭제' }));
   await waitFor(() => expect(mockSave).toHaveBeenCalledWith({ clear: true }));
 });
@@ -62,20 +62,20 @@ it('keeps the dialog available after failure without retaining the submitted pas
   mockSave.mockResolvedValue(false);
   mockFailed = true;
   render(<DocumentPasswordButton documentId="document-one" />);
-  fireEvent.click(screen.getByRole('button', { name: 'PDF 비밀번호' }));
-  fireEvent.change(screen.getByLabelText('PDF 열기 비밀번호'), {
+  fireEvent.click(screen.getByRole('button', { name: '문서 비밀번호' }));
+  fireEvent.change(screen.getByLabelText('문서 열기 비밀번호'), {
     target: { value: 'secret' },
   });
   fireEvent.click(screen.getByRole('button', { name: '저장' }));
   await waitFor(() => expect(mockSave).toHaveBeenCalled());
   expect(screen.getByRole('dialog')).toBeInTheDocument();
   expect(screen.getByRole('alert')).toBeInTheDocument();
-  expect(screen.getByLabelText('PDF 열기 비밀번호')).toHaveValue('');
+  expect(screen.getByLabelText('문서 열기 비밀번호')).toHaveValue('');
 });
 
 it('does not offer editing while document actions are disabled', () => {
   render(<DocumentPasswordButton documentId="document-one" disabled />);
-  expect(screen.getByRole('button', { name: 'PDF 비밀번호' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '문서 비밀번호' })).toBeDisabled();
 });
 
 it('continues the upload workflow only after saving and lets the parent choose when to close', async () => {
@@ -94,7 +94,7 @@ it('continues the upload workflow only after saving and lets the parent choose w
   expect(
     screen.queryByRole('button', { name: '저장된 암호 삭제' }),
   ).not.toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('PDF 열기 비밀번호'), {
+  fireEvent.change(screen.getByLabelText('문서 열기 비밀번호'), {
     target: { value: 'password' },
   });
   fireEvent.click(screen.getByRole('button', { name: '저장' }));
@@ -128,7 +128,7 @@ it('does not continue parsing if the password save failed', async () => {
       close={jest.fn()}
     />,
   );
-  fireEvent.change(screen.getByLabelText('PDF 열기 비밀번호'), {
+  fireEvent.change(screen.getByLabelText('문서 열기 비밀번호'), {
     target: { value: 'password' },
   });
   fireEvent.click(screen.getByRole('button', { name: '저장' }));
@@ -141,15 +141,15 @@ it('clears typed passwords when the visible document or account changes', () => 
   const { rerender } = render(
     <DocumentPasswordDialog documentId="first" close={close} />,
   );
-  fireEvent.change(screen.getByLabelText('PDF 열기 비밀번호'), {
+  fireEvent.change(screen.getByLabelText('문서 열기 비밀번호'), {
     target: { value: 'first-private-input' },
   });
   rerender(<DocumentPasswordDialog documentId="second" close={close} />);
-  expect(screen.getByLabelText('PDF 열기 비밀번호')).toHaveValue('');
-  fireEvent.change(screen.getByLabelText('PDF 열기 비밀번호'), {
+  expect(screen.getByLabelText('문서 열기 비밀번호')).toHaveValue('');
+  fireEvent.change(screen.getByLabelText('문서 열기 비밀번호'), {
     target: { value: 'second-private-input' },
   });
   mockIdentity = 'Bearer public-bob-session';
   rerender(<DocumentPasswordDialog documentId="second" close={close} />);
-  expect(screen.getByLabelText('PDF 열기 비밀번호')).toHaveValue('');
+  expect(screen.getByLabelText('문서 열기 비밀번호')).toHaveValue('');
 });

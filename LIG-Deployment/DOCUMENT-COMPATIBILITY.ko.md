@@ -1,6 +1,6 @@
 # 문서 호환성 및 암호 키 운영
 
-> 현재(v1.1.0 Go 서버) 지원 범위: 암호 PDF만 문서 암호 저장소(`documentsecret`)와 `PreparePDF`로 처리합니다. Office 암호 해제, HWP/HWPX 텍스트 변환, 업로드 전 확장자·청킹 방식 호환 검사는 Go 서버에 이식되지 않았고 `LIG-Runtime/`의 Python 모듈(어느 v1.1.0 이미지에도 포함되지 않음)에만 남아 있습니다. 아래 계약은 그 모듈과 v0.27.2 오버레이 기준입니다.
+> 현재(v1.1.0 Go 서버) 지원 범위: 파일 열기 암호가 있는 PDF, Office(OOXML Agile/Standard, 레거시 DOC·XLS RC4), HWPX는 문서 암호 저장소(`documentsecret`)에 저장한 암호로 파싱 직전에 메모리에서 해제·변환하고, 일반 HWP 5는 텍스트로 변환합니다(`internal/documentcrypt`). 업로드 전 확장자·청킹 방식 조합 검사는 이식하지 않았습니다. v1.1.0 업로드는 확장자를 파일 형식으로 판정해 기본 파서를 자동 선택하며, 지원하지 않는 형식은 업로드에서 거부됩니다. 아래 표는 v0.27.2 내장 청킹 방식의 참고 계약입니다.
 
 이 문서는 LIG RAGFlow v0.27.2 오버레이의 실제 업로드·청킹 계약을 설명합니다. 업로드 API는 파일을 저장하기 전에 확장자와 청킹 방식의 조합을 검사하며, 실패 응답과 웹 화면에 사용할 수 있는 방식 또는 변환 형식을 함께 표시합니다. 확장자만 허용된다고 청킹 품질까지 보장되는 것은 아니므로 실제 문서 표본으로 결과를 검수해야 합니다.
 
@@ -25,21 +25,27 @@
 | `picture` | `jpg`, `jpeg`, `png`, `tif`, `gif`, `webp`, `avif`, `apng`, `ico`, `icon`, `pcx`, `tga`, `psd`, `mp4`, `mov`, `avi`, `flv`, `mpeg`, `mpg`, `webm`, `wmv`, `3gp`, `3gpp`, `mkv` |
 | `audio` | `da`, `wave`, `wav`, `mp3`, `aac`, `flac`, `ogg`, `aiff`, `au`, `midi`, `wma`, `realaudio`, `vqf`, `oggvorbis`, `ape` |
 
-일반 HWP 5와 HWPX는 UTF-8 텍스트로 변환한 뒤 처리하므로 `txt`를 받는 방식에서 사용할 수 있습니다. 기본 권장은 `naive`입니다. PPT/PPTX, 이미지·영상, 음성, EML은 업로드 시 각각 `presentation`, `picture`, `audio`, `email` 방식으로 자동 선택됩니다.
+HWP 5와 HWPX는 `.hwp`/`.hwpx` 확장자가 텍스트 형식(`txt`)으로 판정되며, 파서 단계에서 UTF-8 텍스트로 변환한 뒤 `naive`(일반) 방식으로 처리합니다. PPT/PPTX, 이미지·영상, 음성, EML은 업로드 시 각각 `presentation`, `picture`, `audio`, `email` 방식으로 자동 선택됩니다.
 
 현재 업로드 형식 목록에 있더라도 실제 파서가 없는 `msg`, `rtf`, `wps`, `pages`, `numbers`, `key`, `yml`, `yaml`, `xml`, `ini`, `hlp` 등은 사전검증에서 거부하고 EML, DOCX, PDF, XLSX, CSV, PPTX, TXT 또는 Markdown 변환을 안내합니다. 파일 확장자를 바꾸는 것만으로는 변환되지 않습니다.
 
 ## 파일 열기 암호와 제외 범위
 
-파일 열기 암호는 PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, HWP/HWPX 입력란에 선택적으로 받을 수 있습니다. 최신 Office OOXML과 HWPX는 업로드 때 암호를 검증합니다. 원본 암호화 파일은 그대로 저장하며, 암호는 AES-256-GCM으로 봉인해 문서 설정에 저장합니다. 일반 문서에 암호를 잘못 입력했거나 암호 문서를 일반 문서로 교체한 경우에는 제출·잔존 암호 상태를 저장 전에 제거하므로 일반 문서가 암호 필요 상태로 바뀌지 않습니다. 평문 Office/PDF는 복호화 캐시에 넣지 않고, 변환이 필요한 HWP/HWPX 또는 암호 문서만 프로세스별 128 MiB·항목별 64 MiB·10분 TTL 캐시와 동일 문서 단일실행 제어를 사용합니다.
+문서 목록의 암호 버튼(PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, HWP/HWPX에 표시)으로 파일 열기 암호를 저장합니다. 암호는 AES-256-GCM으로 봉인해 `lig_document_secret`에 저장하며 API 응답에는 돌려주지 않습니다. 원본 파일은 바꾸지 않고, 파싱할 때만 메모리에서 복호화합니다(임시 파일·복호화본 캐시 없음). 암호가 없는 문서는 암호 저장소를 읽지 않습니다. 업로드 직후 암호 입력 안내(`pdf_status`)는 PDF에만 있고, 다른 형식은 파싱이 암호 필요·암호 불일치 오류로 실패하면 암호 버튼으로 저장한 뒤 다시 파싱하십시오.
 
-다음 항목은 지원하지 않습니다.
+파싱 실패 사유는 구분해 표시합니다: 암호 필요, 암호 불일치, 손상/형식 불일치, 미지원 보호 방식. 오류 메시지에는 암호가 들어가지 않습니다.
+
+지원: OOXML(DOCX/XLSX/PPTX) Agile(SHA-1/256/384/512, AES-128/192/256, 무결성 HMAC 검증)과 ECMA-376 Standard(AES-128/192/256), 레거시 DOC·XLS의 RC4와 RC4 CryptoAPI(40~128비트), HWPX 암호(AES-256-CBC, PBKDF2), 암호 없는 HWP 5 텍스트 변환.
+
+다음 항목은 지원하지 않으며 명확한 오류로 거절합니다.
 
 - 암호화된 바이너리 HWP: 검증된 공개 복호화 경로가 없으므로 HWPX 또는 DOCX로 다시 저장
-- HWP 배포용 문서와 Office 편집·시트 보호: 파일 열기 암호가 아닌 사용 권한 제한
+- HWP 배포용 문서·인증서 암호 HWP, Office 편집·시트 보호: 파일 열기 암호가 아닌 사용 권한 제한 또는 인증서 방식
 - 소유자 암호가 없는 PDF 권한 제한: 제한을 우회하지 않으며, 올바른 소유자(권한) 암호를 입력한 경우에만 처리
 - Microsoft IRM/MIP/AIP, FASOO DRM 등 계정·인증서·권한 서버 기반 보호
-- 사용 중인 공개 라이브러리가 해석하지 못하는 오래된 DOC/XLS/PPT 암호 규격
+- 레거시 PPT 암호(RC4 CryptoAPI)와 XOR 난독화 DOC/XLS: PPTX/DOCX/XLSX로 다시 저장
+
+실제 회사 문서(암호 Office·HWP)로는 아직 검증하지 않았습니다. 검증에 쓴 것은 공개 MIT 샘플(msoffcrypto-tool)과 합성 문서입니다.
 
 HWP/HWPX 변환은 문단, 표, 각주·미주·머리말·꼬리말 텍스트와 포함 객체의 경로 목록을 보존합니다. 글꼴·정밀 배치·도형·수식의 시각적 의미, 변경 추적, 매크로, 포함 파일 본문과 이미지 OCR은 보존하지 않습니다. 이러한 요소가 검색 근거라면 PDF로 내보내거나 별도 OCR/VLM 경로를 사용하십시오.
 

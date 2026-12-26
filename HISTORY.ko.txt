@@ -34,6 +34,8 @@ LIG RAGFlow 작업 이력 정리
 - 2026-11-26: 모델 API 키 저장 칼럼을 VARCHAR(512)에서 TEXT로 확장했습니다.
   기존 데이터 보존과 긴 합성 키의 생성·수정·DB 왕복 검증을 포함합니다.
   서버 전용 이미지와 DB 마이그레이션 적용 절차를 별도로 제공합니다.
+- 2026-12-26: Office 암호(OOXML Agile/Standard, 레거시 DOC·XLS)와 HWP/HWPX 텍스트 변환을 Go 서버(internal/documentcrypt)로 이식하고
+  Python LIG-Runtime 폴더를 삭제했습니다. 실제 회사 문서가 아닌 공개 샘플과 합성 문서로만 검증했습니다.
 
 5. 검증 범위
 - 자동 테스트·로컬 통합 검증의 상세 조건과 결과는 각 테스트 기록을 기준으로 합니다.

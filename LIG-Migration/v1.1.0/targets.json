@@ -141,6 +141,7 @@
   "internal/service/tenant.go",
   "internal/service/test_helpers_test.go",
   "internal/service/user.go",
+  "internal/utility/file.go",
   "web/.env",
   "web/index.html",
   "web/jest-esbuild-transformer.cjs",
