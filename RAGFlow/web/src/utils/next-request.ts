@@ -37,9 +37,15 @@ export type SessionRequestConfig = AxiosRequestConfig & {
   skipGlobalErrorNotification?: boolean;
 };
 
-const RequestOwners = new WeakMap<object, string>();
+// The owning session travels on the request config itself: axios clones the
+// config between the request and response interceptors, so an object-keyed
+// lookup would lose the owner.
+type OwnedRequestConfig = { sessionOwner?: string };
+function requestOwner(config?: object) {
+  return (config as OwnedRequestConfig | undefined)?.sessionOwner;
+}
 function isCurrentSession(config?: object) {
-  const identity = config && RequestOwners.get(config);
+  const identity = requestOwner(config);
   return identity === undefined || identity === getAuthorization();
 }
 function sessionChanged() {
@@ -128,7 +134,7 @@ request.interceptors.request.use(
 
     const newConfig = { ...config, data: dataWithTenantParams, params };
     delete (newConfig as SessionRequestConfig).sessionIdentity;
-    RequestOwners.set(newConfig, identity);
+    (newConfig as OwnedRequestConfig).sessionOwner = identity;
 
     // Skip token if explicitly requested
     if (!(newConfig as any).skipToken) {
@@ -159,7 +165,7 @@ request.interceptors.response.use(
       const url = response?.config?.url || '';
       if (url.includes('/v1/llm/my_llms') || url.includes('/v1/llm/list')) {
         if (data.data)
-          setCachedLlmList(data.data, RequestOwners.get(response.config) ?? '');
+          setCachedLlmList(data.data, requestOwner(response.config) ?? '');
         else clearLlmCache();
       } else if (
         url.includes('/v1/llm/') &&

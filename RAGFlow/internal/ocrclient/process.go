@@ -208,9 +208,7 @@ func runWorker(ctx context.Context) error {
 		return errors.New("personal OCR worker output is missing")
 	}
 	defer output.Close()
-	if err := common.InitLogger("error", common.FileOutput{}, "personal_ocr_worker"); err != nil {
-		return errors.New("cannot initialize personal OCR worker logging")
-	}
+	common.InitLogger("error", common.FileOutput{}, "personal_ocr_worker")
 	decoder, encoder := json.NewDecoder(os.Stdin), json.NewEncoder(output)
 	var engine *localEngine
 	for {

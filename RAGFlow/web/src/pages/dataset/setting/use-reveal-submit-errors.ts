@@ -29,7 +29,7 @@ export function useRevealSubmitErrors(
   setActiveTab: Dispatch<SetStateAction<string>>,
 ) {
   const [invalidSubmitSignal, setInvalidSubmitSignal] = useState(0);
-  const scrollContainerRef = useRef<HTMLFieldSetElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const handleInvalidSubmit = useCallback(
     (errors: FieldErrors) => {

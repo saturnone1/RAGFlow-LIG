@@ -1,5 +1,4 @@
 import MarkdownEditor from '@/components/markdown-editor';
-import { Card } from '@/components/ui/card';
 import {
   ResizableHandle,
   ResizablePanel,
@@ -11,6 +10,7 @@ import {
   useTraceRunData,
 } from '@/hooks/use-dataset-generate';
 import { DatasetSkillKeys } from '@/hooks/use-dataset-skill-request';
+import { useFetchKnowledgeBaseConfiguration } from '@/hooks/use-knowledge-request';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useParams } from 'react-router';
@@ -25,6 +25,7 @@ import { SkillsLeftPanel } from './skills-left-panel';
 export function SkillsView() {
   const { id } = useParams();
   const queryClient = useQueryClient();
+  useFetchKnowledgeBaseConfiguration();
   const {
     selectedSkill,
     setSelectedSkill,
@@ -55,19 +56,20 @@ export function SkillsView() {
   }
 
   return (
-    <Card className="flex-1 min-h-0 overflow-hidden flex border-border-button rounded-xl flex-col">
-      <ResizablePanelGroup direction="horizontal" className="flex-1">
-        <ResizablePanel defaultSize={33} minSize={20} maxSize={50}>
-          <SkillsLeftPanel
-            selectedSkill={selectedSkill}
-            onSelectSkill={setSelectedSkill}
-          />
-        </ResizablePanel>
-        <ResizableHandle withHandle />
-        <ResizablePanel className="flex flex-col">
-          <MarkdownEditor content={skillPage?.md_with_weight ?? ''} readOnly />
-        </ResizablePanel>
-      </ResizablePanelGroup>
-    </Card>
+    <ResizablePanelGroup
+      direction="horizontal"
+      className="min-h-0 min-w-0 flex-1"
+    >
+      <ResizablePanel defaultSize={33} minSize={20} maxSize={50}>
+        <SkillsLeftPanel
+          selectedSkill={selectedSkill}
+          onSelectSkill={setSelectedSkill}
+        />
+      </ResizablePanel>
+      <ResizableHandle withHandle />
+      <ResizablePanel className="flex flex-col">
+        <MarkdownEditor content={skillPage?.md_with_weight ?? ''} readOnly />
+      </ResizablePanel>
+    </ResizablePanelGroup>
   );
 }

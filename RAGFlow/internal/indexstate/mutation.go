@@ -36,13 +36,19 @@ func (s *Store) WithMutation(ctx context.Context, datasetIDs []string, apply fun
 			if id == "" {
 				return errors.New("missing mutation dataset")
 			}
+		}
+		locked := map[string]*entity.Knowledgebase{}
+		if len(ids) > 0 {
+			var err error
+			if locked, err = lockDatasets(ctx, tx, ids); err != nil {
+				return err
+			}
+		}
+		for _, id := range ids {
 			if _, exists := scope[id]; exists {
 				continue
 			}
-			kb, err := lockDataset(ctx, tx, id)
-			if err != nil {
-				return err
-			}
+			kb := locked[id]
 			job, err := active(ctx, tx, id)
 			if err != nil {
 				return err

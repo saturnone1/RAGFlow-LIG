@@ -18,12 +18,14 @@ import { useTranslate } from '@/hooks/common-hooks';
 import { ClientOcrStatus } from '@/brand/client-ocr-status';
 import { useClientOcrPolicy } from '@/hooks/use-client-ocr';
 import { LLMFactory } from '@/constants/llm';
+import { useExtraParserOptions } from '@/ee/hooks/use-extra-parser-options';
 import { cn } from '@/lib/utils';
 import { parseModelValue } from '@/utils/llm-util';
 import { camelCase } from 'lodash';
 import { ReactNode, useEffect, useMemo } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { MinerUOptionsFormField } from './mineru-options-form-field';
+import { UnlimitedOCROptionsFormField } from './unlimited-ocr-options-form-field';
 import { useModelTree } from './model-tree-select';
 import { PaddleOCROptionsFormField } from './paddleocr-options-form-field';
 import { TreeSelect, TreeSelectNode } from './tree-select';
@@ -45,7 +47,7 @@ export const enum ParseDocumentType {
 }
 
 // Stable reference: useModelTree keys its memoized tree on its identity.
-const LayoutRecognizeModelTypes = ['image2text', 'ocr', 'vision'];
+const LayoutRecognizeModelTypes = ['ocr', 'vlm'];
 
 function renderExperimentalLeaf(node: TreeSelectNode) {
   return (
@@ -67,7 +69,7 @@ export function LayoutRecognizeFormField({
   showMineruOptions = true,
   showPaddleocrOptions = true,
   testId,
-  ownerTenantId,
+  resourceTenantId,
   personalPdf = false,
 }: {
   name?: string;
@@ -77,7 +79,7 @@ export function LayoutRecognizeFormField({
   showMineruOptions?: boolean;
   showPaddleocrOptions?: boolean;
   testId?: string;
-  ownerTenantId?: string;
+  resourceTenantId?: string;
   personalPdf?: boolean;
 }) {
   const form = useFormContext();
@@ -108,8 +110,10 @@ export function LayoutRecognizeFormField({
   } = useModelTree({
     modelTypes: LayoutRecognizeModelTypes,
     renderLeafLabel: renderExperimentalLeaf,
-    ownerTenantId,
+    resourceTenantId,
   });
+
+  const extraParserOptions = useExtraParserOptions();
 
   const treeData = useMemo(() => {
     const list = optionsWithoutLLM
@@ -137,7 +141,7 @@ export function LayoutRecognizeFormField({
             (item) => !clientOnly || item.value === ParseDocumentType.PlainText,
           ),
         ]
-      : list;
+      : [...list, ...extraParserOptions];
     const prependNodes: TreeSelectNode[] = options.map((x) => ({
       id: x.value,
       title: x.label,
@@ -146,7 +150,7 @@ export function LayoutRecognizeFormField({
     // Registered models run at their configured remote endpoints. The private
     // deployment policy hides server-built-in engines, not corporate OCR APIs.
     return [...prependNodes, ...modelTree];
-  }, [modelTree, optionsWithoutLLM, t, personalPdf, clientOnly]);
+  }, [modelTree, optionsWithoutLLM, t, personalPdf, clientOnly, extraParserOptions]);
 
   return (
     <FormField
@@ -163,6 +167,9 @@ export function LayoutRecognizeFormField({
           [LLMFactory.MinerU, LLMFactory.MinerUNet].some(
             (factory) => factory.toLowerCase() === provider.toLowerCase(),
           );
+        const isUnlimitedOCR =
+          typeof provider === 'string' &&
+          provider.toLowerCase().replaceAll('_', '-').includes('unlimited-ocr');
         const namePrefix = name.split('.').slice(0, -1).join('.');
         return (
           <>
@@ -211,6 +218,9 @@ export function LayoutRecognizeFormField({
               <MinerUOptionsFormField namePrefix={namePrefix} />
             )}
             {showPaddleocrOptions && <PaddleOCROptionsFormField />}
+            {isUnlimitedOCR && (
+              <UnlimitedOCROptionsFormField namePrefix={namePrefix} />
+            )}
           </>
         );
       }}

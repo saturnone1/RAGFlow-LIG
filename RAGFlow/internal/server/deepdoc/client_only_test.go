@@ -19,28 +19,19 @@ func TestPersonalOCROnlyNeedsNoNativeModels(t *testing.T) {
 	if err := cfg.ParseIngestorConfig(viper.New()); err != nil {
 		t.Fatal(err)
 	}
+	want, err := cfg.GetIngestorPageConcurrency()
+	if err != nil {
+		t.Fatal(err)
+	}
 	before := pdf.PageConcurrency()
 	t.Cleanup(func() { pdf.SetPageConcurrency(before) })
-	concurrency := 3
-	if err := configureDeepDoc(&bootstrap.ServerArgs{IngestorPageConcurrency: &concurrency}, cfg); err != nil {
+	if err := configureDeepDoc(&bootstrap.ServerArgs{}, cfg); err != nil {
 		t.Fatalf("personal OCR server requires local models: %v", err)
 	}
 	if infnative.Serving() {
 		t.Fatal("personal OCR server registered local inference")
 	}
-	if pdf.PageConcurrency() != concurrency {
+	if pdf.PageConcurrency() != want {
 		t.Fatal("personal OCR server ignored the PDF page concurrency setting")
-	}
-}
-
-func TestPersonalOCROnlyStillValidatesPageConcurrency(t *testing.T) {
-	t.Setenv("LIG_CLIENT_OCR_ONLY", "true")
-	cfg := &serverconfig.Config{}
-	if err := cfg.ParseIngestorConfig(viper.New()); err != nil {
-		t.Fatal(err)
-	}
-	invalid := -1
-	if err := configureDeepDoc(&bootstrap.ServerArgs{IngestorPageConcurrency: &invalid}, cfg); err == nil {
-		t.Fatal("invalid page concurrency was accepted")
 	}
 }

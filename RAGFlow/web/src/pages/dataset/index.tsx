@@ -1,16 +1,51 @@
+import { useDatasetSidebarCollapse } from '@/hooks/use-dataset-sidebar-collapse';
 import { useFetchKnowledgeBaseConfiguration } from '@/hooks/use-knowledge-request';
-import { OwnerTenantIdContext } from '@/pages/agent/context';
+import {
+  ModelResourceAccessUserIdContext,
+  ModelResourceTenantIdContext,
+} from '@/hooks/use-llm-request';
+import { useSidebarCollapse } from '@/layouts/components/app-sidebar/use-sidebar-collapse';
+import { cn } from '@/lib/utils';
+import { ResourceTenantIdContext } from '@/pages/agent/context';
 import { KnowledgeBaseProvider } from '@/pages/dataset/contexts/knowledge-base-context';
+import { Routes } from '@/routes';
+import { useCallback, useEffect } from 'react';
 
-import { Link, Outlet } from 'react-router';
-import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import { SideBar } from './sidebar';
+import { useTranslation } from 'react-i18next';
+import { Link, Outlet, useMatch } from 'react-router';
+import { DatasetSidebar } from './sidebar';
 
 export default function DatasetWrapper() {
   const { data, loading, isError, refetch } =
     useFetchKnowledgeBaseConfiguration();
   const { t } = useTranslation();
+  const { collapsed, setCollapsed } = useDatasetSidebarCollapse();
+  const { setCollapsed: setPrimarySidebarCollapsed } = useSidebarCollapse();
+  const isCompilation = Boolean(
+    useMatch(`${Routes.DatasetBase}${Routes.Compilation}/:id`),
+  );
+
+  useEffect(() => {
+    setCollapsed(false);
+  }, [setCollapsed]);
+
+  useEffect(() => {
+    if (isCompilation) {
+      setPrimarySidebarCollapsed(true);
+    }
+  }, [isCompilation, setPrimarySidebarCollapsed]);
+
+  const collapsePrimarySidebar = useCallback(() => {
+    setPrimarySidebarCollapsed(true);
+  }, [setPrimarySidebarCollapsed]);
+
+  // Hiding the dataset sidebar also collapses the primary sidebar. Expanding
+  // it back (from the primary sidebar header) leaves the primary as-is.
+  const collapseSidebars = useCallback(() => {
+    setCollapsed(true);
+    collapsePrimarySidebar();
+  }, [setCollapsed, collapsePrimarySidebar]);
 
   if (!data?.id) {
     return isError || !loading ? (
@@ -28,14 +63,35 @@ export default function DatasetWrapper() {
   }
 
   return (
-    <OwnerTenantIdContext.Provider value={data?.tenant_id ?? ''}>
-      <KnowledgeBaseProvider knowledgeBase={data} loading={loading}>
-        <article className="pt-3 size-full min-w-0 grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)] md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-1">
-          <SideBar dataset={data} />
+    <ModelResourceTenantIdContext.Provider value={data?.tenant_id}>
+      <ModelResourceAccessUserIdContext.Provider value={data?.user_id || null}>
+        <ResourceTenantIdContext.Provider value={data?.tenant_id ?? ''}>
+          <KnowledgeBaseProvider knowledgeBase={data} loading={loading}>
+            <article
+              className={cn(
+                'grid size-full grid-rows-1',
+                collapsed
+                  ? 'grid-cols-[minmax(0,1fr)]'
+                  : 'grid-cols-[auto_minmax(0,1fr)]',
+              )}
+            >
+              {!collapsed && (
+                <DatasetSidebar
+                  dataset={data}
+                  onCollapse={collapseSidebars}
+                  onMenuSelect={collapsePrimarySidebar}
+                />
+              )}
 
-          <Outlet />
-        </article>
-      </KnowledgeBaseProvider>
-    </OwnerTenantIdContext.Provider>
+              <div
+                className={cn('min-h-0 min-w-0', !isCompilation && 'pt-2.5')}
+              >
+                <Outlet />
+              </div>
+            </article>
+          </KnowledgeBaseProvider>
+        </ResourceTenantIdContext.Provider>
+      </ModelResourceAccessUserIdContext.Provider>
+    </ModelResourceTenantIdContext.Provider>
   );
 }

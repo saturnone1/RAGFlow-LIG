@@ -45,7 +45,7 @@ func TestMutationDrainProtectsWholeRequestBeforeShadowBuild(t *testing.T) {
 func TestExpiredMutationCannotWriteAndDoesNotBlockRecovery(t *testing.T) {
 	s, kb := fixture(t)
 	err := s.WithMutation(t.Context(), []string{kb.ID}, func(ctx context.Context) error {
-		if err := s.db.Model(&entity.DatasetMutation{}).Where("dataset_id = ?", kb.ID).Update("expires_at", time.Now().Add(-time.Minute)).Error; err != nil {
+		if err := s.db.Model(&entity.DatasetMutation{}).Where("dataset_id = ?", kb.ID).Update("expires_at", s.now().Add(-time.Minute)).Error; err != nil {
 			return err
 		}
 		return s.WithWrite(ctx, kb.ID, func(context.Context) error { t.Error("expired API writer entered"); return nil })

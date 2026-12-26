@@ -23,6 +23,7 @@ import (
 	deepdocpdf "ragflow/internal/deepdoc/parser/pdf"
 	infnative "ragflow/internal/deepdoc/parser/pdf/inference/native_analyzer"
 	"ragflow/internal/deepdoc/parser/pdf/pdfium"
+	doctype "ragflow/internal/deepdoc/parser/type"
 	"ragflow/internal/entity/models"
 	"ragflow/internal/parser/parser"
 )
@@ -58,7 +59,8 @@ func (e *localEngine) Ready(ctx context.Context) error {
 				return errors.New("invalid DeepDOC CPU configuration")
 			}
 			native.SetIntraOpThreads(cores)
-			native.SetInferenceLimit(e.cfg.InferenceConcurrency)
+			doctype.SetInferenceLimit(e.cfg.InferenceConcurrency)
+			doctype.SetLocalInferenceLimit(doctype.LocalInferenceCapacity(e.cfg.InferenceConcurrency, runtime.GOMAXPROCS(0)))
 			deepdocpdf.SetDeepDocConcurrency(e.cfg.InferenceConcurrency)
 			deepdocpdf.SetPageConcurrency(e.cfg.PageConcurrency)
 			if err := infnative.Register(e.cfg.ModelDir, infnative.DefaultDropScore); err != nil {
@@ -177,7 +179,7 @@ func numeric(value any) (float64, bool) {
 	}
 }
 
-func cropImage(ctx context.Context, document *pdfium.Document, fields map[string]any, dpi float64) (string, error) {
+func cropImage(ctx context.Context, document *pdfium.Source, fields map[string]any, dpi float64) (string, error) {
 	rows := parser.PDFPositionRows(fields["positions"])
 	if len(rows) == 0 {
 		rows = parser.PDFPositionRows(fields["_pdf_positions"])
