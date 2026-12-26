@@ -29,7 +29,7 @@ ragflow:
     ingress:
       enabled: false
       className: ""
-      host: ragflow.mits3.internal
+      host: ragflow.example.internal
       tlsSecret: ""
       annotations: {}
     resources:

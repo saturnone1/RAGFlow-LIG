@@ -14,7 +14,7 @@ docker load --input images.tar.gz
 
 1. 이 폴더에 `state` 폴더를 직접 만듭니다.
 2. `client.example.json`을 `state/client.json`으로 복사합니다.
-3. `server_url`을 최종 서버 HTTPS 주소로 변경합니다. 회사 기본 예: `https://ragflow.mits3.internal`. 필요하면 IP·포트나 HTTP 주소도 사용할 수 있습니다.
+3. `server_url`을 최종 서버 HTTPS 주소로 변경합니다. 회사 기본 예: `https://ragflow.example.internal`. 필요하면 IP·포트나 HTTP 주소도 사용할 수 있습니다.
 4. 본인 RAGFlow 계정에서 개인 API 키를 발급하고, 텍스트 편집기로 `state/api-key.txt`에 키 한 줄만 저장합니다. 관리자·팀 공용·타인 키를 넣지 않습니다. 명령줄·Compose·환경변수에 붙여넣지 마십시오.
 CA·서버 인증서 파일은 준비하지 않습니다. 이전 설정에 `ca_file` 항목이 남아 있어도 무시하며 파일을 읽지 않습니다. HTTPS 주소를 사용해도 클라이언트는 CA 체인·호스트 이름·유효기간을 검증하지 않습니다. HTTP는 API 키와 PDF를 평문으로 전송하고, 검증하지 않는 HTTPS는 서버 위장을 막지 못합니다. 신뢰하는 폐쇄망 전용 구성입니다. 같은 호스트에서 HTTP→HTTPS로 한 번 전환하면서 경로·쿼리·메서드를 유지하는 리다이렉트는 허용합니다. 다른 호스트/경로로 이동하거나 HTTPS를 HTTP로 낮추는 전환은 차단합니다. POST가 GET으로 바뀌는 301/302 전환은 최종 HTTPS 주소를 직접 입력하십시오. 사용자 API 키와 문서 소유자 검사는 유지됩니다.
 

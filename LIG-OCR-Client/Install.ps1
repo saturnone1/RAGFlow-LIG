@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('deepdoc','paddleocr-vl')][string]$Engine,
-    [string]$ServerUrl = 'https://ragflow.mits3.internal',
+    [string]$ServerUrl = 'https://ragflow.example.internal',
     [string]$ServerIP,
     [int]$Workers = 1,
     [string]$ApiKeyFile,

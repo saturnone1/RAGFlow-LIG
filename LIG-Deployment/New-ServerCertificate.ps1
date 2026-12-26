@@ -1,6 +1,6 @@
 ﻿#requires -Version 7.0
 [CmdletBinding()]
-param([string]$Hostname='ragflow.mits3.internal',[string]$OutputDirectory=(Join-Path $PSScriptRoot 'tls-new'))
+param([string]$Hostname='ragflow.example.internal',[string]$OutputDirectory=(Join-Path $PSScriptRoot 'tls-new'))
 $ErrorActionPreference='Stop'
 if($Hostname -notmatch '^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$'){throw '호스트 이름 또는 IPv4 주소만 지정하십시오.'}
 $null=New-Item -ItemType Directory -Force -Path $OutputDirectory

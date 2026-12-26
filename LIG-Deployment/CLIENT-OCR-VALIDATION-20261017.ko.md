@@ -6,7 +6,7 @@
 
 - 서버: RAGFlow v0.27.2, UI/API/worker·문서 저장·청킹·회사 임베딩/대화 API·검색.
 - 개인 PC: `LIG-OCR-Client`, PaddleOCR-VL-1.6 또는 DeepDOC. DeepDOC은 CPU/GPU 이미지 선택 가능.
-- 연결: 서버 → 본인 PC HTTPS TCP 42320. 서버 접속은 `https://ragflow.mits3.internal`.
+- 연결: 서버 → 본인 PC HTTPS TCP 42320. 서버 접속은 `https://ragflow.example.internal`.
 - 장치 소유권: 서버 DB의 문서 업로더 ID로 결정. UI JSON의 사용자 ID, 팀 소유자, 재처리 요청자의 장치로 대체하지 않음.
 - 회사 프로필의 `LIG_CLIENT_OCR_ONLY=true`는 일반 문서 처리 경로에서 서버 PDF OCR을 차단. 기존 개인 PC 개발 환경에 이 프로필을 자동 적용하지 않음.
 - 장치 토큰/등록 정보는 영구 배포 키링에서 용도를 분리해 암호화. Redis 교체 시 등록 정보가 복호화 불능이 되는 구조를 사용하지 않음.
