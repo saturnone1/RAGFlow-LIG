@@ -862,6 +862,14 @@ func (e *Ingestor) executeMemoryTaskWithHeartbeat(ctx context.Context, taskCtx *
 		common.Info(fmt.Sprintf("Memory task %s delivery acknowledged", taskID))
 		return
 	}
+	if count := deliveryCount(taskCtx.Handle); count >= maxUnsettledDeliveries && !e.leaseAbandoned(hb) {
+		// The database reconciler owns recovery; stop the broker loop.
+		common.Warn(fmt.Sprintf("memory task %s still unsettled after %d deliveries, terminating delivery", taskID, count))
+		if err := terminateHandle(taskCtx.Handle); err != nil {
+			common.Error(fmt.Sprintf("term memory task %s", taskID), err)
+		}
+		return
+	}
 	common.Warn(fmt.Sprintf("memory task %s delivery left unsettled for durable recovery", taskID))
 }
 
@@ -1213,6 +1221,8 @@ func (e *Ingestor) ackOrNack(taskCtx *taskpkg.TaskContext, terminal bool) {
 		}
 		return
 	}
+	// An intentional wait (personal OCR PC offline, index paused) asks for a
+	// delayed redelivery and is never bounded: the work must survive days.
 	if delay := taskpkg.RetryDelay(taskCtx.Ctx); delay > 0 {
 		if handle, ok := taskCtx.Handle.(interface{ NackAfter(time.Duration) error }); ok {
 			if err := handle.NackAfter(delay); err != nil {
@@ -1221,8 +1231,66 @@ func (e *Ingestor) ackOrNack(taskCtx *taskpkg.TaskContext, terminal bool) {
 			return
 		}
 	}
+	// Anything else unsettled is a failure whose terminal write did not land.
+	// The broker has no delivery cap, so bound it here.
+	taskID := taskCtx.IngestionTask.ID
+	count := deliveryCount(taskCtx.Handle)
+	if count >= maxUnsettledDeliveries {
+		e.terminateExhaustedTask(taskCtx, count)
+		return
+	}
+	if handle, ok := taskCtx.Handle.(interface{ NackAfter(time.Duration) error }); ok && count > 0 {
+		if err := handle.NackAfter(unsettledRedeliveryDelay(count)); err != nil {
+			common.Error(fmt.Sprintf("nack task %s", taskID), err)
+		}
+		return
+	}
 	if err := taskCtx.Handle.Nack(); err != nil {
-		common.Error(fmt.Sprintf("nack task %s", taskCtx.IngestionTask.ID), err)
+		common.Error(fmt.Sprintf("nack task %s", taskID), err)
+	}
+}
+
+// maxUnsettledDeliveries bounds redelivery of a message whose task never
+// reached a terminal status. With unsettledRedeliveryDelay this is roughly
+// half an hour, long enough to ride out a database outage.
+const maxUnsettledDeliveries = 30
+
+// unsettledRedeliveryDelay backs off 5s, 10s, 20s, 40s, then 60s per delivery.
+func unsettledRedeliveryDelay(delivered uint64) time.Duration {
+	delay := 5 * time.Second
+	for i := uint64(1); i < delivered && delay < time.Minute; i++ {
+		delay *= 2
+	}
+	return min(delay, time.Minute)
+}
+
+// deliveryCount returns the broker delivery count, or 0 when the handle does
+// not report one.
+func deliveryCount(handle common.TaskHandle) uint64 {
+	if counter, ok := handle.(interface{ DeliveryCount() uint64 }); ok {
+		return counter.DeliveryCount()
+	}
+	return 0
+}
+
+// terminateHandle closes a delivery with Term so the broker stops redelivering
+// it. A handle without Term is left unsettled.
+func terminateHandle(handle common.TaskHandle) error {
+	if terminator, ok := handle.(interface{ Term() error }); ok {
+		return terminator.Term()
+	}
+	return nil
+}
+
+// terminateExhaustedTask makes one last attempt to persist FAILED, then closes
+// the delivery so the message cannot loop forever.
+func (e *Ingestor) terminateExhaustedTask(taskCtx *taskpkg.TaskContext, count uint64) {
+	taskID := taskCtx.IngestionTask.ID
+	common.Error(fmt.Sprintf("task %s still unsettled after %d deliveries, terminating delivery", taskID, count),
+		fmt.Errorf("delivery limit %d reached", maxUnsettledDeliveries))
+	e.markFailed(taskCtx.Ctx, taskID, "Task delivery limit reached.")
+	if err := terminateHandle(taskCtx.Handle); err != nil {
+		common.Error(fmt.Sprintf("term task %s", taskID), err)
 	}
 }
 
