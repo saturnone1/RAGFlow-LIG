@@ -10,7 +10,7 @@
 - 개인 OCR: 본인 PC의 **일반 Docker Compose**로 실행합니다. 서버 HTTP/HTTPS 주소와 본인 API 키만 설정합니다. HTTPS 강제·CA 파일·인증서 검증은 없으며 사용자 권한 검사는 유지합니다. 신뢰하는 폐쇄망 전용입니다. [클라이언트 안내](LIG-Release/CLIENT.ko.md)
 - 연결: 클라이언트가 서버에 접속해 본인 작업을 가져옵니다. PC 수신 포트, IP 등록, 장치별 인증서·토큰·Keyring은 필요 없습니다. 팀에 문서를 공유해도 다른 사람의 개인 OCR로 실행되지 않습니다.
 
-- `RAGFlow/`: upstream RAGFlow v0.27.2 source
+- `RAGFlow/`: RAGFlow v1.1.0 (43ee1ef) with LIG changes; see LIG-Migration/v1.1.0
 - `RAGFlow-MCP-LIG/`: LIG management MCP adapter
 - `LIG-Deployment/`: local Docker Compose overlay, environment files, and air-gap scripts
 

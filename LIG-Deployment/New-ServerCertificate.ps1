@@ -4,7 +4,7 @@ $ErrorActionPreference='Stop'
 $null=New-Item -ItemType Directory -Force -Path $OutputDirectory
 $directory=(Resolve-Path -LiteralPath $OutputDirectory).Path
 $tool=Join-Path (Split-Path -Parent $PSScriptRoot) 'LIG-OCR-Client\certificates.py'
-& docker run --rm --mount "type=bind,source=$directory,target=/state" --mount "type=bind,source=$tool,target=/certificate-tool.py,readonly" --entrypoint /ragflow/.venv/bin/python lig/ragflow-ui:v0.27.2-4 /certificate-tool.py --host $Hostname
+& docker run --rm --mount "type=bind,source=$directory,target=/state" --mount "type=bind,source=$tool,target=/certificate-tool.py,readonly" --entrypoint /ragflow/.venv/bin/python lig/ragflow:v1.1.0-lig.1 /certificate-tool.py --host $Hostname
 if($LASTEXITCODE -ne 0){throw '서버 인증서 생성 실패'}
 if($env:OS -eq 'Windows_NT'){
     $account=[Security.Principal.WindowsIdentity]::GetCurrent().Name

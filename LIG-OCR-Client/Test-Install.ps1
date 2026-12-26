@@ -22,9 +22,9 @@ try {
     & (Join-Path $fixture 'Install.ps1') -Engine paddleocr-vl -ClientIP 192.168.10.5 -Workers 2
     $config=Get-Content (Join-Path $fixture '.env') -Raw
     if(-not $config.Contains('OCR_WORKERS=2') -or -not $config.Contains('OCR_ENGINE=paddleocr-vl')){throw '명시 설정이 적용되지 않았습니다.'}
-    & (Join-Path $fixture 'Install.ps1') -Engine deepdoc -DeepDocGPU -ClientIP 192.168.10.5
+    & (Join-Path $fixture 'Install.ps1') -Engine deepdoc -ClientIP 192.168.10.5
     & (Join-Path $fixture 'Start.ps1')
-    if(($global:ligClientDockerCalls[-1] -join ' ') -notmatch 'compose.gpu.yml.*up -d --pull never'){throw 'GPU 재시작이 GPU 전달을 보존하지 않습니다.'}
+    if(($global:ligClientDockerCalls[-1] -join ' ') -notmatch 'compose.yml.*up -d --pull never' -or ($global:ligClientDockerCalls[-1] -join ' ') -match 'compose.gpu.yml'){throw 'DeepDOC 재시작은 CPU 구성만 사용해야 합니다.'}
     $projectLine=@(Get-Content (Join-Path $fixture '.env') | Where-Object {$_ -match '^OCR_PROJECT_NAME='})[0]
     $projectName=($projectLine -split '=',2)[1]
     & (Join-Path $fixture 'Stop.ps1')

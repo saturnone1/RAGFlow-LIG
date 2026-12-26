@@ -1,12 +1,12 @@
 # LIG RAGFlow 경량 배포
 
-이 구성은 공식 RAGFlow `v0.27.2`를 수정하지 않고 Windows 노트북과 에어갭 환경에서 관리하기 위한 오버레이입니다. 특정 PDF에 종속되지 않으며, 문서 저장·파싱·청킹·검색은 RAGFlow가 담당합니다.
+이 구성은 공식 RAGFlow `v1.1.0`(43ee1ef)에 LIG 개선을 얹은 `RAGFlow/`를 수정하지 않고 Windows 노트북과 에어갭 환경에서 관리하기 위한 오버레이입니다. 특정 PDF에 종속되지 않으며, 문서 저장·파싱·청킹·검색은 RAGFlow가 담당합니다.
 
 ## 선택한 구성
 
 - 문서 엔진: Elasticsearch 대신 Infinity
-- 실행 장치: 로컬 기본 CPU, 에어갭 번들은 NVIDIA DeepDoc GPU 설치도 지원
-- GPU 런타임: DeepDOC용 CUDA 12.8·cuDNN 9 RAGFlow 이미지와 선택형 PaddleOCR-VL VLM
+- 실행 장치: 로컬 기본 CPU, DeepDOC GPU 이미지는 제공하지 않으며 NVIDIA GPU는 선택형 PaddleOCR-VL VLM에만 사용
+- GPU 런타임: 선택형 PaddleOCR-VL VLM만
 - 한국어 OCR: `korean_PP-OCRv5_mobile_rec` 모델을 포함한 CPU PaddleOCR 서비스 선택 실행
 - 내부 서비스: RAGFlow, 한국어 PaddleOCR, LIG 관리 MCP, Infinity, MySQL, MinIO, Valkey
 - 온라인 임베딩 선택지: NVIDIA 공개 API의 `nvidia/llama-nemotron-embed-vl-1b-v2`
@@ -22,7 +22,7 @@
 - 선택형 Qwen3 임베딩 상태: `http://127.0.0.1:42317/health`
 - 선택형 PaddleOCR-VL 상태: `http://127.0.0.1:42318/health`
 - 로그: 컨테이너마다 최대 20 MiB 파일 3개
-- 동시 처리: CPU·GPU 모두 기본 task executor 3개와 worker당 task/parser 슬롯 1개. 작업은 거부하지 않고 대기시키며, 실제 메모리·VRAM 사용량에 따라 운영자가 worker 수를 조정
+- 동시 처리: 기본 task executor 3개와 worker당 task/parser 슬롯 1개. 작업은 거부하지 않고 대기시키며, 실제 메모리·VRAM 사용량에 따라 운영자가 worker 수를 조정
 - 취소·장애 복구: 협력 가능한 파서는 즉시 중단하고, 네이티브/외부 파서가 취소를 무시하면 격리된 task executor 프로세스만 5초 후 재기동합니다. 컨테이너 교체로 이전 consumer에 남은 Redis pending 메시지는 5분 유휴 후 현재 worker가 자동 인계하며, 갱신형 task lease로 중복 실행을 막습니다.
 - 자원: Compose에서 컨테이너별 CPU·시스템 RAM 상한을 두지 않으며, upstream Infinity의 RAM 상한도 LIG 오버레이에서 해제. Docker Engine 또는 서버 운영 정책의 전체 자원 범위를 사용
 
@@ -67,7 +67,7 @@ Copy-Item .env.secret.example .env.secret
 
 `config`는 문서 암호 키와 OCR 내부 통신 토큰만 생성합니다. MCP 인증 정보는 서버에 만들지 않으며 각 클라이언트가 개인 RAGFlow API 키를 Bearer로 전달합니다. `verify-cpu-images.ps1`은 별도 테스트 패키지를 설치하지 않고 빌드된 이미지 안에서 암호 PDF의 실제 본문 보존, 일반 문서의 잔존 암호 제거, 청킹 방식 변경 시 봉인 암호 승계, OCR/청킹 런타임 패치 포함, 한국어 PP-OCRv5 모델 메타데이터와 대형 페이지 축소 계산, MCP .NET 런타임을 검사합니다.
 
-`lig/ragflow-ui`·`lig/ragflow-ui-gpu` 이미지의 빌드 정의(LIG-UI/Dockerfile, Dockerfile.gpu)와 `ui-build`·`gpu-build` 동작은 삭제됐습니다. 이미지는 기존 빌드나 에어갭 번들에서 반입하고, 새로 빌드해야 하면 태그 `archive/ragflow-v0.27.2-9a3c29a`에서 복구합니다.
+서버 이미지 `lig/ragflow:v1.1.0-lig.1`은 `RAGFlow/Dockerfile`로 `lig-ragflow.ps1 ragflow-build`가 만듭니다(인터넷 연결 PC, `infiniflow/ragflow_deps` 필요). 이 PC에서는 아직 만들지 않았으므로 이미지가 없으면 `start`가 이 절차를 안내하며 중단합니다. 이전 v0.27.2 UI/GPU 이미지는 지원하지 않습니다. 이 Compose의 서버 서비스 진입점·상태 확인은 아직 Python 런타임(`lig_runtime`) 기준이고 `RAGFlow/docker/.env`도 v1.1.0 소스에는 없으므로, v1.1.0 이미지로 실제 기동하려면 서버 서비스 정의를 Go 서버(`entrypoint.sh`, `ragflow_server`) 기준으로 먼저 바꿔야 합니다. 이번 변경은 이미지 이름·태그·빌드 경로·GPU 제거까지만 다룹니다.
 
 RAGFlow UI에서 **설정 → 모델 공급자 → NVIDIA**를 열어 다음 임베딩 모델을 등록하고 기본 Embedding 모델로 지정합니다.
 
@@ -161,7 +161,7 @@ pwsh LIG-Deployment/lig-ragflow.ps1 paddleocr-vl-stop
 
 `paddleocr-vl-start`는 시작 전에 GPU 이름·총 VRAM·사용/여유 VRAM을 출력하고 NVIDIA 컨테이너 접근이 안 되면 즉시 중단합니다. 모델 목록을 열 때 VL gateway의 `/health`를 확인해 정상일 때만 `paddleocr-vl-from-env`를 활성화하며, `paddleocr-vl-stop` 또는 기동 실패 상태에서는 자동으로 비활성화합니다. 따라서 실행되지 않는 VL 모델을 선택해 문서 처리 단계에서 뒤늦게 실패하지 않습니다. `paddleocr-vl-status`는 세 서비스 상태, 현재 VLM 설정, VRAM 사용량과 최근 KV cache/OOM 오류를 보여줍니다. `paddleocr-vl-test`는 VLM, CPU pipeline, gateway를 순서대로 검사해 실패 계층을 구분합니다. `config`는 CPU/GPU 프로필의 일반 PP-OCRv5 장치, VL pipeline CPU, VL VLM GPU와 Infinity 무상한 구성을 자동 검증합니다.
 
-12 GiB GPU용 VL 기본값은 일반 PP-OCRv5와 레이아웃 파이프라인을 CPU에서 실행하고 0.9B VLM만 GPU에서 실행합니다. DeepDOC도 GPU를 사용하므로 두 GPU 경로를 동시에 처리하면 VRAM 경합이 생길 수 있습니다. 공식 이미지의 vLLM 기본값 대신 `gpu-memory-utilization=0.60`, eager 모드, API server 1개, 최대 batch tokens 16,384를 적용해 `No available memory for the cache blocks` 기동 실패와 불필요한 CUDA graph/대형 배치 예약을 줄입니다. `PADDLEOCR_VL_GPU_MEMORY_UTILIZATION`이 너무 낮으면 cache block을 만들 수 없고 너무 높으면 DeepDOC가 사용할 VRAM이 줄어듭니다. `paddleocr-vl-status`는 현재 VRAM과 최근 KV cache/OOM 오류를 함께 표시합니다.
+12 GiB GPU용 VL 기본값은 일반 PP-OCRv5와 레이아웃 파이프라인을 CPU에서 실행하고 0.9B VLM만 GPU에서 실행합니다. 공식 이미지의 vLLM 기본값 대신 `gpu-memory-utilization=0.60`, eager 모드, API server 1개, 최대 batch tokens 16,384를 적용해 `No available memory for the cache blocks` 기동 실패와 불필요한 CUDA graph/대형 배치 예약을 줄입니다. `PADDLEOCR_VL_GPU_MEMORY_UTILIZATION`이 너무 낮으면 cache block을 만들 수 없고 너무 높으면 DeepDOC가 사용할 VRAM이 줄어듭니다. `paddleocr-vl-status`는 현재 VRAM과 최근 KV cache/OOM 오류를 함께 표시합니다.
 
 API와 문서 작업기는 별도 컨테이너로 실행됩니다. 문서 작업기가 재시작되어도 웹/API와 데이터베이스가 함께 내려가지 않으며, 동일 작업에는 Redis lease를 사용해 중복 OCR을 막습니다. 기본값은 worker 3개와 worker당 task/parser 슬롯 1개이므로 페이지 범위 작업을 총 3개까지 병렬 처리하며, 선택 실행한 PaddleOCR도 이 구조를 사용합니다. `TASK_EXECUTOR_WORKERS=3`, `MAX_CONCURRENT_TASKS=3`, `MAX_CONCURRENT_CHUNK_BUILDERS=3`으로 모두 올리면 총 3개가 아니라 최대 9개 파서가 열리므로 그렇게 설정하지 마십시오. worker마다 파서 모델 메모리가 중복됩니다.
 
@@ -228,14 +228,14 @@ Windows의 Docker VHDX는 내부 데이터를 지워도 파일 크기가 즉시 
 
 RAGFlow 기본 이미지는 임베딩 모델을 포함하지 않습니다. 이 배포는 Apache-2.0의 `Qwen/Qwen3-Embedding-0.6B`를 커밋 `97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3`으로 고정하고 TEI `cpu-1.9` 이미지에 포함합니다. 모델은 100개 이상 언어와 1024차원 벡터를 지원합니다. 운영 설정은 RAGFlow 청크 처리에 맞춰 요청당 최대 2,048 토큰으로 자동 절단하며, 검색 질의에만 Qwen 권장 instruction을 붙이고 문서 청크는 원문 그대로 임베딩합니다.
 
-에어갭 반입 폴더의 기본 런타임 아카이브에는 RAGFlow, UI, MCP, Infinity, MySQL, MinIO, Valkey만 들어갑니다. 임베딩 모델과 일반 PaddleOCR 및 PaddleOCR-VL 이미지는 기본 아카이브에서 모두 제외하고, 각각 `-IncludeEmbedding`, `-IncludePaddleOcr`, `-IncludePaddleOcrVl`로 만드는 독립 추가 아카이브에만 넣습니다. CUDA 12.8 DeepDOC용 RAGFlow 이미지는 `-IncludeGpu`를 지정한 경우 기본 런타임 아카이브에 함께 들어갑니다.
+에어갭 반입 폴더의 기본 런타임 아카이브에는 RAGFlow 서버, MCP, Infinity, MySQL, MinIO, Valkey만 들어갑니다. 임베딩 모델과 일반 PaddleOCR 및 PaddleOCR-VL 이미지는 기본 아카이브에서 모두 제외하고, 각각 `-IncludeEmbedding`, `-IncludePaddleOcr`, `-IncludePaddleOcrVl`로 만드는 독립 추가 아카이브에만 넣습니다.
 
-온라인 PC에서 먼저 `build`를 완료한 뒤 반입 묶음을 만듭니다. GPU를 동봉할 때만 `-IncludeGpu`, 임베딩을 동봉할 때만 `embedding-build`와 `-IncludeEmbedding`이 필요합니다. 일반 PaddleOCR은 `-IncludePaddleOcr`, PaddleOCR-VL은 `paddleocr-vl-build` 후 `-IncludePaddleOcrVl`로 추가합니다. 결과 폴더에는 기본 런타임과 선택 패키지가 서로 다른 gzip 아카이브로 생성되며, 기본 `install.ps1`/`install-gpu.ps1`은 추가 아카이브를 로드하지 않습니다. 원본 Git 저장소는 폐쇄망 PC에 필요하지 않고 `.env.secret`은 보안상 묶음에 포함하지 않습니다.
+온라인 PC에서 먼저 `build`를 완료한 뒤 반입 묶음을 만듭니다. 임베딩을 동봉할 때만 `embedding-build`와 `-IncludeEmbedding`이 필요합니다. 일반 PaddleOCR은 `-IncludePaddleOcr`, PaddleOCR-VL은 `paddleocr-vl-build` 후 `-IncludePaddleOcrVl`로 추가합니다. 결과 폴더에는 기본 런타임과 선택 패키지가 서로 다른 gzip 아카이브로 생성되며, 기본 `install.ps1`은 추가 아카이브를 로드하지 않습니다. 원본 Git 저장소는 폐쇄망 PC에 필요하지 않고 `.env.secret`은 보안상 묶음에 포함하지 않습니다.
 내보내기 대상은 기존 파일이나 비밀값이 섞이지 않은 빈 폴더여야 합니다.
 
 ```powershell
 .\airgap-export.ps1 -Destination D:\LIG-RAGFlow-Airgap `
-  -IncludeGpu -IncludeEmbedding -IncludePaddleOcr -IncludePaddleOcrVl
+  -IncludeEmbedding -IncludePaddleOcr -IncludePaddleOcrVl
 ```
 
 생성된 `D:\LIG-RAGFlow-Airgap` 폴더 전체를 폐쇄망 PC로 복사한 후 Docker Desktop을 시작하고 다음 한 줄로 설치합니다.
@@ -245,13 +245,7 @@ cd D:\LIG-RAGFlow-Airgap
 .\install.ps1
 ```
 
-NVIDIA GPU 장비에는 다음 설치 스크립트를 사용합니다. CUDA 접근이 확인되지 않으면 설치가 즉시 실패합니다.
-
-```powershell
-.\install-gpu.ps1
-```
-
-이후 CPU 장비는 `start.ps1`, GPU 장비는 `start-gpu.ps1`로 시작합니다. GPU 진단은 `diagnostics-gpu.ps1`을 사용합니다.
+이후 `start.ps1`로 시작하고 `diagnostics.ps1`로 진단합니다.
 
 폐쇄망 장비에 사내 임베딩 서버가 없다면 기본 설치 후 다음 스크립트를 한 번 더 실행합니다. 이후 재부팅 시 컨테이너의 `unless-stopped` 정책으로 자동 시작되며, 수동 시작·중지·검증 스크립트도 함께 제공됩니다.
 

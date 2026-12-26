@@ -1,18 +1,16 @@
 ﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('deepdoc','paddleocr-vl')][string]$Engine,
-    [Parameter(Mandatory)][string]$Destination,
-    [switch]$DeepDocGPU
+    [Parameter(Mandatory)][string]$Destination
 )
 $ErrorActionPreference='Stop'
-if($DeepDocGPU -and $Engine -ne 'deepdoc'){throw 'DeepDocGPU는 deepdoc에서만 사용합니다.'}
 $destinationPath=[IO.Path]::GetFullPath($Destination)
 if(Test-Path -LiteralPath $destinationPath){if(@(Get-ChildItem -LiteralPath $destinationPath -Force).Count){throw '비어 있는 새 출력 폴더를 지정하십시오. 기존 배포/개인키는 덮어쓰지 않습니다.'}}
 else{$null=[IO.Directory]::CreateDirectory($destinationPath)}
-[string[]]$images=if($DeepDocGPU){@('lig/ocr-client-gpu:v0.27.2-2')}else{@('lig/ocr-client:v0.27.2-2')}
+[string[]]$images=@('lig/ocr-client:v0.27.2-2')
 if($Engine -eq 'paddleocr-vl'){$images+=@('lig/paddleocr-vl-vlm:1.6-2','lig/paddleocr-vl-pipeline-cpu:1.6-1')}
 foreach($image in $images){& docker image inspect $image --format '{{.Id}}';if($LASTEXITCODE -ne 0){throw "이미지를 먼저 준비하십시오: $image"}}
-foreach($name in @('Install.ps1','Register.ps1','Start.ps1','Stop.ps1','Import.ps1','compose.yml','compose.gpu.yml','README.ko.md')){
+foreach($name in @('Install.ps1','Register.ps1','Start.ps1','Stop.ps1','Import.ps1','compose.yml','README.ko.md')){
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $destinationPath $name)
 }
 # 공개 접속 도구만 포함합니다. state/.env/인증서/개인키/토큰은 복사하지 않습니다.
@@ -51,6 +49,6 @@ try {
     $process.Dispose()
     if(-not $completed -and (Test-Path -LiteralPath $archive)){Remove-Item -LiteralPath $archive}
 }
-$manifest=@{engine=$Engine;deepdocGPU=[bool]$DeepDocGPU;images=$images;archive=$archiveName;sha256=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()}
+$manifest=@{engine=$Engine;images=$images;archive=$archiveName;sha256=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()}
 [IO.File]::WriteAllText((Join-Path $destinationPath 'ocr-images.json'),($manifest|ConvertTo-Json -Depth 4),(New-Object Text.UTF8Encoding($false)))
 Write-Host '개인 OCR 추가 패키지 생성 완료. 서버 번들과 별도로 반입하고 Import.ps1을 실행하십시오.'

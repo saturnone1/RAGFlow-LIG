@@ -46,7 +46,7 @@ function Invoke-KeyTool([string[]]$Arguments) {
         }
         if ($dockerExitCode -ne 0) { throw "Could not query running Docker containers." }
         $script:containerName = $containerNames |
-            Where-Object { $_ -in @("lig-ragflow-ragflow-cpu-1", "lig-ragflow-ragflow-gpu-1") } |
+            Where-Object { $_ -in @("lig-ragflow-ragflow-cpu-1") } |
             Select-Object -First 1
     }
     if (-not $script:containerName) { throw "No running LIG RAGFlow application container was found." }

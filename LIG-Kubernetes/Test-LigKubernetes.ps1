@@ -13,8 +13,7 @@ if ($LASTEXITCODE -ne 0) { throw "기본 Helm 렌더링 실패" }
 $all = (& helm template lig $chartDirectory --namespace lig-ragflow `
     --set paddleocr.enabled=true `
     --set embedding.enabled=true `
-    --set paddleocrVl.enabled=true `
-    --set ragflow.worker.gpu.enabled=true) -join "`n"
+    --set paddleocrVl.enabled=true) -join "`n"
 if ($LASTEXITCODE -ne 0) { throw "전체 옵션 Helm 렌더링 실패" }
 
 foreach ($rendered in @($basic, $all)) {
@@ -43,7 +42,7 @@ if ($basic -notmatch 'http://lig-lig-ragflow-internal:9380') {
 }
 
 if ($basic -match 'nvidia.com/gpu') { throw "기본 CPU 렌더링에 GPU 할당이 있습니다." }
-if ($all -notmatch 'nvidia.com/gpu') { throw "GPU 렌더링에 GPU 할당이 없습니다." }
+if ($all -notmatch 'nvidia.com/gpu') { throw "PaddleOCR-VL VLM 렌더링에 GPU 할당이 없습니다." }
 if ($all -notmatch 'name: paddleocr-vlm-server') { throw "PaddleOCR-VL 고정 VLM DNS Service가 없습니다." }
 if ($all -notmatch 'replicas: 1\s+strategy:\s+type: Recreate') { throw "OCR 단일 replica/Recreate 정책이 없습니다." }
 

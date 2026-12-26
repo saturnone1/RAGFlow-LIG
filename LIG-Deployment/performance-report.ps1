@@ -15,7 +15,7 @@ if ($LASTEXITCODE -ne 0) { throw "자원 설정 조회에 실패했습니다." }
 
 # GPU가 연결된 RAG 컨테이너가 있을 때만 VRAM 사용량을 확인합니다.
 foreach ($name in $containerNames) {
-    if ($name -match 'worker-gpu|paddleocr-vl-vlm') {
+    if ($name -match 'paddleocr-vl-vlm') {
         Write-Host "GPU 상태: $name (시스템 RAM과 GPU VRAM은 별개입니다)"
         docker exec $name nvidia-smi --query-gpu=name,memory.total,memory.used,utilization.gpu --format=csv,noheader
         if ($LASTEXITCODE -ne 0) { Write-Warning "$name 에서 nvidia-smi를 실행할 수 없습니다." }
