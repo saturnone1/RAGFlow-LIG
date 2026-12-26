@@ -86,7 +86,7 @@ PDF, Office 및 HWP/HWPX의 파일 열기 비밀번호는 업로드 창에서 �
 
 ## 비밀값과 내부 vLLM
 
-실제 비밀값은 번들에 포함되지 않습니다. 최초 설치 때 `LIG-Deployment\.env.secret.example`을 복사해 `.env.secret`을 자동 생성하고 문서 암호 키와 일반/VL OCR 내부 토큰을 만듭니다. MCP 서버측 공용 키는 만들지 않으며 각 사용자가 자신의 RAGFlow API 키를 MCP 클라이언트에 등록합니다.
+실제 비밀값은 번들에 포함되지 않습니다. 최초 설치 때 `LIG-Deployment\.env.secret.example`을 복사해 `.env.secret`을 자동 생성하고 일반/VL OCR 내부 토큰을 만듭니다. 문서 암호 키는 만들지 않으며 서버가 Kvrocks 공통 비밀에서 파생합니다(기존 키가 있으면 승계). MCP 서버측 공용 키는 만들지 않으며 각 사용자가 자신의 RAGFlow API 키를 MCP 클라이언트에 등록합니다.
 
 폐쇄망 내부 vLLM은 RAGFlow 설정에서 OpenAI 호환 공급자로 등록합니다.
 

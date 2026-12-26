@@ -64,7 +64,7 @@ Copy-Item .env.secret.example .env.secret
 .\lig-ragflow.ps1 start
 ```
 
-`config`는 문서 암호 키와 OCR 내부 통신 토큰만 생성합니다. MCP 인증 정보는 서버에 만들지 않으며 각 클라이언트가 개인 RAGFlow API 키를 Bearer로 전달합니다. `verify-cpu-images.ps1`은 별도 테스트 패키지를 설치하지 않고 빌드된 이미지 안에서 암호 PDF의 실제 본문 보존, 일반 문서의 잔존 암호 제거, 청킹 방식 변경 시 봉인 암호 승계, OCR/청킹 런타임 패치 포함, 한국어 PP-OCRv5 모델 메타데이터와 대형 페이지 축소 계산, MCP .NET 런타임을 검사합니다.
+`config`는 OCR 내부 통신 토큰만 생성합니다. MCP 인증 정보는 서버에 만들지 않으며 각 클라이언트가 개인 RAGFlow API 키를 Bearer로 전달합니다. `verify-cpu-images.ps1`은 별도 테스트 패키지를 설치하지 않고 빌드된 이미지 안에서 암호 PDF의 실제 본문 보존, 일반 문서의 잔존 암호 제거, 청킹 방식 변경 시 봉인 암호 승계, OCR/청킹 런타임 패치 포함, 한국어 PP-OCRv5 모델 메타데이터와 대형 페이지 축소 계산, MCP .NET 런타임을 검사합니다.
 
 서버 이미지 `lig/ragflow:v1.1.0-lig.1`은 `RAGFlow/Dockerfile`로 `lig-ragflow.ps1 ragflow-build`가 만듭니다(인터넷 연결 PC, `infiniflow/ragflow_deps` 필요). 이 PC에서는 아직 만들지 않았으므로 이미지가 없으면 `start`가 이 절차를 안내하며 중단합니다. 이전 v0.27.2 UI/GPU 이미지는 지원하지 않습니다. 서버 서비스는 공식 `entrypoint.sh`와 Go `ragflow_server`를 그대로 사용하며, 시작 전에 `ragflow-migrate`(`--migrate`)가 한 번 실행됩니다. `RAGFlow/docker/.env`는 v1.1.0 공식 기본값 사본입니다.
 
@@ -134,7 +134,7 @@ upstream Compose의 `deepdoc` 서비스는 선택 프로파일이며 LIG 기본 
 
 암호화된 바이너리 HWP는 검증된 공개 복호화 구현이 없어 현재 명시적으로 거부하며 HWPX 또는 DOCX로 다시 저장해야 합니다. HWP 배포용 문서, PDF 권한 제한, Office 편집·시트 보호처럼 열람이 아니라 사용 권한을 제한하는 문서는 우회하지 않습니다. Microsoft IRM/MIP/AIP, FASOO 등 계정·인증서·권한 서버 기반 DRM도 대상이 아닙니다. 레거시 `.xls`와 `.ppt`의 오래된 암호 규격은 복호화 라이브러리의 실험적·부분 지원 범위에 따라 거부될 수 있습니다.
 
-`LIG_DOCUMENT_PASSWORD_KEY`는 최초 `config`/`start` 또는 에어갭 반입 때 자동 생성됩니다. 기존 `LIG_PDF_PASSWORD_KEY`가 있으면 같은 키 값을 새 이름으로 자동 이전하여 저장된 PDF 암호를 계속 사용할 수 있습니다. 이 값을 잃거나 바꾸면 기존에 저장한 문서 비밀번호를 해제할 수 없으므로 `.env.secret`을 운영 백업에 포함하되 Git이나 에어갭 배포 묶음에는 넣지 마십시오. 비밀번호 평문과 내부 암호문은 API 응답 및 진단 출력에 포함되지 않습니다. 운영 중 키는 `rotate-document-password-key.ps1 audit|rotate`로 감사·회전하며, 회전 전 백업과 DB를 같은 복구 시점으로 관리합니다.
+`LIG_DOCUMENT_PASSWORD_KEY`는 새 설치에서 비워 두며, 서버가 Kvrocks의 공통 비밀에서 키를 파생합니다(Kvrocks 데이터와 백업을 보존하십시오). 기존 설치가 이 값을 쓰고 있으면 `.env.secret`의 값(또는 실행 중 컨테이너의 값, 기존 `LIG_PDF_PASSWORD_KEY`)을 `config`/`start`가 그대로 승계하며 설정된 키가 항상 우선합니다. 이전 키는 `LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS`로 계속 읽습니다. 키 없이 운영을 시작한 뒤 새 키를 지정하거나, 키를 쓰던 설치에서 값을 지우면 기존에 저장한 문서 비밀번호를 해제할 수 없으므로 `.env.secret`을 운영 백업에 포함하되 Git이나 에어갭 배포 묶음에는 넣지 마십시오. 비밀번호 평문과 내부 암호문은 API 응답 및 진단 출력에 포함되지 않습니다. 운영 중 키는 `rotate-document-password-key.ps1 audit|rotate`로 감사·회전하며, 회전 전 백업과 DB를 같은 복구 시점으로 관리합니다.
 
 DeepDOC는 삭제하지 않습니다. DeepDOC는 OCR뿐 아니라 레이아웃, 표, 좌표와 이미지 영역을 처리하며 영어·중국어 문서 및 복잡한 편집 문서에서 여전히 별도 가치가 있습니다. 한국어 스캔 문서에서는 DeepDOC 문자 사전에 한글이 없어 PaddleOCR를 사용합니다.
 

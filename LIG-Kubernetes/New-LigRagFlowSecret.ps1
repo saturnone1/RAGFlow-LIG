@@ -38,7 +38,6 @@ $secret = [ordered]@{
         REDIS_PASSWORD = New-RandomValue
         PADDLEOCR_INTERNAL_TOKEN = New-RandomValue
         PADDLEOCR_VL_INTERNAL_TOKEN = New-RandomValue
-        LIG_DOCUMENT_PASSWORD_KEY = New-RandomValue 32
         LIG_DOCUMENT_PASSWORD_KEY_ID = "primary"
         LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS = ""
     }

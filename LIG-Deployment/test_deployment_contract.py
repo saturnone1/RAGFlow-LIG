@@ -17,6 +17,12 @@ class DeploymentContractTests(unittest.TestCase):
             self.assertNotIn(forbidden, self.launcher)
         self.assertNotIn("entrypoint:", self.compose)
 
+    def test_document_password_key_is_optional_and_vl_ocr_is_wired(self) -> None:
+        self.assertIn("LIG_DOCUMENT_PASSWORD_KEY: ${LIG_DOCUMENT_PASSWORD_KEY:-}", self.compose)
+        self.assertNotIn("LIG_DOCUMENT_PASSWORD_KEY=$(New-RandomSecret)", self.launcher)
+        self.assertIn("PADDLEOCR_VL_BASE_URL: http://paddleocr-vl:8080", self.compose)
+        self.assertIn("PADDLEOCR_VL_ACCESS_TOKEN: ${PADDLEOCR_VL_INTERNAL_TOKEN:-}", self.compose)
+
     def test_database_migration_is_a_one_shot_dependency(self) -> None:
         self.assertIn("ragflow-migrate:", self.compose)
         self.assertIn('command: ["--migrate"]', self.compose)
