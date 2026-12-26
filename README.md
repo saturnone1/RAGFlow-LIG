@@ -11,7 +11,7 @@
 - 연결: 클라이언트가 서버에 접속해 본인 작업을 가져옵니다. PC 수신 포트, IP 등록, 장치별 인증서·토큰·Keyring은 필요 없습니다. 팀에 문서를 공유해도 다른 사람의 개인 OCR로 실행되지 않습니다.
 
 - `RAGFlow/`: RAGFlow v1.1.0 (43ee1ef) with LIG changes; see LIG-Migration/v1.1.0
-- `RAGFlow-MCP-LIG/`: LIG management MCP adapter
+- `RAGFlow-MCP-LIG/`: LIG management MCP adapter (admin tools only; search uses the official RAGFlow MCP, enabled in the Compose and Helm deployments). Client setup for both: [`LIG-Release/MCP-CLIENT.ko.md`](LIG-Release/MCP-CLIENT.ko.md)
 - `LIG-Deployment/`: local Docker Compose overlay, environment files, and air-gap scripts
 
 RAGFlow is started from `LIG-Deployment/lig-ragflow.ps1` while the upstream source remains isolated under `RAGFlow/`.

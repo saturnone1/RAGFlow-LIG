@@ -7,6 +7,7 @@
 - RAGFlow 서버: 단일 Deployment(공식 `entrypoint.sh`, Go `ragflow_server` standalone). initContainer가 MySQL·Kvrocks·NATS·MinIO·Infinity를 기다린 뒤 `ragflow_server --migrate`를 실행하고, DB 버전이 맞지 않으면 서버가 시작을 거부합니다. 상태 확인은 `/api/v1/system/healthz`입니다.
 - MySQL, Kvrocks, NATS, MinIO, Infinity: 각각 단일 StatefulSet과 보존 PVC를 사용합니다.
 - 관리 MCP: 별도 Deployment와 Service이며 클라이언트의 개인 RAGFlow API 키를 Bearer로 받습니다.
+- 공식 MCP: 서버 Pod의 독립 리스너(`ragflow.mcp.enabled`, host 모드, 포트 `9382`)이며 `<release>-internal` Service로만 열립니다. 요청마다 개인 API 키 Bearer를 확인하고 공용 키를 두지 않습니다. 외부 공개와 클라이언트 설정은 `LIG-Release/MCP-CLIENT.ko.md`를 따릅니다.
 - 일반 PaddleOCR, Qwen3 임베딩, PaddleOCR-VL: 기본 비활성화이며 values에서 필요한 항목만 켭니다.
 
 일반 PaddleOCR와 PaddleOCR-VL gateway는 Job 상태를 프로세스 메모리에 보관하므로 replica를 1개로 고정했습니다. OCR Pod 자체를 수평 확장하지 마십시오.

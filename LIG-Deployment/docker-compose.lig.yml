@@ -39,6 +39,14 @@ services:
       PADDLEOCR_ALGORITHM: PP-OCRv5
       PADDLEOCR_VL_BASE_URL: http://paddleocr-vl:8080
       PADDLEOCR_VL_ACCESS_TOKEN: ${PADDLEOCR_VL_INTERNAL_TOKEN:-}
+      # 공식 내장 MCP(검색·목록 3개 도구). host 모드는 요청마다 사용자 또는 개인 API 키(Bearer)를 확인하며
+      # 서버에 공용 키를 두지 않습니다. 컨테이너 안에서는 모든 인터페이스에 열고 호스트 게시 주소로 노출 범위를 정합니다.
+      RAGFLOW_MCP_ENABLED: "true"
+      RAGFLOW_MCP_LAUNCH_MODE: host
+      RAGFLOW_MCP_HOST: 0.0.0.0
+      RAGFLOW_MCP_PORT: "9382"
+    ports:
+      - ${RAGFLOW_MCP_OFFICIAL_PORT:-127.0.0.1:42303}:9382
     volumes: !override
       - ${LIG_LOG_DIRECTORY:?Set LIG_LOG_DIRECTORY}:/ragflow/logs
       - ${LIG_TLS_DIRECTORY:?Set LIG_TLS_DIRECTORY}:/ragflow/tls:ro

@@ -1,3 +1,5 @@
+using ModelContextProtocol;
+
 public sealed record RagFlowSettings(
     string BaseUrl,
     int TimeoutMinutes,
@@ -19,11 +21,11 @@ public sealed record RagFlowSettings(
 
     public void RequireWrites()
     {
-        if (!WritesEnabled) throw new InvalidOperationException("RAGFlow write tools are disabled by RAGFLOW_WRITES_ENABLED=false.");
+        if (!WritesEnabled) throw new McpException("RAGFlow write tools are disabled by RAGFLOW_WRITES_ENABLED=false.");
     }
 
     public void RequireFileWrites()
     {
-        if (!FileWritesEnabled) throw new InvalidOperationException("Local file downloads are disabled by RAGFLOW_FILE_WRITES_ENABLED=false.");
+        if (!FileWritesEnabled) throw new McpException("Local file downloads are disabled by RAGFLOW_FILE_WRITES_ENABLED=false.");
     }
 }

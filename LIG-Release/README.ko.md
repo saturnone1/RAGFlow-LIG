@@ -5,6 +5,10 @@
 반입 버전: **v1.0.0-lig.20261124-4**. RAGFlow 1.0.0 Go 기반입니다. 실제 검사 범위와 결과는 RECOVERY-RESULT.ko.md 및 REVIEW-20261124-4.ko.txt에서 확인합니다. 회사 k3s에서 실행 시험을 마친 운영 인증본이라는 뜻은 아닙니다.
 
 이번 반입본에는 데이터셋 저장 중 편집 잠금, 모델 목록 오류·재시도 안내, 사용자 접근 불가 화면, 문서 시각 통일과 느린 모델 응답의 제한 경로 수정이 포함됩니다. JSON·SSE 190초 지연 응답 수신 및 실제 브라우저 장애 시험을 통과했습니다. 변경 없는 C# MCP·VL 추론/전처리 이미지는 검증한 기존 태그를 유지하고, Go 바이너리를 공유하는 서버·개인 OCR 실행기는 -4로 통일합니다.
+## v1.1.0 MCP 구성
+
+공식 MCP(검색·목록, 호스트 `42303`/Helm 내부 Service `9382`)와 LIG 관리 MCP(운영·관리, `42306`)를 함께 사용합니다. 관리 MCP는 `lig/ragflow-mcp:v1.1.0-lig.1` 이미지 이름을 유지하며, 이 변경(도구 요청·응답 수정과 `list_rag_flow_datasets` 제거)을 반영하려면 해당 이미지를 다시 빌드해야 합니다. 클라이언트 설정과 키 권한은 [MCP-CLIENT.ko.md](MCP-CLIENT.ko.md)를 따릅니다.
+
 ## v1.1.0 이미지 이름과 빌드 경로
 
 현재 소스(`RAGFlow/` = 공식 v1.1.0, 43ee1ef 기준 LIG 구성)의 배포 이미지 이름은 `lig/ragflow:v1.1.0-lig.1`, `lig/ragflow-mcp:v1.1.0-lig.1`, `lig/paddleocr-ko:v1.1.0-lig.1`입니다. 서버 이미지는 `RAGFlow/Dockerfile`(`LIG-Deployment/lig-ragflow.ps1 ragflow-build`)로 빌드하며 `infiniflow/ragflow_deps`와 인터넷이 필요합니다. 이 이미지들은 아직 만들지 않았고 위 v1.0.0 반입본에도 들어 있지 않습니다. DeepDOC GPU 이미지는 제공하지 않습니다.

@@ -54,6 +54,10 @@ if ($basic -notmatch 'http://lig-lig-ragflow-internal:9380') {
     throw "관리 MCP가 내부 API Service를 사용하지 않습니다."
 }
 
+if ($basic -notmatch 'RAGFLOW_MCP_LAUNCH_MODE: host' -or $basic -notmatch 'name: official-mcp') {
+    throw "공식 MCP가 host 모드와 내부 Service 포트로 활성화되어 있지 않습니다."
+}
+
 if ($basic -match 'nvidia.com/gpu') { throw "기본 CPU 렌더링에 GPU 할당이 있습니다." }
 if ($all -notmatch 'nvidia.com/gpu') { throw "PaddleOCR-VL VLM 렌더링에 GPU 할당이 없습니다." }
 if ($all -notmatch 'name: paddleocr-vlm-server') { throw "PaddleOCR-VL 고정 VLM DNS Service가 없습니다." }

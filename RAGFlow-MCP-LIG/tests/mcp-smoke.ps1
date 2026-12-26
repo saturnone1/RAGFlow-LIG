@@ -80,7 +80,7 @@ try {
         if ($required -notin $names) { throw "Missing tool: $required" }
     }
 
-    $call = @{ jsonrpc="2.0"; id=3; method="tools/call"; params=@{ name="list_rag_flow_datasets"; arguments=@{ page=1; pageSize=10 } } } | ConvertTo-Json -Depth 10 -Compress
+    $call = @{ jsonrpc="2.0"; id=3; method="tools/call"; params=@{ name="list_rag_flow_dataset_summaries"; arguments=@{ page=1; pageSize=10 } } } | ConvertTo-Json -Depth 10 -Compress
     $callResult = ConvertFrom-Mcp (Invoke-Mcp $call $initResponse.Session).Content
     if ($callResult.error -or $callResult.result.isError) { throw "Live list call failed: $($callResult | ConvertTo-Json -Depth 10 -Compress)" }
 
@@ -146,7 +146,7 @@ try {
         }
 
         $suffix = [guid]::NewGuid().ToString("N").Substring(0, 8)
-        $dataset = Invoke-Tool 10 "create_rag_flow_dataset" @{ name="LIG MCP CRUD $suffix"; description="temporary MCP smoke dataset"; chunkTokenNum=128 }
+        $dataset = Invoke-Tool 10 "create_rag_flow_dataset" @{ name="LIG MCP CRUD $suffix"; chunkTokenNum=128 }
         $createdDatasetId = $dataset.data.id
         if (-not $createdDatasetId) { throw "Dataset ID missing" }
         $updated = Invoke-Tool 11 "update_rag_flow_dataset" @{ datasetId=$createdDatasetId; description="updated by MCP smoke" }

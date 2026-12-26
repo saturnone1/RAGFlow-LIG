@@ -125,7 +125,7 @@ try {
 
     $alphaSession = Initialize-McpSession "ragflow-alpha"
     $betaSession = Initialize-McpSession "ragflow-beta"
-    $call = @{ jsonrpc = "2.0"; id = 2; method = "tools/call"; params = @{ name = "list_rag_flow_datasets"; arguments = @{ page = 1; pageSize = 10 } } } | ConvertTo-Json -Depth 8 -Compress
+    $call = @{ jsonrpc = "2.0"; id = 2; method = "tools/call"; params = @{ name = "list_rag_flow_dataset_summaries"; arguments = @{ page = 1; pageSize = 10 } } } | ConvertTo-Json -Depth 8 -Compress
     $alphaPending = Start-McpRequest "ragflow-alpha" $call $alphaSession
     $betaPending = Start-McpRequest "ragflow-beta" $call $betaSession
     $alphaResult = ConvertFrom-Mcp (Complete-McpRequest $alphaPending).Content

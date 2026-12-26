@@ -9,6 +9,7 @@ public static class RagFlowApiCatalog
         coverage = "All /api/v1 routes of the RAGFlow Go server are callable through the generic tools; the catalog lists the routes the server registers.",
         guidance = new[]
         {
+            "Search and chat listing belong to the official RAGFlow MCP (ragflow_retrieval, ragflow_list_datasets, ragflow_list_chats); this server manages datasets, documents, parsing, and chunks.",
             "Use rag_flow_api_request for JSON and text responses.",
             "Use upload_rag_flow_api_files for multipart upload endpoints.",
             "Use download_rag_flow_api_response for documents, attachments, audio, and other binary responses.",

@@ -1,4 +1,7 @@
 using System.Net;
+using System.Reflection;
+using ModelContextProtocol;
+using ModelContextProtocol.Server;
 using System.Text;
 using System.Text.Json;
 
@@ -28,7 +31,8 @@ foreach (var path in new[] { "https://elsewhere.invalid/api/v1/datasets", "api/v
     if (handler.Calls != 0) throw new Exception("Rejected path reached the network");
     count++;
 }
-Console.WriteLine($"PASS: {count} MCP response-code/path contracts; synthetic HTTP handler, no network or models");
+count += await ToolContracts.RunAsync();
+Console.WriteLine($"PASS: {count} MCP contracts (response codes, paths, tool requests vs the RAGFlow v1.1.0 Go router/handlers); synthetic HTTP handler, no network or models");
 
 static RagFlowClient Client(string body, out ReplyHandler handler)
 {

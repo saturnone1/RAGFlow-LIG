@@ -27,6 +27,9 @@ spec:
   ports:
     - { name: api, port: 9380, targetPort: api }
     - { name: admin, port: 9381, targetPort: admin }
+    {{- if .Values.ragflow.mcp.enabled }}
+    - { name: official-mcp, port: {{ .Values.ragflow.mcp.port }}, targetPort: official-mcp }
+    {{- end }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -101,6 +104,9 @@ spec:
             - { name: web, containerPort: 80 }
             - { name: api, containerPort: 9380 }
             - { name: admin, containerPort: 9381 }
+            {{- if .Values.ragflow.mcp.enabled }}
+            - { name: official-mcp, containerPort: {{ .Values.ragflow.mcp.port }} }
+            {{- end }}
           startupProbe:
             httpGet: { path: /api/v1/system/healthz, port: api }
             periodSeconds: 10

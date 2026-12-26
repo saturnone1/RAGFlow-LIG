@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
@@ -49,7 +50,6 @@ public sealed class RagFlowClient
     private RagFlowHealth BuildHealth(bool available, int? httpStatus, string? error) => new(
         available ? "ok" : "unavailable",
         available,
-        _settings.BaseUrl,
         true,
         _settings.WritesEnabled,
         _settings.FileWritesEnabled,
@@ -108,21 +108,8 @@ public sealed class RagFlowClient
 
     public async Task<JsonElement> GetDocumentStageTimingsAsync(string datasetId, string documentId)
     {
-        var escapedDatasetId = Uri.EscapeDataString(datasetId);
-        var escapedDocumentId = Uri.EscapeDataString(documentId);
-        var documentResponse = await GetAsync(
-            $"api/v1/datasets/{escapedDatasetId}/documents?id={escapedDocumentId}&page=1&page_size=1");
-        if (!documentResponse.TryGetProperty("data", out var documentData)
-            || documentData.ValueKind != JsonValueKind.Object
-            || !documentData.TryGetProperty("docs", out var documents)
-            || documents.ValueKind != JsonValueKind.Array
-            || documents.GetArrayLength() != 1
-            || !documents[0].TryGetProperty("name", out var nameValue))
-            throw new InvalidOperationException("RAGFlow did not return the requested document.");
-
-        var name = nameValue.GetString() ?? string.Empty;
         var logResponse = await GetAsync(
-            $"api/v1/datasets/{escapedDatasetId}/ingestions?log_type=file&page=1&page_size=100&orderby=create_time&desc=true&keywords={Uri.EscapeDataString(name)}");
+            $"api/v1/datasets/{Uri.EscapeDataString(datasetId)}/ingestions?log_type=file&document_id={Uri.EscapeDataString(documentId)}&page=1&page_size=100&orderby=create_time&desc=true");
         if (!logResponse.TryGetProperty("data", out var ingestionData)
             || ingestionData.ValueKind != JsonValueKind.Object
             || !ingestionData.TryGetProperty("logs", out var logs)
@@ -374,9 +361,23 @@ public sealed class RagFlowClient
         if (mediaType.Equals("text/event-stream", StringComparison.OrdinalIgnoreCase))
             throw new NotSupportedException("Streaming SSE responses cannot be represented as one MCP tool result. Set stream=false in the RAGFlow request body or call the RAGFlow streaming endpoint directly.");
 
-        var bytes = await ReadLimitedBytesAsync(response.Content, _settings.MaxTextResponseBytes);
+        var (bytes, truncated) = await ReadBoundedBytesAsync(response.Content, _settings.MaxTextResponseBytes);
         var text = Encoding.UTF8.GetString(bytes);
-        if (!response.IsSuccessStatusCode) throw new HttpRequestException($"RAGFlow HTTP {(int)response.StatusCode}: {text}");
+        if (!response.IsSuccessStatusCode)
+        {
+            if (response.StatusCode == HttpStatusCode.Unauthorized) throw new RagFlowAuthException(AuthMessage);
+            throw new HttpRequestException($"RAGFlow HTTP {(int)response.StatusCode}: {Shorten(text)}");
+        }
+        if (truncated)
+        {
+            return JsonSerializer.SerializeToElement(new
+            {
+                truncated = true,
+                limitBytes = _settings.MaxTextResponseBytes,
+                message = "The RAGFlow response exceeded the size limit and was cut off. Request a smaller page_size, page through the results with page, or narrow the query; the limit can be raised with RAGFLOW_MAX_TEXT_RESPONSE_MB.",
+                preview = Shorten(text, 8192)
+            });
+        }
         if (!mediaType.Contains("json", StringComparison.OrdinalIgnoreCase))
         {
             return JsonSerializer.SerializeToElement(new { contentType = mediaType, content = text });
@@ -400,6 +401,7 @@ public sealed class RagFlowClient
             if (parsed != 0)
             {
                 var message = root.TryGetProperty("message", out var value) ? value.GetString() : "Unknown RAGFlow error";
+                if (parsed is 401 or 102) throw new RagFlowAuthException(AuthMessage);
                 throw new InvalidOperationException($"RAGFlow error {parsed}: {message}");
             }
         }
@@ -408,31 +410,44 @@ public sealed class RagFlowClient
 
     private async Task<byte[]> ReadLimitedBytesAsync(HttpContent content, long maxBytes)
     {
-        if (content.Headers.ContentLength > maxBytes)
-            throw new InvalidOperationException($"RAGFlow response exceeds the configured {maxBytes} byte text limit.");
+        var (bytes, truncated) = await ReadBoundedBytesAsync(content, maxBytes);
+        if (truncated) throw new InvalidOperationException($"RAGFlow response exceeds the configured {maxBytes} byte text limit.");
+        return bytes;
+    }
 
+    // Reads at most maxBytes; the flag reports whether the body was longer.
+    private async Task<(byte[] Bytes, bool Truncated)> ReadBoundedBytesAsync(HttpContent content, long maxBytes)
+    {
         await using var source = await content.ReadAsStreamAsync(RequestCancellation);
         using var destination = new MemoryStream();
         var buffer = new byte[81920];
         while (true)
         {
             var read = await source.ReadAsync(buffer, RequestCancellation);
-            if (read == 0) break;
-            if (destination.Length + read > maxBytes)
-                throw new InvalidOperationException($"RAGFlow response exceeds the configured {maxBytes} byte text limit.");
+            if (read == 0) return (destination.ToArray(), false);
+            var room = maxBytes - destination.Length;
+            if (read > room)
+            {
+                await destination.WriteAsync(buffer.AsMemory(0, (int)room), RequestCancellation);
+                return (destination.ToArray(), true);
+            }
             await destination.WriteAsync(buffer.AsMemory(0, read), RequestCancellation);
         }
-        return destination.ToArray();
     }
+
+    private const string AuthMessage = "RAGFlow rejected the API key. Send a valid personal RAGFlow API key (created in the RAGFlow web UI under API settings) as the Authorization: Bearer token.";
+
+    private static string Shorten(string text, int max = 2000) => text.Length <= max ? text : text[..max] + "...";
 }
 
 public sealed record RagFlowHealth(
     string Status,
     bool Available,
-    string RagflowBaseUrl,
     bool ClientBearerRequired,
     bool WritesEnabled,
     bool FileWritesEnabled,
     long MaxTextResponseBytes,
     int? HttpStatus,
     string? Error);
+
+public sealed class RagFlowAuthException(string message) : InvalidOperationException(message);

@@ -2,7 +2,7 @@
 
 이 서버는 AI 에이전트가 MCP를 통해 RAGFlow의 데이터셋, 문서, 파싱 작업, 청크를 관리하도록 연결하는 어댑터입니다. 문서 파싱·OCR·레이아웃 분석·청킹·임베딩·검색 엔진을 다시 구현하지 않고 RAGFlow 공식 REST API를 호출합니다. 특정 PDF, 파일명 또는 데이터셋에 종속되지 않습니다.
 
-RAGFlow에 포함된 공식 MCP는 검색과 조회에 집중합니다. 이 관리 MCP는 등록·수정·삭제를 포함한 운영 기능을 보완합니다. 일반적인 구성은 다음과 같습니다.
+RAGFlow에 포함된 공식 MCP(`ragflow_retrieval`, `ragflow_list_datasets`, `ragflow_list_chats`)는 검색과 조회에 집중합니다. 이 관리 MCP는 검색 도구를 제공하지 않으며 등록·수정·삭제를 포함한 운영 기능만 맡습니다. 두 서버의 주소, 키 권한, 클라이언트 설정 예는 `LIG-Release/MCP-CLIENT.ko.md`를 따르십시오. 일반적인 구성은 다음과 같습니다.
 
 1. 에이전트가 이 관리 MCP로 데이터셋과 문서를 등록하고 파싱을 시작합니다.
 2. RAGFlow가 원본을 보관하고 OCR, 구조 분석, 청킹, 임베딩, 인덱싱을 수행합니다.
@@ -13,13 +13,13 @@ RAGFlow에 포함된 공식 MCP는 검색과 조회에 집중합니다. 이 관�
 
 대규모 운영 화면이나 에이전트가 전체 설정·로그를 매번 받지 않도록 다음 경량 조회 도구를 우선 사용합니다.
 
-- `list_rag_flow_dataset_summaries`: 데이터셋 이름과 문서·청크·토큰 수만 페이지 조회
+- `list_rag_flow_dataset_summaries`: 데이터셋 이름과 문서·청크·토큰 수만 페이지 조회 (전체 목록·검색은 공식 MCP의 `ragflow_list_datasets`, `ragflow_retrieval`)
 - `get_rag_flow_dataset_processing_status`: 한 데이터셋의 문서 처리 상태와 진행률 조회
 - `list_recent_failed_rag_flow_documents`: 최근 실패 문서와 짧은 오류 상태 조회
 - `get_rag_flow_document_stage_timing`: 한 문서의 단계별 처리 시간 조회
 
 - `rag_flow_config`: 연결 상태와 쓰기 허용 여부 확인
-- `list_rag_flow_datasets`, `create_rag_flow_dataset`, `update_rag_flow_dataset`, `delete_rag_flow_dataset`
+- `create_rag_flow_dataset`(`parserId` 사용, `chunk_method` 없음), `update_rag_flow_dataset`, `delete_rag_flow_dataset`
 - `list_rag_flow_documents`, `upload_rag_flow_document`, `update_rag_flow_document`, `delete_rag_flow_documents`
 - `start_rag_flow_parsing`, `stop_rag_flow_parsing`
 - `list_rag_flow_chunks`, `create_rag_flow_chunk`, `update_rag_flow_chunk`, `delete_rag_flow_chunks`
@@ -53,6 +53,8 @@ JSON 본문이 필요한 API는 문자열 형태의 `bodyJson`을 전달합니�
 범용 도구는 임의 외부 URL과 HTTP 리다이렉트를 따라가지 않습니다. `api/v1/`로 시작하는 상대 경로만 허용하며, GET·HEAD 이외 요청과 업로드는 `RAGFLOW_WRITES_ENABLED=true`일 때만 실행합니다. 로컬 다운로드는 별도로 `RAGFLOW_FILE_WRITES_ENABLED=true`가 필요하고, 기존 파일을 기본적으로 덮어쓰지 않습니다. JSON 다운로드도 RAGFlow의 `code`를 검사한 후 임시 파일을 원자적으로 이동하므로 오류 응답이나 중단된 응답이 목적지 파일로 남지 않습니다.
 
 MCP 도구 결과는 단일 응답이므로 SSE를 실시간 중계하지 않습니다. 채팅·에이전트 completion API는 요청 본문에 `"stream":false`를 지정하십시오. 실시간 토큰 스트리밍이 필요하면 해당 RAGFlow API를 직접 호출해야 합니다. JSON·텍스트 결과는 기본 4 MiB로 제한하며 `RAGFLOW_MAX_TEXT_RESPONSE_MB`로 1~64 MiB 범위에서 조정할 수 있습니다.
+
+목록 도구의 `pageSize` 상한은 서버와 같은 100이며, 응답이 크기 제한을 넘으면 오류 대신 잘라낸 미리보기와 페이지 분할 안내를 돌려줍니다. 잘못된 API 키는 첫 도구 호출에서 `isError` 결과와 "API key" 안내로 보고됩니다. `/healthz`는 상태만 반환하고 RAGFlow 주소를 노출하지 않습니다.
 
 삭제 도구는 RAGFlow가 연결된 원본 저장소와 인덱스도 변경합니다. 읽기 전용 운용이 필요하면 `RAGFLOW_WRITES_ENABLED=false`로 시작하십시오.
 
