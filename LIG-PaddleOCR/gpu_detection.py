@@ -1,4 +1,4 @@
-"""GPU capability checks shared by the LIG RAGFlow runtime.
+"""GPU capability checks used by the LIG PaddleOCR service.
 
 The checks intentionally avoid importing or installing PyTorch. RAGFlow's OCR
 paths use ONNX Runtime, so CUDA is usable only when both its CUDA provider and

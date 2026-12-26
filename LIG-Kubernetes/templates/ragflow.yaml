@@ -27,7 +27,6 @@ spec:
   ports:
     - { name: api, port: 9380, targetPort: api }
     - { name: admin, port: 9381, targetPort: admin }
-    - { name: official-mcp, port: 9382, targetPort: official-mcp }
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -53,144 +52,66 @@ spec:
     spec:
       terminationGracePeriodSeconds: 90
       {{- include "lig-ragflow.pullSecrets" . | nindent 6 }}
-      volumes:
-        - name: bootstrap
-          configMap:
-            name: {{ $name }}-bootstrap
       initContainers:
         - name: wait-for-stateful-services
           image: {{ .Values.ragflow.image | quote }}
           imagePullPolicy: {{ .Values.ragflow.imagePullPolicy }}
-          command: [/ragflow/.venv/bin/python, /opt/lig/wait_for_tcp.py]
+          command: [bash, -ec]
           args:
+            - |
+              deadline=$((SECONDS + 600))
+              for target in "$@"; do
+                host=${target%:*}
+                port=${target##*:}
+                until (exec 3<>"/dev/tcp/${host}/${port}") 2>/dev/null; do
+                  if [ "${SECONDS}" -ge "${deadline}" ]; then echo "not ready: ${target}" >&2; exit 1; fi
+                  sleep 2
+                done
+              done
+            - wait
             - {{ printf "%s-mysql:3306" $name | quote }}
-            - {{ printf "%s-redis:6379" $name | quote }}
+            - {{ printf "%s-kvrocks:6379" $name | quote }}
+            - {{ printf "%s-nats:4222" $name | quote }}
             - {{ printf "%s-minio:9000" $name | quote }}
             - {{ printf "%s-infinity:23817" $name | quote }}
-          volumeMounts:
-            - { name: bootstrap, mountPath: /opt/lig/wait_for_tcp.py, subPath: wait_for_tcp.py }
         - name: migrate
           image: {{ .Values.ragflow.image | quote }}
           imagePullPolicy: {{ .Values.ragflow.imagePullPolicy }}
-          command: [/ragflow/.venv/bin/python, -m, lig_runtime.container_entrypoint]
-          args: [--migrate-only, --init-model-provider-tables]
+          # 공식 이미지 진입점(entrypoint.sh)이 설정을 만든 뒤 ragflow_server --migrate를 실행합니다.
+          args: [--migrate]
           envFrom:
             - configMapRef: { name: {{ $name }}-env }
             - secretRef: { name: {{ include "lig-ragflow.secret" . }} }
       containers:
-        - name: ragflow-api
+        - name: ragflow
           image: {{ .Values.ragflow.image | quote }}
           imagePullPolicy: {{ .Values.ragflow.imagePullPolicy }}
-          command: [/ragflow/.venv/bin/python, -m, lig_runtime.container_entrypoint]
-          args:
-            - --enable-adminserver
-            - --skip-database-initialization
-            - --enable-mcpserver
-            - --mcp-host=0.0.0.0
-            - --mcp-port=9382
-            - --mcp-base-url=http://127.0.0.1:9380
-            - --mcp-script-path=/ragflow/mcp/server/server.py
-            - --mcp-mode=host
-            - --disable-taskexecutor
-            - {{ printf "--workers=%v" .Values.ragflow.api.workers | quote }}
+          # 인자 없는 기본 실행: admin·API·ingestor·syncer·chatter를 한 프로세스로 실행하고 nginx를 시작합니다.
           envFrom:
             - configMapRef: { name: {{ $name }}-env }
             - secretRef: { name: {{ include "lig-ragflow.secret" . }} }
+          env:
+            - name: PADDLEOCR_ACCESS_TOKEN
+              valueFrom:
+                secretKeyRef: { name: {{ include "lig-ragflow.secret" . }}, key: PADDLEOCR_INTERNAL_TOKEN, optional: true }
           ports:
             - { name: web, containerPort: 80 }
             - { name: api, containerPort: 9380 }
             - { name: admin, containerPort: 9381 }
-            - { name: official-mcp, containerPort: 9382 }
           startupProbe:
-            exec:
-              command: [/ragflow/.venv/bin/python, -m, lig_runtime.service_health]
+            httpGet: { path: /api/v1/system/healthz, port: api }
             periodSeconds: 10
-            failureThreshold: 30
+            failureThreshold: 60
           readinessProbe:
-            exec:
-              command: [/ragflow/.venv/bin/python, -m, lig_runtime.service_health]
+            httpGet: { path: /api/v1/system/healthz, port: api }
             periodSeconds: 10
           livenessProbe:
-            exec:
-              command: [/ragflow/.venv/bin/python, -m, lig_runtime.service_health]
+            httpGet: { path: /api/v1/system/ping, port: api }
             periodSeconds: 30
             failureThreshold: 5
           {{- with .Values.ragflow.api.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
-          {{- end }}
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: {{ $name }}-worker
-  labels:
-    {{- include "lig-ragflow.labels" . | nindent 4 }}
-spec:
-  replicas: {{ .Values.ragflow.worker.replicas }}
-  selector:
-    matchLabels:
-      {{- include "lig-ragflow.selector" . | nindent 6 }}
-      app.kubernetes.io/component: worker
-  template:
-    metadata:
-      labels:
-        {{- include "lig-ragflow.selector" . | nindent 8 }}
-        app.kubernetes.io/component: worker
-      annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}
-    spec:
-      terminationGracePeriodSeconds: 90
-      {{- include "lig-ragflow.pullSecrets" . | nindent 6 }}
-      volumes:
-        - name: bootstrap
-          configMap: { name: {{ $name }}-bootstrap }
-      initContainers:
-        - name: wait-for-api
-          image: {{ .Values.ragflow.image | quote }}
-          imagePullPolicy: {{ .Values.ragflow.imagePullPolicy }}
-          command: [/ragflow/.venv/bin/python, /opt/lig/wait_for_tcp.py]
-          args: [{{ printf "%s-internal:9380" $name | quote }}]
-          volumeMounts:
-            - { name: bootstrap, mountPath: /opt/lig/wait_for_tcp.py, subPath: wait_for_tcp.py }
-      containers:
-        - name: ragflow-worker
-          image: {{ .Values.ragflow.image | quote }}
-          imagePullPolicy: {{ .Values.ragflow.imagePullPolicy }}
-          command: [/ragflow/.venv/bin/python, -m, lig_runtime.container_entrypoint]
-          args:
-            - --disable-webserver
-            - --disable-datasync
-            - --skip-database-initialization
-            - {{ printf "--workers=%v" .Values.ragflow.worker.executorsPerPod | quote }}
-            - --host-id=$(POD_NAME)
-          env:
-            - name: POD_NAME
-              valueFrom:
-                fieldRef: { fieldPath: metadata.name }
-            - name: TASK_EXECUTOR_WORKERS
-              value: {{ .Values.ragflow.worker.executorsPerPod | quote }}
-          envFrom:
-            - configMapRef: { name: {{ $name }}-env }
-            - secretRef: { name: {{ include "lig-ragflow.secret" . }} }
-          startupProbe:
-            exec:
-              command: [/ragflow/.venv/bin/python, -m, lig_runtime.worker_health]
-            periodSeconds: 10
-            failureThreshold: 30
-          readinessProbe:
-            exec:
-              command: [/ragflow/.venv/bin/python, -m, lig_runtime.worker_health]
-            periodSeconds: 10
-          livenessProbe:
-            exec:
-              command: [/ragflow/.venv/bin/python, -m, lig_runtime.worker_health]
-            periodSeconds: 30
-            failureThreshold: 5
-          {{- with .Values.ragflow.worker.resources.requests }}
-          resources:
-            requests:
-              {{- toYaml . | nindent 14 }}
           {{- end }}
 ---
 {{- if .Values.ragflow.api.ingress.enabled }}

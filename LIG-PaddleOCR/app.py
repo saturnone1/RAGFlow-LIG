@@ -30,7 +30,7 @@ if DEVICE not in {"cpu", "gpu"}:
 
 AVAILABLE_PROVIDERS = ort.get_available_providers()
 if DEVICE == "gpu":
-    from lig_runtime.gpu_detection import nvidia_device_ids
+    from gpu_detection import nvidia_device_ids
 
     gpu_ids = nvidia_device_ids()
     if "CUDAExecutionProvider" not in AVAILABLE_PROVIDERS or not gpu_ids:

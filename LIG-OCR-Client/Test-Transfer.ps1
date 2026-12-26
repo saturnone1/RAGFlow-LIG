@@ -36,7 +36,7 @@ try {
         if($_.Exception.Message -ne 'synthetic export inspection stop'){throw}
         $stopped=$true
     }
-    $expected=@('lig/ocr-client:v0.27.2-2','lig/paddleocr-vl-vlm:1.6-2','lig/paddleocr-vl-pipeline-cpu:1.6-1')
+    $expected=@('lig/ocr-client:v1.1.0-lig.1','lig/paddleocr-vl-vlm:1.6-2','lig/paddleocr-vl-pipeline-cpu:1.6-1')
     if(-not $stopped -or $global:LigOcrTransferDockerCalls.Count -ne 3){throw 'Export did not inspect all three VL images.'}
     for($index=0;$index -lt $expected.Count;$index++){
         if($global:LigOcrTransferDockerCalls[$index][2] -ne $expected[$index]){throw 'VL image names were concatenated instead of exported separately.'}

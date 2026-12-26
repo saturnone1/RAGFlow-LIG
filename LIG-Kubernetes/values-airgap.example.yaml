@@ -6,21 +6,20 @@ global:
 
 ragflow:
   image: registry.internal/lig/ragflow:v1.1.0-lig.1
-  worker:
-    replicas: 1
-    executorsPerPod: 3
 
 mcp:
   image: registry.internal/lig/ragflow-mcp:v1.1.0-lig.1
 
 mysql:
   image: registry.internal/mysql:8.0.40
-redis:
-  image: registry.internal/valkey/valkey:8
+kvrocks:
+  image: registry.internal/apache/kvrocks:2.16.0
+nats:
+  image: registry.internal/nats:2.14.2
 minio:
-  image: registry.internal/pgsty/minio:RELEASE.2026-03-25T00-00-00Z
+  image: registry.internal/pgsty/silo:RELEASE.2026-08-06T00-00-00Z
 infinity:
-  image: registry.internal/infiniflow/infinity:v0.7.3-x64-v3
+  image: registry.internal/infiniflow/infinity:v0.7.5-x64-v3
 
 # 필요할 때만 true로 바꿉니다.
 paddleocr:

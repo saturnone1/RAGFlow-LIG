@@ -41,10 +41,6 @@ if ($PSCmdlet.ShouldProcess($PSScriptRoot, '회사 원격 모델 전용 프로�
         'PADDLEOCR_DIRECT_WORKERS=2',
         'PADDLEOCR_DIRECT_RENDER_DPI=144',
         'PADDLEOCR_REQUEST_TIMEOUT=0',
-        'TASK_EXECUTOR_WORKERS=3',
-        'MAX_CONCURRENT_TASKS=1',
-        'MAX_CONCURRENT_CHUNK_BUILDERS=1',
-        'MAX_CONCURRENT_EMBEDDERS=4',
         'EMBEDDING_BATCH_SIZE=8'
     ) -join "`n"
     [IO.File]::WriteAllText($target, $configuration + "`n", [Text.UTF8Encoding]::new($false))

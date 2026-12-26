@@ -89,69 +89,63 @@ spec:
             claimName: {{ $name }}-mysql
 ---
 {{- end }}
-{{- if .Values.redis.enabled }}
+{{- if .Values.kvrocks.enabled }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: {{ $name }}-redis
+  name: {{ $name }}-kvrocks
   annotations:
     helm.sh/resource-policy: keep
   labels:
     {{- include "lig-ragflow.selector" . | nindent 4 }}
-    app.kubernetes.io/component: redis
+    app.kubernetes.io/component: kvrocks
 spec:
   accessModes: [ReadWriteOnce]
   {{- include "lig-ragflow.storageClass" . | nindent 2 }}
   resources:
     requests:
-      storage: {{ .Values.redis.storage }}
+      storage: {{ .Values.kvrocks.storage }}
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ $name }}-redis
+  name: {{ $name }}-kvrocks
 spec:
   selector:
     {{- include "lig-ragflow.selector" . | nindent 4 }}
-    app.kubernetes.io/component: redis
+    app.kubernetes.io/component: kvrocks
   ports:
-    - name: redis
+    - name: kvrocks
       port: 6379
-      targetPort: redis
+      targetPort: kvrocks
 ---
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: {{ $name }}-redis
+  name: {{ $name }}-kvrocks
 spec:
-  serviceName: {{ $name }}-redis
+  serviceName: {{ $name }}-kvrocks
   replicas: 1
   selector:
     matchLabels:
       {{- include "lig-ragflow.selector" . | nindent 6 }}
-      app.kubernetes.io/component: redis
+      app.kubernetes.io/component: kvrocks
   template:
     metadata:
       labels:
         {{- include "lig-ragflow.selector" . | nindent 8 }}
-        app.kubernetes.io/component: redis
+        app.kubernetes.io/component: kvrocks
     spec:
       terminationGracePeriodSeconds: 60
       {{- include "lig-ragflow.pullSecrets" . | nindent 6 }}
       containers:
-        - name: redis
-          image: {{ .Values.redis.image | quote }}
+        - name: kvrocks
+          image: {{ .Values.kvrocks.image | quote }}
           imagePullPolicy: IfNotPresent
-          command: [redis-server]
-          args:
-            - --requirepass
-            - $(REDIS_PASSWORD)
-            - --maxmemory
-            - {{ .Values.redis.maxmemory | quote }}
-            - --maxmemory-policy
-            - noeviction
-            - --appendonly
-            - "yes"
+          # 공식 docker/kvrocks-entrypoint.sh가 REDIS_PASSWORD로 설정 파일을 만듭니다.
+          command: [/bin/sh, /etc/kvrocks/entrypoint.sh]
+          securityContext:
+            runAsUser: 0
           env:
             - name: REDIS_PASSWORD
               valueFrom:
@@ -159,26 +153,101 @@ spec:
                   name: {{ include "lig-ragflow.secret" . }}
                   key: REDIS_PASSWORD
           ports:
-            - name: redis
+            - name: kvrocks
               containerPort: 6379
           startupProbe:
-            tcpSocket: { port: redis }
+            tcpSocket: { port: kvrocks }
             periodSeconds: 5
             failureThreshold: 60
           readinessProbe:
-            tcpSocket: { port: redis }
+            tcpSocket: { port: kvrocks }
             periodSeconds: 5
           volumeMounts:
-            - name: data
-              mountPath: /data
-          {{- with .Values.redis.resources }}
+            - { name: data, mountPath: /var/lib/kvrocks }
+            - { name: bootstrap, mountPath: /etc/kvrocks/entrypoint.sh, subPath: kvrocks-entrypoint.sh, readOnly: true }
+          {{- with .Values.kvrocks.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: {{ $name }}-redis
+            claimName: {{ $name }}-kvrocks
+        - name: bootstrap
+          configMap: { name: {{ $name }}-bootstrap }
+---
+{{- end }}
+{{- if .Values.nats.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}-nats
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    {{- include "lig-ragflow.selector" . | nindent 4 }}
+    app.kubernetes.io/component: nats
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- include "lig-ragflow.storageClass" . | nindent 2 }}
+  resources:
+    requests:
+      storage: {{ .Values.nats.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-nats
+spec:
+  selector:
+    {{- include "lig-ragflow.selector" . | nindent 4 }}
+    app.kubernetes.io/component: nats
+  ports:
+    - { name: client, port: 4222, targetPort: client }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}-nats
+spec:
+  serviceName: {{ $name }}-nats
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "lig-ragflow.selector" . | nindent 6 }}
+      app.kubernetes.io/component: nats
+  template:
+    metadata:
+      labels:
+        {{- include "lig-ragflow.selector" . | nindent 8 }}
+        app.kubernetes.io/component: nats
+    spec:
+      terminationGracePeriodSeconds: 60
+      {{- include "lig-ragflow.pullSecrets" . | nindent 6 }}
+      containers:
+        - name: nats
+          image: {{ .Values.nats.image | quote }}
+          imagePullPolicy: IfNotPresent
+          args: [-js, -sd, /data, --http_port, "8222"]
+          ports:
+            - { name: client, containerPort: 4222 }
+            - { name: monitor, containerPort: 8222 }
+          startupProbe:
+            httpGet: { path: /healthz, port: monitor }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /healthz, port: monitor }
+            periodSeconds: 5
+          volumeMounts:
+            - { name: data, mountPath: /data }
+          {{- with .Values.nats.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: {{ $name }}-nats }
 ---
 {{- end }}
 {{- if .Values.minio.enabled }}

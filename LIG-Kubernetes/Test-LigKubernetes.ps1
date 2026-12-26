@@ -17,18 +17,31 @@ $all = (& helm template lig $chartDirectory --namespace lig-ragflow `
 if ($LASTEXITCODE -ne 0) { throw "전체 옵션 Helm 렌더링 실패" }
 
 foreach ($rendered in @($basic, $all)) {
-    if ($rendered -match 'allkeys-lru|--maxmemory\s+128mb') {
-        throw "Redis 큐 퇴행 설정이 렌더링 결과에 있습니다."
+    if ($rendered -match '/ragflow/\.venv|lig_runtime|--migrate-only|--enable-adminserver|--disable-taskexecutor') {
+        throw "v1.1.0 Go 서버 기준이 아닌 Python 런타임 진입점이 렌더링 결과에 있습니다."
     }
-    if ($rendered -notmatch '--maxmemory-policy\s+-\s+noeviction') {
-        throw "Redis noeviction 설정이 없습니다."
+    if ($rendered -notmatch 'args: \[--migrate\]') {
+        throw "공식 --migrate 마이그레이션 initContainer가 없습니다."
     }
-    if ($rendered -notmatch '--host-id=\$\(POD_NAME\)') {
-        throw "Worker의 Pod별 고유 host ID 설정이 없습니다."
+    if ($rendered -notmatch 'path: /api/v1/system/healthz') {
+        throw "Go 서버 healthz 프로브가 없습니다."
+    }
+    if ($rendered -match '-worker\b') {
+        throw "Go 단일 프로세스 서버 기준에서 별도 worker Deployment가 남아 있습니다."
+    }
+    foreach ($statefulName in @('lig-lig-ragflow-kvrocks', 'lig-lig-ragflow-nats')) {
+        if ($rendered -notmatch "name: $statefulName") { throw "$statefulName StatefulSet/Service가 없습니다." }
     }
     if ($rendered -notmatch 'name: lig-lig-ragflow-internal') {
         throw "내부 API 전용 ClusterIP Service가 없습니다."
     }
+}
+
+$officialKvrocksPath = Join-Path $chartDirectory '..\RAGFlow\docker\kvrocks-entrypoint.sh'
+if (Test-Path -LiteralPath $officialKvrocksPath) {
+    $officialKvrocksScript = (Get-Content -Raw -LiteralPath $officialKvrocksPath) -replace "`r`n", "`n"
+    $chartKvrocksScript = (Get-Content -Raw -LiteralPath (Join-Path $chartDirectory 'files\kvrocks-entrypoint.sh')) -replace "`r`n", "`n"
+    if ($officialKvrocksScript -ne $chartKvrocksScript) { throw "files/kvrocks-entrypoint.sh가 공식 docker/kvrocks-entrypoint.sh와 다릅니다." }
 }
 
 $publicService = $basic.Split("---") | Where-Object {
@@ -48,7 +61,7 @@ if ($all -notmatch 'replicas: 1\s+strategy:\s+type: Recreate') { throw "OCR 단�
 
 & helm template invalid $chartDirectory --set ragflow.api.replicas=2 *> $null
 if ($LASTEXITCODE -eq 0) { throw "API replica 안전 검증이 작동하지 않습니다." }
-& helm template invalid $chartDirectory --set redis.enabled=false *> $null
+& helm template invalid $chartDirectory --set kvrocks.enabled=false *> $null
 if ($LASTEXITCODE -eq 0) { throw "필수 StatefulSet 검증이 작동하지 않습니다." }
 
 Write-Host "LIG Kubernetes Helm 계약 검증 통과"

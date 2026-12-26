@@ -1,7 +1,5 @@
-ARG RUNTIME_IMAGE=lig/ragflow-ui:v0.27.2-4
+# 개인 OCR 실행기는 서버와 같은 Go 바이너리(ragflow_server --personal-ocr)입니다.
+# 서버 이미지의 진입점(entrypoint.sh)과 DeepDOC 모델을 그대로 쓰고 기본 인자만 바꿉니다.
+ARG RUNTIME_IMAGE=lig/ragflow:v1.1.0-lig.1
 FROM ${RUNTIME_IMAGE}
-COPY app.py certificates.py registration.py /opt/lig-ocr-client/
-WORKDIR /ragflow
-ENV PYTHONPATH=/ragflow HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
-EXPOSE 42320
-ENTRYPOINT ["/ragflow/.venv/bin/python", "/opt/lig-ocr-client/app.py"]
+CMD ["--personal-ocr", "--config", "/state/client.json"]
