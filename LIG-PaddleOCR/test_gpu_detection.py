@@ -6,7 +6,7 @@ import types
 import unittest
 from unittest.mock import patch
 
-from lig_runtime import gpu_detection
+import gpu_detection
 
 
 class GpuDetectionTests(unittest.TestCase):

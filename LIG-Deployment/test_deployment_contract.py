@@ -5,43 +5,41 @@ from pathlib import Path
 class DeploymentContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.repository = Path(__file__).resolve().parents[2]
+        cls.repository = Path(__file__).resolve().parents[1]
         cls.compose = (cls.repository / "LIG-Deployment/docker-compose.lig.yml").read_text(encoding="utf-8")
-        cls.launcher = (cls.repository / "LIG-Deployment/lig-ragflow.ps1").read_text(encoding="utf-8")
-        cls.airgap_export = (cls.repository / "LIG-Deployment/airgap-export.ps1").read_text(encoding="utf-8")
-        cls.airgap_import = (cls.repository / "LIG-Deployment/airgap-import.ps1").read_text(encoding="utf-8")
+        cls.launcher = (cls.repository / "LIG-Deployment/lig-ragflow.ps1").read_text(encoding="utf-8-sig")
+        cls.airgap_export = (cls.repository / "LIG-Deployment/airgap-export.ps1").read_text(encoding="utf-8-sig")
+        cls.airgap_import = (cls.repository / "LIG-Deployment/airgap-import.ps1").read_text(encoding="utf-8-sig")
+
+    def test_server_uses_the_official_go_entrypoint(self) -> None:
+        for forbidden in ("/ragflow/.venv", "lig_runtime", "--migrate-only", "--enable-adminserver", "--disable-taskexecutor", "ragflow-worker-cpu"):
+            self.assertNotIn(forbidden, self.compose)
+            self.assertNotIn(forbidden, self.launcher)
+        self.assertNotIn("entrypoint:", self.compose)
 
     def test_database_migration_is_a_one_shot_dependency(self) -> None:
         self.assertIn("ragflow-migrate:", self.compose)
-        self.assertIn("- --migrate-only", self.compose)
-        self.assertGreaterEqual(self.compose.count("condition: service_completed_successfully"), 2)
-        self.assertGreaterEqual(self.compose.count("- --skip-database-initialization"), 2)
+        self.assertIn('command: ["--migrate"]', self.compose)
+        self.assertIn("ragflow-migrate:\n        condition: service_completed_successfully", self.compose)
 
-    def test_redis_queue_never_evicts_and_has_no_default_memory_cap(self) -> None:
-        self.assertIn("- --maxmemory\n      - ${REDIS_MAXMEMORY:-0}", self.compose)
-        self.assertIn("- --maxmemory-policy\n      - noeviction", self.compose)
+    def test_upstream_environment_file_is_tracked(self) -> None:
+        upstream_env = self.repository / "RAGFlow/docker/.env"
+        self.assertTrue(upstream_env.is_file())
+        self.assertIn("RAGFLOW_IMAGE=infiniflow/ragflow:v1.1.0", upstream_env.read_text(encoding="utf-8"))
 
     def test_start_preserves_optional_profiles(self) -> None:
         start_block = self.launcher.split('    "start" {', 1)[1].split('    "paddleocr-start" {', 1)[0]
         self.assertNotIn("--remove-orphans", start_block)
         self.assertIn('Invoke-Compose @("up", "-d")', start_block)
 
-    def test_mcp_uses_each_callers_ragflow_token(self) -> None:
-        self.assertEqual(self.compose.count("- --mcp-mode=host"), 1)
-        self.assertNotIn("--mcp-mode=self-host", self.compose)
+    def test_management_mcp_does_not_hold_a_shared_ragflow_token(self) -> None:
         management = self.compose.split("  ragflow-mcp-lig:", 1)[1].split("  infinity:", 1)[0]
         self.assertNotIn("RAGFLOW_API_KEY:", management)
         self.assertNotIn("LIG_MCP_API_KEY:", management)
-        self.assertIn("LIG_LEGACY_MCP_API_KEY:", self.compose)
-
-    def test_runtime_patch_manifest_includes_team_membership(self) -> None:
-        import json
-        manifest = json.loads((self.repository / "LIG-Runtime/patches/manifest.json").read_text(encoding="utf-8"))
-        self.assertIn("api/apps/restful_apis/tenant_api.py", manifest["files"])
 
     def test_recovery_test_is_explicit(self) -> None:
         self.assertIn('"recovery-test" { Invoke-RecoveryTest }', self.launcher)
-        self.assertIn('Invoke-Docker @("restart", $worker)', self.launcher)
+        self.assertIn('Invoke-Docker @("restart", $server)', self.launcher)
         self.assertIn('Invoke-Docker @("restart", $infinity)', self.launcher)
 
     def test_airgap_base_archive_excludes_embedding_and_ocr_images(self) -> None:
@@ -49,10 +47,18 @@ class DeploymentContractTests(unittest.TestCase):
         self.assertNotIn("qwen3-embedding", base_images)
         self.assertNotIn("paddleocr-ko", base_images)
         self.assertNotIn("paddleocr-vl", base_images)
+        for image in ("apache/kvrocks:2.16.0", "nats:2.14.2", "pgsty/silo:", "infinity:v0.7.5"):
+            self.assertIn(image, base_images)
+        self.assertNotIn("valkey", base_images)
         self.assertIn("[switch]$IncludeEmbedding", self.airgap_export)
         self.assertIn("[switch]$IncludePaddleOcr", self.airgap_export)
         self.assertIn("[switch]$IncludePaddleOcrVl", self.airgap_export)
         self.assertIn('"lig-paddleocr-images-v1.1.0-lig.1.tar.gz"', self.airgap_export)
+
+    def test_airgap_bundle_carries_the_files_the_compose_mounts(self) -> None:
+        for name in ("entrypoint.sh", "kvrocks-entrypoint.sh", "nginx\\ragflow.conf", "service_conf.yaml.template", ".env"):
+            self.assertIn(name, self.airgap_export)
+        self.assertIn("LIG-Deployment\\nginx\\ragflow.https.conf", self.airgap_export)
 
     def test_company_bundle_defaults_are_explicit_and_do_not_change_source_env(self) -> None:
         self.assertIn("[switch]$Company", self.airgap_export)

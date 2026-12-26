@@ -9,7 +9,7 @@ WORKDIR /opt/lig-paddleocr
 COPY prefetch_models.py /opt/lig-paddleocr/prefetch_models.py
 RUN /ragflow/.venv/bin/python /opt/lig-paddleocr/prefetch_models.py
 
-COPY app.py /opt/lig-paddleocr/app.py
+COPY app.py gpu_detection.py /opt/lig-paddleocr/
 
 ENV PADDLEOCR_DEVICE=cpu \
     PADDLEOCR_INTERNAL_BASE_URL=http://paddleocr:8080 \

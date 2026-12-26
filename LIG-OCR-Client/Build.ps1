@@ -1,7 +1,8 @@
 ﻿[CmdletBinding()]
 param()
 $ErrorActionPreference='Stop'
-& docker image inspect lig/ragflow-ui:v0.27.2-4 --format '{{.Id}}'
-if($LASTEXITCODE -ne 0){throw '기본 UI 이미지 lig/ragflow-ui:v0.27.2-4가 없습니다. 저장소에는 이 이미지의 빌드 정의가 없습니다. 태그 archive/ragflow-v0.27.2-9a3c29a에서 만들거나 에어갭 번들 등으로 먼저 반입하십시오.'}
-& docker build -t lig/ocr-client:v0.27.2-2 $PSScriptRoot
+$runtimeImage='lig/ragflow:v1.1.0-lig.1'
+& docker image inspect $runtimeImage --format '{{.Id}}'
+if($LASTEXITCODE -ne 0){throw "서버 이미지 $runtimeImage 가 없습니다. LIG-Deployment\lig-ragflow.ps1 ragflow-build 로 먼저 만들거나 에어갭 번들로 반입하십시오."}
+& docker build --build-arg "RUNTIME_IMAGE=$runtimeImage" -t lig/ocr-client:v1.1.0-lig.1 $PSScriptRoot
 if($LASTEXITCODE -ne 0){throw 'OCR 클라이언트 이미지 빌드 실패'}

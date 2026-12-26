@@ -38,7 +38,7 @@ if (Test-Path -LiteralPath $destinationPath) {
 $image = Get-EnvValue $envFile "RAGFLOW_IMAGE"
 if (-not $image) { throw "RAGFLOW_IMAGE 설정을 찾을 수 없습니다." }
 if (-not $ArchiveImage) { $ArchiveImage = $image }
-$volumes = @("mysql_data", "minio_data", "infinity_data", "redis_data")
+$volumes = @("mysql_data", "minio_data", "infinity_data", "kvrocks_data", "nats_data")
 $wasRunning = @(& $dockerExecutable ps --filter "label=com.docker.compose.project=lig-ragflow" --format "{{.Names}}")
 if ($LASTEXITCODE -ne 0) { throw "Docker 상태를 확인할 수 없습니다." }
 
@@ -50,10 +50,10 @@ try {
         & $dockerExecutable volume inspect $volume *> $null
         if ($LASTEXITCODE -ne 0) { throw "필수 볼륨이 없습니다: $volume" }
         Invoke-Docker @(
-            "run", "--rm", "--entrypoint", "/ragflow/.venv/bin/python",
+            "run", "--rm", "--entrypoint", "tar",
             "--mount", "type=volume,source=$volume,target=/source,readonly",
             "--mount", "type=bind,source=$destinationPath,target=/backup",
-            $ArchiveImage, "-m", "lig_runtime.volume_archive", "pack", "/source", "/backup/$suffix.tar.gz"
+            $ArchiveImage, "--numeric-owner", "-C", "/source", "-czf", "/backup/$suffix.tar.gz", "."
         )
     }
     Copy-Item -LiteralPath $envFile -Destination (Join-Path $destinationPath ".env.lig")
@@ -70,7 +70,7 @@ try {
         [pscustomobject]@{ Name = $_.Name; Bytes = $_.Length; Sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
     })
     [pscustomobject]@{
-        FormatVersion = 1
+        FormatVersion = 2
         CreatedAt = (Get-Date).ToString("o")
         Image = $image
         Project = "lig-ragflow"

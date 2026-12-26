@@ -36,6 +36,8 @@ $env:LIG_OPERATOR_ENV_FILE = $operatorEnvFile
 $env:LIG_LOG_DIRECTORY = $logDirectory
 $env:LIG_MCP_DATA_DIRECTORY = $mcpDataDirectory
 $env:LIG_TLS_DIRECTORY = Join-Path $deploymentDirectory "tls"
+$httpsEnabled = (Test-Path -LiteralPath $operatorEnvFile) -and [bool](Select-String -LiteralPath $operatorEnvFile -Pattern '^LIG_HTTPS_ENABLED=true\s*$' -Quiet)
+$env:LIG_NGINX_CONF = if ($httpsEnabled) { Join-Path $deploymentDirectory "nginx\ragflow.https.conf" } else { Join-Path $dockerDirectory "nginx\ragflow.conf" }
 
 foreach ($runtimeDirectory in @($logDirectory, $mcpDataDirectory, $env:LIG_TLS_DIRECTORY)) {
     if (-not (Test-Path -LiteralPath $runtimeDirectory -PathType Container)) {
@@ -189,7 +191,7 @@ function Get-ExistingContainerEnvValue([string]$Name) {
         "ps", "-a", "--filter", "label=com.docker.compose.project=lig-ragflow", "--format", "{{.Names}}"
     ) -AllowFailure
     if ($containers.ExitCode -ne 0) { return $null }
-    $orderedNames = @($containers.Lines | Where-Object { $_ -match 'ragflow-(worker-)?cpu' }) + @($containers.Lines)
+    $orderedNames = @($containers.Lines | Where-Object { $_ -match 'ragflow-cpu' }) + @($containers.Lines)
     foreach ($containerName in $orderedNames | Select-Object -Unique) {
         $environment = Invoke-DockerCapture -Arguments @(
             "inspect", "--format", "{{range .Config.Env}}{{println .}}{{end}}", $containerName
@@ -310,12 +312,7 @@ function Ensure-LigSecrets {
 function Assert-LigConfiguration {
     Ensure-LigSecrets
     $configuration = Get-EnvFileValues $ligEnvFile
-    $workerValue = Get-ConfigurationValue $configuration "TASK_EXECUTOR_WORKERS" "3"
-    $workers = 0
-    if (-not [int]::TryParse($workerValue, [ref]$workers) -or $workers -lt 1) {
-        throw "TASK_EXECUTOR_WORKERS must be a positive integer. Current value: $workerValue"
-    }
-    foreach ($settingName in @("DOC_BULK_SIZE", "EMBEDDING_BATCH_SIZE", "THREAD_POOL_MAX_WORKERS", "PADDLEOCR_JOB_WORKERS", "PADDLEOCR_VL_JOB_WORKERS", "PDF_TASK_PAGE_SIZE", "PADDLEOCR_TASK_PAGE_SIZE", "PADDLEOCR_MAX_PENDING_JOBS", "PADDLEOCR_VL_MAX_PENDING_JOBS", "PADDLEOCR_MIN_FREE_BYTES", "PADDLEOCR_MAX_PAGE_PIXELS", "PADDLEOCR_DIRECT_WORKERS", "PADDLEOCR_DIRECT_RENDER_DPI", "MAX_CONCURRENT_TASKS", "MAX_CONCURRENT_CHUNK_BUILDERS", "TASK_LEASE_SECONDS", "TASK_CANCEL_GRACE_SECONDS", "TASK_CANCEL_POLL_SECONDS", "TASK_PENDING_CLAIM_IDLE_SECONDS", "LIG_INGESTION_MEMORY_RESERVE_BYTES", "LIG_PDF_ESTIMATED_WORKING_BYTES_PER_PAGE", "PADDLEOCR_ESTIMATED_BYTES_PER_PIXEL", "PADDLEOCR_VL_REQUEST_TIMEOUT_SECONDS", "PADDLEOCR_VL_MAX_MODEL_LEN", "PADDLEOCR_VL_MAX_NUM_BATCHED_TOKENS", "PADDLEOCR_VL_MAX_NUM_SEQS", "PADDLEOCR_VL_API_SERVER_COUNT")) {
+    foreach ($settingName in @("EMBEDDING_BATCH_SIZE", "PADDLEOCR_JOB_WORKERS", "PADDLEOCR_VL_JOB_WORKERS", "PADDLEOCR_MAX_PENDING_JOBS", "PADDLEOCR_VL_MAX_PENDING_JOBS", "PADDLEOCR_MIN_FREE_BYTES", "PADDLEOCR_MAX_PAGE_PIXELS", "PADDLEOCR_ESTIMATED_BYTES_PER_PIXEL", "PADDLEOCR_VL_REQUEST_TIMEOUT_SECONDS", "PADDLEOCR_VL_MAX_MODEL_LEN", "PADDLEOCR_VL_MAX_NUM_BATCHED_TOKENS", "PADDLEOCR_VL_MAX_NUM_SEQS", "PADDLEOCR_VL_API_SERVER_COUNT")) {
         $settingValue = Get-ConfigurationValue $configuration $settingName
         if ([string]::IsNullOrWhiteSpace($settingValue)) { continue }
         [long]$parsed = 0
@@ -323,18 +320,13 @@ function Assert-LigConfiguration {
             throw "$settingName must be a positive integer. Current value: $settingValue"
         }
     }
-    foreach ($settingName in @("MAX_CONTENT_LENGTH", "QUART_BODY_TIMEOUT", "LIG_DOCUMENT_MAX_BYTES", "PADDLEOCR_MAX_UPLOAD_BYTES", "PADDLEOCR_MAX_PDF_PAGES", "TASK_MAX_CRASH_RETRIES")) {
+    foreach ($settingName in @("MAX_CONTENT_LENGTH", "PADDLEOCR_MAX_UPLOAD_BYTES", "PADDLEOCR_MAX_PDF_PAGES")) {
         $settingValue = Get-ConfigurationValue $configuration $settingName
         if ([string]::IsNullOrWhiteSpace($settingValue)) { continue }
         [long]$parsed = 0
         if (-not [long]::TryParse($settingValue, [ref]$parsed) -or $parsed -lt 0) {
             throw "$settingName must be zero (unlimited) or a positive integer. Current value: $settingValue"
         }
-    }
-    $memoryPercentValue = Get-ConfigurationValue $configuration "LIG_INGESTION_MEMORY_PERCENT" "25"
-    [int]$memoryPercent = 0
-    if (-not [int]::TryParse($memoryPercentValue, [ref]$memoryPercent) -or $memoryPercent -lt 1 -or $memoryPercent -gt 100) {
-        throw "LIG_INGESTION_MEMORY_PERCENT must be an integer from 1 through 100. Current value: $memoryPercentValue"
     }
     $gpuUtilizationValue = Get-ConfigurationValue $configuration "PADDLEOCR_VL_GPU_MEMORY_UTILIZATION" "0.60"
     [double]$gpuUtilization = 0
@@ -350,9 +342,12 @@ function Assert-LigConfiguration {
     if ($pipelineDevice -ne "cpu") {
         throw "PADDLEOCR_VL_PIPELINE_DEVICE는 VRAM 충돌 방지를 위해 cpu여야 합니다. 현재 값: $pipelineDevice"
     }
-    $adaptivePageSizing = Get-ConfigurationValue $configuration "ADAPTIVE_PDF_TASK_PAGE_SIZE" "false"
-    if ($adaptivePageSizing -notmatch '^(?i:true|false|1|0|yes|no|on|off)$') {
-        throw "ADAPTIVE_PDF_TASK_PAGE_SIZE must be true or false. Current value: $adaptivePageSizing"
+    if ($httpsEnabled) {
+        foreach ($tlsFile in @("tls.crt", "tls.key")) {
+            if (-not (Test-Path -LiteralPath (Join-Path $env:LIG_TLS_DIRECTORY $tlsFile) -PathType Leaf)) {
+                throw "LIG_HTTPS_ENABLED=true이면 LIG-Deployment\tls\$tlsFile 이 필요합니다."
+            }
+        }
     }
 }
 
@@ -402,11 +397,14 @@ function Assert-OcrDeviceTopology {
     if ($infinity.mem_limit -or $infinity.mem_reservation -or $infinity.cpus -or $infinity.deploy.resources.limits) {
         throw "Infinity에 CPU 또는 메모리 상한이 남아 있습니다. 데이터 손상 방지를 위해 상한 없이 실행해야 합니다."
     }
-    foreach ($serviceName in @("ragflow-cpu", "ragflow-worker-cpu")) {
-        $entrypoint = @($compose.services.$serviceName.entrypoint)
-        if (($entrypoint -join " ") -ne "/ragflow/.venv/bin/python -m lig_runtime.container_entrypoint") {
-            throw "$serviceName 서비스가 Bash 없는 LIG 실행기를 사용하지 않습니다."
-        }
+    if ((@($compose.services.'ragflow-migrate'.command) -join " ") -ne "--migrate") {
+        throw "ragflow-migrate 서비스가 공식 ragflow_server --migrate 단계를 실행하지 않습니다."
+    }
+    if ($compose.services.'ragflow-cpu'.depends_on.'ragflow-migrate'.condition -ne "service_completed_successfully") {
+        throw "ragflow-cpu가 마이그레이션 완료 뒤에 시작되지 않습니다."
+    }
+    if (@($compose.services.'ragflow-cpu'.command).Count -ne 0) {
+        throw "ragflow-cpu는 공식 기본 실행(단일 프로세스)을 사용해야 합니다."
     }
     Write-Host "OCR/Infinity 구성 검증 통과: PP-OCRv5=CPU, VL 레이아웃=CPU, VL VLM=GPU, Infinity=무상한"
 }
@@ -491,37 +489,8 @@ function Remove-LegacyMcpSecret {
     if ($removed) { Write-Host "폐기된 공용 MCP 키를 실행 설정과 영속 설정에서 제거했습니다." }
 }
 
-function Get-RedisQueueDiagnostics([string]$ContainerId, [string]$Password) {
-    if (-not $ContainerId -or -not $Password) { return @() }
-    $rows = @()
-    foreach ($stream in @("te.1.common", "te.0.common")) {
-        $lengthResult = Invoke-DockerCapture -Arguments @(
-            "exec", $ContainerId, "redis-cli", "--no-auth-warning", "-a", $Password,
-            "--raw", "XLEN", $stream
-        ) -AllowFailure
-        $groupResult = Invoke-DockerCapture -Arguments @(
-            "exec", $ContainerId, "redis-cli", "--no-auth-warning", "-a", $Password,
-            "--raw", "XINFO", "GROUPS", $stream
-        ) -AllowFailure
-        $tokens = @($groupResult.Lines)
-        $pendingIndex = [Array]::IndexOf($tokens, "pending")
-        $lagIndex = [Array]::IndexOf($tokens, "lag")
-        $consumersIndex = [Array]::IndexOf($tokens, "consumers")
-        $rows += [pscustomobject]@{
-            Stream = $stream
-            Length = if ($lengthResult.ExitCode -eq 0 -and $lengthResult.Lines.Count) { [long]$lengthResult.Lines[-1] } else { $null }
-            Pending = if ($pendingIndex -ge 0 -and $pendingIndex + 1 -lt $tokens.Count) { [long]$tokens[$pendingIndex + 1] } else { $null }
-            Lag = if ($lagIndex -ge 0 -and $lagIndex + 1 -lt $tokens.Count) { [long]$tokens[$lagIndex + 1] } else { $null }
-            Consumers = if ($consumersIndex -ge 0 -and $consumersIndex + 1 -lt $tokens.Count) { [int]$tokens[$consumersIndex + 1] } else { $null }
-            Available = $lengthResult.ExitCode -eq 0
-        }
-    }
-    return $rows
-}
-
 function Invoke-Diagnostics {
     $configuration = Get-EnvFileValues $ligEnvFile
-    $upstreamConfiguration = Get-EnvFileValues $upstreamEnvFile
     $apiBinding = Get-ConfigurationValue $configuration "SVR_HTTP_PORT" "127.0.0.1:42301"
     $apiPort = ($apiBinding -split ':')[-1]
     if ($apiPort -notmatch '^\d+$') {
@@ -529,19 +498,16 @@ function Invoke-Diagnostics {
     }
     $apiBase = "http://127.0.0.1:$apiPort"
     $uiBinding = Get-ConfigurationValue $configuration "SVR_WEB_HTTP_PORT" "127.0.0.1:42300"
-    $officialMcpBinding = Get-ConfigurationValue $configuration "SVR_MCP_PORT" "127.0.0.1:42303"
     $managementMcpBinding = Get-ConfigurationValue $configuration "RAGFLOW_MCP_LIG_PORT" "127.0.0.1:42306"
     $uiPort = ($uiBinding -split ':')[-1]
-    $officialMcpPort = ($officialMcpBinding -split ':')[-1]
     $managementMcpPort = ($managementMcpBinding -split ':')[-1]
-    foreach ($binding in @($uiPort, $officialMcpPort, $managementMcpPort)) {
+    foreach ($binding in @($uiPort, $managementMcpPort)) {
         if ($binding -notmatch '^\d+$') { throw "Configured service port must be numeric. Current value: $binding" }
     }
     $uiUrl = "http://127.0.0.1:$uiPort/"
-    $officialMcpUrl = "http://127.0.0.1:$officialMcpPort/mcp"
+    $officialMcpUrl = "$apiBase/api/v1/mcp"
     $managementMcpUrl = "http://127.0.0.1:$managementMcpPort/mcp"
     $apiReachable = $false
-    $serviceHealth = $null
     $dependencyHealth = $null
     $healthDetail = $null
     $apiError = $null
@@ -597,10 +563,7 @@ function Invoke-Diagnostics {
 
     $timingSamples = @()
     $recentErrors = @()
-    $ragflowContainer = $containerNames | Where-Object { $_ -match 'ragflow-worker-cpu' } | Select-Object -First 1
-    if (-not $ragflowContainer) {
-        $ragflowContainer = $containerNames | Where-Object { $_ -match 'ragflow-cpu' } | Select-Object -First 1
-    }
+    $ragflowContainer = $containerNames | Where-Object { $_ -match 'ragflow-cpu' } | Select-Object -First 1
     $ragflowHostname = $null
     $ragflowWorkerId = $null
     if ($ragflowContainer) {
@@ -622,54 +585,12 @@ function Invoke-Diagnostics {
         $logsResult = Invoke-DockerCapture -Arguments @("logs", "--tail", "2000", $ragflowContainer) -AllowFailure
         $logLines = $logsResult.Lines
         $timingSamples = @($logLines | Where-Object {
-            $_ -match '(Chunk doc|Indexing doc|\[Done\]).*elapsed\s*:\s*[0-9]'
+            $_ -match '(?i)(ingest|chunk|index|embed).*(elapsed|duration)'
         } | Select-Object -Last 20 | ForEach-Object { Protect-DiagnosticText $_ })
         $recentErrors = @($logLines | Where-Object {
             $_ -match '(?i)(\[ERROR\]|Traceback|exception:)'
         } | Select-Object -Last 20 | ForEach-Object { Protect-DiagnosticText $_ })
     }
-
-    $heartbeats = @()
-    if ($serviceHealth -and $serviceHealth.task_executor_heartbeats) {
-        $heartbeats = @($serviceHealth.task_executor_heartbeats.PSObject.Properties | ForEach-Object {
-            $samples = @($_.Value)
-            $latest = $samples | Select-Object -Last 1
-            if ($latest -is [string]) {
-                try { $latest = $latest | ConvertFrom-Json } catch { $latest = $null }
-            }
-            $currentTaskIds = [Collections.Generic.List[string]]::new()
-            if ($latest -and $latest.current) {
-                foreach ($taskId in $latest.current.PSObject.Properties.Name) {
-                    $currentTaskIds.Add([string]$taskId)
-                }
-            }
-            [pscustomobject]@{
-                Worker = $_.Name
-                CurrentContainer = [bool](
-                    ($ragflowWorkerId -and $_.Name -match "_$([regex]::Escape($ragflowWorkerId))_") -or
-                    ($ragflowHostname -and $_.Name -match [regex]::Escape($ragflowHostname)) -or
-                    $_.Name -match '^task_executor(?:_[a-z0-9-]+)*_lig-cpu-worker_'
-                )
-                SamplesInLast30Minutes = $samples.Count
-                LastSeen = if ($latest) { $latest.now } else { $null }
-                GroupPending = if ($latest) { $latest.pending } else { $null }
-                GroupLag = if ($latest) { $latest.lag } else { $null }
-                CurrentTaskIds = $currentTaskIds.ToArray()
-                Done = if ($latest) { $latest.done } else { $null }
-                Failed = if ($latest) { $latest.failed } else { $null }
-            }
-        })
-    }
-    $redisContainer = Get-ComposeServiceContainerId "redis"
-    $redisPassword = Get-ConfigurationValue $upstreamConfiguration "REDIS_PASSWORD"
-    $redisQueues = @(Get-RedisQueueDiagnostics $redisContainer $redisPassword)
-
-    $taskExecutorWorkers = [int](Get-ConfigurationValue $configuration "TASK_EXECUTOR_WORKERS" "3")
-    $taskSlotsPerWorker = [int](Get-ConfigurationValue $configuration "MAX_CONCURRENT_TASKS" "1")
-    $builderSlotsPerWorker = [int](Get-ConfigurationValue $configuration "MAX_CONCURRENT_CHUNK_BUILDERS" "1")
-    $directWorkersPerTask = [int](Get-ConfigurationValue $configuration "PADDLEOCR_DIRECT_WORKERS" "8")
-    $parserSlotsPerWorker = [Math]::Min($taskSlotsPerWorker, $builderSlotsPerWorker)
-    $effectiveDirectRequests = $taskExecutorWorkers * $parserSlotsPerWorker * $directWorkersPerTask
 
     $report = [pscustomobject]@{
         GeneratedAt = (Get-Date).ToString("o")
@@ -691,35 +612,18 @@ function Invoke-Diagnostics {
             ManagementMcp = $managementMcpProbe
         }
         Configuration = [pscustomobject]@{
-            ApiProxyScheme = Get-ConfigurationValue $configuration "API_PROXY_SCHEME" "python"
             DocumentEngine = Get-ConfigurationValue $configuration "DOC_ENGINE"
             Profiles = Get-ConfigurationValue $configuration "COMPOSE_PROFILES"
-            TaskExecutorWorkers = $taskExecutorWorkers
-            ParserSlotsPerWorker = $parserSlotsPerWorker
-            PaddleOcrDirectWorkersPerTask = $directWorkersPerTask
-            PaddleOcrEffectiveMaxDirectRequests = $effectiveDirectRequests
-            DocumentBulkSize = Get-ConfigurationValue $configuration "DOC_BULK_SIZE"
             EmbeddingBatchSize = Get-ConfigurationValue $configuration "EMBEDDING_BATCH_SIZE"
-            ThreadPoolWorkers = Get-ConfigurationValue $configuration "THREAD_POOL_MAX_WORKERS"
-            DoclingEnabled = Get-ConfigurationValue $configuration "USE_DOCLING"
             EmbeddingMode = if ($containerNames -contains "lig-ragflow-qwen3-embedding-1") { "optional Qwen3 TEI CPU service" } else { "configured in RAGFlow (external provider)" }
             KoreanOcr = if ($containerNames -contains "lig-ragflow-paddleocr-cpu-1") { "optional PP-OCRv5 CPU service (running)" } else { "optional PP-OCRv5 CPU service (stopped)" }
             StandaloneDeepDocEnabled = ((Get-ConfigurationValue $configuration "COMPOSE_PROFILES") -split ',' -contains 'deepdoc')
         }
         Services = $composeRows | Select-Object Name, Service, State, Health, Status, Ports
-        Health = if ($serviceHealth) { [pscustomobject]@{
-            DocumentEngine = $serviceHealth.doc_engine
-            Storage = $serviceHealth.storage
-            Database = $serviceHealth.database
-            Redis = $serviceHealth.redis
-        }} else { $null }
         OcrHealth = [pscustomobject]@{
             PaddleOcr = $ocrHealth
             PaddleOcrVl = $vlHealth
         }
-        TaskExecutorHeartbeats = $heartbeats
-        RedisQueues = $redisQueues
-        CurrentTaskExecutorHeartbeatCount = @($heartbeats | Where-Object { $_.CurrentContainer }).Count
         ContainerStats = $stats | Select-Object Name, CPUPerc, MemUsage, MemPerc, BlockIO, NetIO
         RecentStageTimings = $timingSamples
         RecentErrors = $recentErrors
@@ -747,10 +651,10 @@ function Wait-ContainerHealthy([string]$ContainerId, [int]$TimeoutSeconds = 180)
 
 function Invoke-RecoveryTest {
     $configuration = Get-EnvFileValues $ligEnvFile
-    $worker = Get-ComposeServiceContainerId "ragflow-worker-cpu"
+    $server = Get-ComposeServiceContainerId "ragflow-cpu"
     $infinity = Get-ComposeServiceContainerId "infinity"
     $migration = Get-ComposeServiceContainerId "ragflow-migrate"
-    foreach ($required in @($worker, $infinity, $migration)) {
+    foreach ($required in @($server, $infinity, $migration)) {
         if (-not $required) { throw "복구 시험에 필요한 컨테이너가 없습니다. 먼저 RAGFlow를 시작하십시오." }
     }
     $migrationResult = Invoke-DockerCapture -Arguments @(
@@ -760,9 +664,9 @@ function Invoke-RecoveryTest {
         throw "DB 마이그레이션 작업이 성공 상태가 아닙니다: $(($migrationResult.Lines -join ' ').Trim())"
     }
 
-    Write-Warning "격리 worker와 Infinity를 순서대로 재시작합니다. 실행 중 문서는 lease 기반으로 재개되지만 시험 중 처리가 잠시 멈춥니다."
-    Invoke-Docker @("restart", $worker)
-    Wait-ContainerHealthy $worker
+    Write-Warning "RAGFlow 서버와 Infinity를 순서대로 재시작합니다. 시험 중 문서 처리가 잠시 멈춥니다."
+    Invoke-Docker @("restart", $server)
+    Wait-ContainerHealthy $server
     Invoke-Docker @("restart", $infinity)
     Wait-ContainerHealthy $infinity
 
@@ -778,7 +682,7 @@ function Invoke-RecoveryTest {
         Start-Sleep -Seconds 3
     } while ((Get-Date) -lt $deadline)
     if (-not $available) { throw "재시작 후 API 의존성이 180초 안에 정상화되지 않았습니다." }
-    Write-Host "DB 마이그레이션, worker 재시작, Infinity 재시작, API 의존성 상태 시험을 통과했습니다."
+    Write-Host "DB 마이그레이션, 서버 재시작, Infinity 재시작, API 의존성 상태 시험을 통과했습니다."
 }
 
 switch ($Action) {
@@ -790,7 +694,7 @@ switch ($Action) {
     }
     "pull" {
         Assert-FreeSpace
-        Invoke-Compose @("pull", "infinity", "mysql", "minio", "redis")
+        Invoke-Compose @("pull", "infinity", "mysql", "minio", "kvrocks", "nats")
     }
     "ragflow-build" {
         Assert-FreeSpace

@@ -7,13 +7,13 @@ $ErrorActionPreference='Stop'
 $destinationPath=[IO.Path]::GetFullPath($Destination)
 if(Test-Path -LiteralPath $destinationPath){if(@(Get-ChildItem -LiteralPath $destinationPath -Force).Count){throw '비어 있는 새 출력 폴더를 지정하십시오. 기존 배포/개인키는 덮어쓰지 않습니다.'}}
 else{$null=[IO.Directory]::CreateDirectory($destinationPath)}
-[string[]]$images=@('lig/ocr-client:v0.27.2-2')
+[string[]]$images=@('lig/ocr-client:v1.1.0-lig.1')
 if($Engine -eq 'paddleocr-vl'){$images+=@('lig/paddleocr-vl-vlm:1.6-2','lig/paddleocr-vl-pipeline-cpu:1.6-1')}
 foreach($image in $images){& docker image inspect $image --format '{{.Id}}';if($LASTEXITCODE -ne 0){throw "이미지를 먼저 준비하십시오: $image"}}
-foreach($name in @('Install.ps1','Register.ps1','Start.ps1','Stop.ps1','Import.ps1','compose.yml','README.ko.md')){
+foreach($name in @('Install.ps1','Start.ps1','Stop.ps1','Import.ps1','compose.yml','README.ko.md')){
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $destinationPath $name)
 }
-# 공개 접속 도구만 포함합니다. state/.env/인증서/개인키/토큰은 복사하지 않습니다.
+# 공개 접속 도구만 포함합니다. state/.env/API 키는 복사하지 않습니다.
 $access=Join-Path (Split-Path -Parent $PSScriptRoot) 'LIG-Deployment\Client-Access'
 $null=[IO.Directory]::CreateDirectory((Join-Path $destinationPath 'Client-Access'))
 foreach($name in @('Install-RagflowCertificate.ps1','Set-RagflowHosts.ps1')){Copy-Item -LiteralPath (Join-Path $access $name) -Destination (Join-Path $destinationPath "Client-Access\$name")}

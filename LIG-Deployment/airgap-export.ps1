@@ -103,9 +103,7 @@ $bundleFiles = @(
     @{ Source = (Join-Path $deploymentDirectory "CLIENT-OCR-VALIDATION-20261017.ko.md"); Target = "CLIENT-OCR-VALIDATION-20261017.ko.md" },
     @{ Source = (Join-Path $deploymentDirectory "CLIENT-OCR-COMPANY-POLICY-20261018.ko.md"); Target = "CLIENT-OCR-COMPANY-POLICY-20261018.ko.md" },
     @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\README.ko.md"); Target = "LIG-OCR-Client\README.ko.md" },
-    @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\certificates.py"); Target = "LIG-OCR-Client\certificates.py" },
     @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\Install.ps1"); Target = "LIG-OCR-Client\Install.ps1" },
-    @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\Register.ps1"); Target = "LIG-OCR-Client\Register.ps1" },
     @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\Stop.ps1"); Target = "LIG-OCR-Client\Stop.ps1" },
     @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\Start.ps1"); Target = "LIG-OCR-Client\Start.ps1" },
     @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\compose.yml"); Target = "LIG-OCR-Client\compose.yml" },
@@ -117,7 +115,6 @@ $bundleFiles = @(
     @{ Source = (Join-Path $deploymentDirectory "paddleocr-import.ps1"); Target = "LIG-Deployment\paddleocr-import.ps1" },
     @{ Source = (Join-Path $deploymentDirectory "paddleocr-vl-import.ps1"); Target = "LIG-Deployment\paddleocr-vl-import.ps1" },
     @{ Source = (Join-Path $deploymentDirectory "lig-ragflow.ps1"); Target = "LIG-Deployment\lig-ragflow.ps1" },
-    @{ Source = (Join-Path $deploymentDirectory "rotate-document-password-key.ps1"); Target = "LIG-Deployment\rotate-document-password-key.ps1" },
     @{ Source = (Join-Path $deploymentDirectory "backup-ragflow.ps1"); Target = "LIG-Deployment\backup-ragflow.ps1" },
     @{ Source = (Join-Path $deploymentDirectory "restore-ragflow.ps1"); Target = "LIG-Deployment\restore-ragflow.ps1" },
     @{ Source = (Join-Path $deploymentDirectory "docker-compose.lig.yml"); Target = "LIG-Deployment\docker-compose.lig.yml" },
@@ -129,7 +126,11 @@ $bundleFiles = @(
     @{ Source = (Join-Path $upstreamDockerDirectory "docker-compose-base.yml"); Target = "RAGFlow\docker\docker-compose-base.yml" },
     @{ Source = (Join-Path $upstreamDockerDirectory "service_conf.yaml.template"); Target = "RAGFlow\docker\service_conf.yaml.template" },
     @{ Source = (Join-Path $upstreamDockerDirectory "infinity_conf.toml"); Target = "RAGFlow\docker\infinity_conf.toml" },
-    @{ Source = (Join-Path $upstreamDockerDirectory "init.sql"); Target = "RAGFlow\docker\init.sql" }
+    @{ Source = (Join-Path $upstreamDockerDirectory "init.sql"); Target = "RAGFlow\docker\init.sql" },
+    @{ Source = (Join-Path $upstreamDockerDirectory "entrypoint.sh"); Target = "RAGFlow\docker\entrypoint.sh" },
+    @{ Source = (Join-Path $upstreamDockerDirectory "kvrocks-entrypoint.sh"); Target = "RAGFlow\docker\kvrocks-entrypoint.sh" },
+    @{ Source = (Join-Path $upstreamDockerDirectory "nginx\ragflow.conf"); Target = "RAGFlow\docker\nginx\ragflow.conf" },
+    @{ Source = (Join-Path $deploymentDirectory "nginx\ragflow.https.conf"); Target = "LIG-Deployment\nginx\ragflow.https.conf" }
 )
 foreach ($bundleFile in $bundleFiles) {
     if (-not (Test-Path -LiteralPath $bundleFile.Source -PathType Leaf)) {
@@ -167,10 +168,11 @@ if ($Company) {
 $images = @(
     "lig/ragflow:v1.1.0-lig.1",
     "lig/ragflow-mcp:v1.1.0-lig.1",
-    "infiniflow/infinity:v0.7.3-x64-v3",
+    "infiniflow/infinity:v0.7.5-x64-v3",
     "mysql:8.0.40",
-    "pgsty/minio:RELEASE.2026-03-25T00-00-00Z",
-    "valkey/valkey:8"
+    "pgsty/silo:RELEASE.2026-08-06T00-00-00Z",
+    "apache/kvrocks:2.16.0",
+    "nats:2.14.2"
 )
 foreach ($image in $images) {
     $inspect = Invoke-DockerCapture -Arguments @("image", "inspect", "--format", "{{.Id}}", $image) -AllowFailure

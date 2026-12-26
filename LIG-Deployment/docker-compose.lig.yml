@@ -5,20 +5,17 @@ x-lig-logging: &lig-logging
     max-file: "3"
 
 services:
+  # 공식 v1.1.0 Go 서버(ragflow_server)를 그대로 사용합니다. 기본 실행은
+  # admin·API·ingestor·syncer·chatter를 한 프로세스로 띄우고 nginx를 함께 시작합니다.
+  # DB 버전이 코드보다 새로우면 서버가 시작을 거부하므로, 선행 --migrate 단계가
+  # 성공한 뒤에만 서버를 시작합니다.
   ragflow-migrate:
     image: ${RAGFLOW_IMAGE:?Set RAGFLOW_IMAGE in LIG-Deployment/.env.lig}
-    entrypoint: ["/ragflow/.venv/bin/python", "-m", "lig_runtime.container_entrypoint"]
     env_file:
       - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
       - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
       - ${LIG_OPERATOR_ENV_FILE:?Set LIG_OPERATOR_ENV_FILE}
-    environment:
-      LIG_LEGACY_MCP_API_KEY: ${RAGFLOW_MCP_API_KEY:-}
-    volumes:
-      - ./service_conf.yaml.template:/ragflow/conf/service_conf.yaml.template:ro
-    command:
-      - --migrate-only
-      - --init-model-provider-tables
+    command: ["--migrate"]
     depends_on:
       mysql:
         condition: service_healthy
@@ -29,7 +26,6 @@ services:
 
   ragflow-cpu:
     image: ${RAGFLOW_IMAGE:?Set RAGFLOW_IMAGE in LIG-Deployment/.env.lig}
-    entrypoint: ["/ragflow/.venv/bin/python", "-m", "lig_runtime.container_entrypoint"]
     env_file:
       - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
       - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
@@ -41,94 +37,35 @@ services:
       PADDLEOCR_BASE_URL: http://paddleocr:8080
       PADDLEOCR_ACCESS_TOKEN: ${PADDLEOCR_INTERNAL_TOKEN:?Set PADDLEOCR_INTERNAL_TOKEN in LIG-Deployment/.env.secret}
       PADDLEOCR_ALGORITHM: PP-OCRv5
-      PADDLEOCR_VL_BASE_URL: http://paddleocr-vl:8080
-      PADDLEOCR_VL_ACCESS_TOKEN: ${PADDLEOCR_VL_INTERNAL_TOKEN:?Set PADDLEOCR_VL_INTERNAL_TOKEN in LIG-Deployment/.env.secret}
-      TASK_EXECUTOR_WORKERS: ${TASK_EXECUTOR_WORKERS:-3}
     volumes: !override
       - ${LIG_LOG_DIRECTORY:?Set LIG_LOG_DIRECTORY}:/ragflow/logs
       - ${LIG_TLS_DIRECTORY:?Set LIG_TLS_DIRECTORY}:/ragflow/tls:ro
+      - ${LIG_NGINX_CONF:?Set LIG_NGINX_CONF}:/etc/nginx/conf.d/ragflow.conf:ro
       - ./service_conf.yaml.template:/ragflow/conf/service_conf.yaml.template:ro
+      - ./entrypoint.sh:/ragflow/entrypoint.sh:ro
     logging: *lig-logging
     networks:
       ragflow:
         aliases:
           - ragflow-runtime
-    command:
-      - --enable-adminserver
-      - --skip-database-initialization
-      - --enable-mcpserver
-      - --mcp-host=0.0.0.0
-      - --mcp-port=9382
-      - --mcp-base-url=http://127.0.0.1:9380
-      - --mcp-script-path=/ragflow/mcp/server/server.py
-      - --mcp-mode=host
-      - --disable-taskexecutor
-      - --workers=${TASK_EXECUTOR_WORKERS:-3}
     depends_on:
       ragflow-migrate:
         condition: service_completed_successfully
-    healthcheck:
-      test: ["CMD", "/ragflow/.venv/bin/python", "-m", "lig_runtime.service_health"]
-      interval: 15s
-      timeout: 12s
-      start_period: 60s
-      retries: 10
-
-  ragflow-worker-cpu:
-    profiles:
-      - cpu
-    image: ${RAGFLOW_IMAGE:?Set RAGFLOW_IMAGE in LIG-Deployment/.env.lig}
-    entrypoint: ["/ragflow/.venv/bin/python", "-m", "lig_runtime.container_entrypoint"]
-    env_file:
-      - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
-      - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
-      - ${LIG_OPERATOR_ENV_FILE:?Set LIG_OPERATOR_ENV_FILE}
-    environment:
-      LIG_DOCUMENT_PASSWORD_KEY: ${LIG_DOCUMENT_PASSWORD_KEY:?Set LIG_DOCUMENT_PASSWORD_KEY in LIG-Deployment/.env.secret}
-      LIG_DOCUMENT_PASSWORD_KEY_ID: ${LIG_DOCUMENT_PASSWORD_KEY_ID:-primary}
-      LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS: ${LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS:-}
-      PADDLEOCR_BASE_URL: http://paddleocr:8080
-      PADDLEOCR_ACCESS_TOKEN: ${PADDLEOCR_INTERNAL_TOKEN:?Set PADDLEOCR_INTERNAL_TOKEN in LIG-Deployment/.env.secret}
-      PADDLEOCR_ALGORITHM: PP-OCRv5
-      PADDLEOCR_VL_BASE_URL: http://paddleocr-vl:8080
-      PADDLEOCR_VL_ACCESS_TOKEN: ${PADDLEOCR_VL_INTERNAL_TOKEN:?Set PADDLEOCR_VL_INTERNAL_TOKEN in LIG-Deployment/.env.secret}
-      TASK_EXECUTOR_WORKERS: ${TASK_EXECUTOR_WORKERS:-3}
-      MAX_CONCURRENT_TASKS: ${MAX_CONCURRENT_TASKS:-1}
-      MAX_CONCURRENT_CHUNK_BUILDERS: ${MAX_CONCURRENT_CHUNK_BUILDERS:-1}
-      TASK_LEASE_SECONDS: ${TASK_LEASE_SECONDS:-180}
-      TASK_MAX_CRASH_RETRIES: ${TASK_MAX_CRASH_RETRIES:-0}
-      TASK_CANCEL_GRACE_SECONDS: ${TASK_CANCEL_GRACE_SECONDS:-5}
-      TASK_CANCEL_POLL_SECONDS: ${TASK_CANCEL_POLL_SECONDS:-1}
-      TASK_PENDING_CLAIM_IDLE_SECONDS: ${TASK_PENDING_CLAIM_IDLE_SECONDS:-300}
-    volumes:
-      - ${LIG_LOG_DIRECTORY:?Set LIG_LOG_DIRECTORY}:/ragflow/logs
-    networks:
-      - ragflow
-    command:
-      - --disable-webserver
-      - --disable-datasync
-      - --skip-database-initialization
-      - --workers=${TASK_EXECUTOR_WORKERS:-3}
-      - --host-id=lig-cpu-worker
-    depends_on:
-      ragflow-migrate:
-        condition: service_completed_successfully
-      mysql:
-        condition: service_healthy
-      redis:
+      kvrocks:
         condition: service_healthy
       minio:
         condition: service_healthy
+      nats:
+        condition: service_healthy
       infinity:
         condition: service_healthy
-    restart: unless-stopped
+        required: false
     healthcheck:
-      test: ["CMD", "/ragflow/.venv/bin/python", "-m", "lig_runtime.worker_health"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9380/api/v1/system/healthz"]
       interval: 15s
-      timeout: 5s
-      start_period: 90s
+      timeout: 12s
+      start_period: 120s
       retries: 10
-    logging: *lig-logging
 
   paddleocr-cpu:
     profiles:
@@ -283,30 +220,21 @@ services:
     logging: *lig-logging
 
   minio:
-    image: pgsty/minio:RELEASE.2026-03-25T00-00-00Z
     env_file:
       - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
       - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
       - ${LIG_OPERATOR_ENV_FILE:?Set LIG_OPERATOR_ENV_FILE}
     logging: *lig-logging
 
-  redis:
+  kvrocks:
     env_file:
       - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
       - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
       - ${LIG_OPERATOR_ENV_FILE:?Set LIG_OPERATOR_ENV_FILE}
-    # Redis는 캐시가 아니라 문서 작업 큐로 사용됩니다. allkeys-lru를 쓰면
-    # 메모리 부족 시 대기 작업이 삭제되고 문서 진행이 멈출 수 있으므로
-    # noeviction을 사용합니다. 기본 maxmemory=0은 상한 없음이며, 운영자가
-    # REDIS_MAXMEMORY를 명시한 경우에만 그 용량을 적용합니다.
-    command:
-      - redis-server
-      - --requirepass
-      - ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
-      - --maxmemory
-      - ${REDIS_MAXMEMORY:-0}
-      - --maxmemory-policy
-      - noeviction
+    # 문서 작업 큐 상태를 보관하므로 호스트 메모리 정책으로만 관리합니다.
+    logging: *lig-logging
+
+  nats:
     logging: *lig-logging
 
   qwen3-embedding-tei:
@@ -327,8 +255,8 @@ services:
       # 8은 11.36초, 16은 96.95초였으므로 이 값은 유지하십시오.
       - --max-concurrent-requests
       - "8"
-      # .env.lig의 MAX_CONCURRENT_EMBEDDERS와 맞추십시오. TEI는 이 개수만큼
-      # 요청이 모이기를 기다렸다가 처리하므로, 더 적게 보내면 매번 대기합니다.
+      # 서버가 동시에 보내는 임베딩 요청 수(RAGFlow 임베더 설정)와 맞추십시오.
+      # TEI는 이 개수만큼 요청이 모이기를 기다렸다가 처리하므로, 더 적게 보내면 매번 대기합니다.
       - --max-batch-requests
       - "4"
       # 이 값을 키워도 처리량은 늘지 않고 시작 메모리만 커집니다. 12 CPU,

@@ -13,10 +13,11 @@ if (-not $Registry -or $Registry -match '\s') { throw "올바른 Registry 주소
 $images = @(
     "lig/ragflow:v1.1.0-lig.1",
     "lig/ragflow-mcp:v1.1.0-lig.1",
-    "infiniflow/infinity:v0.7.3-x64-v3",
+    "infiniflow/infinity:v0.7.5-x64-v3",
     "mysql:8.0.40",
-    "pgsty/minio:RELEASE.2026-03-25T00-00-00Z",
-    "valkey/valkey:8"
+    "pgsty/silo:RELEASE.2026-08-06T00-00-00Z",
+    "apache/kvrocks:2.16.0",
+    "nats:2.14.2"
 )
 if ($IncludeEmbedding) { $images += @("lig/qwen3-embedding-tei:0.6b-1", "lig/qwen3-embedding-adapter:0.6b-1") }
 if ($IncludePaddleOcr) { $images += "lig/paddleocr-ko:v1.1.0-lig.1" }

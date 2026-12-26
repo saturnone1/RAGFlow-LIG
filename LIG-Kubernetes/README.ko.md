@@ -4,13 +4,12 @@
 
 ## 배치 구조
 
-- RAGFlow API: 단일 Deployment. initContainer가 MySQL·Redis·MinIO·Infinity를 기다린 뒤 스키마 마이그레이션을 실행합니다.
-- RAGFlow Worker: 별도 Deployment. Pod 이름을 consumer ID로 사용하므로 `replicas`를 늘려도 Redis consumer가 충돌하지 않습니다.
-- MySQL, Redis, MinIO, Infinity: 각각 단일 StatefulSet과 보존 PVC를 사용합니다.
+- RAGFlow 서버: 단일 Deployment(공식 `entrypoint.sh`, Go `ragflow_server` standalone). initContainer가 MySQL·Kvrocks·NATS·MinIO·Infinity를 기다린 뒤 `ragflow_server --migrate`를 실행하고, DB 버전이 맞지 않으면 서버가 시작을 거부합니다. 상태 확인은 `/api/v1/system/healthz`입니다.
+- MySQL, Kvrocks, NATS, MinIO, Infinity: 각각 단일 StatefulSet과 보존 PVC를 사용합니다.
 - 관리 MCP: 별도 Deployment와 Service이며 클라이언트의 개인 RAGFlow API 키를 Bearer로 받습니다.
 - 일반 PaddleOCR, Qwen3 임베딩, PaddleOCR-VL: 기본 비활성화이며 values에서 필요한 항목만 켭니다.
 
-일반 PaddleOCR와 PaddleOCR-VL gateway는 Job 상태를 프로세스 메모리에 보관하므로 replica를 1개로 고정했습니다. 처리량은 RAGFlow Worker 수로 늘리되 OCR Pod 자체를 수평 확장하지 마십시오.
+일반 PaddleOCR와 PaddleOCR-VL gateway는 Job 상태를 프로세스 메모리에 보관하므로 replica를 1개로 고정했습니다. OCR Pod 자체를 수평 확장하지 마십시오.
 
 ## 사전 준비
 
@@ -79,8 +78,8 @@ GPU는 Kubernetes extended resource 특성상 `resources.limits` 아래의 `nvid
 - 전용 namespace에 한 release만 설치하십시오. PaddleOCR 오프라인 pipeline이 `paddleocr-vlm-server` DNS를 사용합니다.
 - API replica 기본값 1은 동시 사용자 수를 1명으로 제한한다는 뜻이 아닙니다. API 프로세스 내부 worker가 동시 요청을 처리합니다.
 - 웹 Service와 API·관리·공식 MCP용 내부 ClusterIP Service를 분리했습니다. 웹 Service를 LoadBalancer로 바꾸더라도 9380~9382 포트는 외부에 함께 노출되지 않습니다.
-- Worker 확장은 `ragflow.worker.replicas`를 조정합니다. Pod당 parser 수는 `executorsPerPod`이며 두 값을 곱한 수가 전체 동시 문서 task 수입니다.
-- Redis는 큐이므로 `noeviction`, `maxmemory=0`을 유지합니다.
+- RAGFlow 서버는 단일 replica입니다. 동시 문서 처리 수는 `RAGFLOW_INGESTOR_CONCURRENT_WORKERS`로 조정합니다.
+- NATS JetStream은 PVC에 메시지를 보존하므로 Pod 재시작으로 큐가 유실되지 않습니다.
 - Infinity는 단일 writer StatefulSet으로 유지하고 종료 유예시간 60초를 줄이지 마십시오.
 - PVC에는 Helm 삭제 보존 정책을 적용했습니다. Chart 삭제 후 데이터까지 지우려면 PVC를 별도로 명시해 삭제해야 합니다.
 - 일반 OCR/VL의 진행 중 Job은 해당 Pod가 재시작되면 유실됩니다. RAGFlow의 작업 lease와 stale claim이 재처리하지만, OCR Pod 업데이트는 작업이 없을 때 수행하십시오.
@@ -107,5 +106,5 @@ Docker 볼륨 백업을 Kubernetes PVC에 복원하는 작업은 실제 StorageC
 - 신규 설치인지 기존 Docker 데이터 승계인지
 - 백업 파일을 올릴 임시 PVC 또는 사내 오브젝트 저장소
 - StatefulSet 정지와 PVC 단독 마운트 절차
-- 기존 MySQL·Redis·MinIO 비밀번호와 `LIG_DOCUMENT_PASSWORD_KEY` 승계
+- 기존 MySQL·Kvrocks·MinIO 비밀번호와 `LIG_DOCUMENT_PASSWORD_KEY` 승계
 - 복원 후 Infinity 인덱스와 문서 개수 대조

@@ -8,22 +8,22 @@
 - 실행 장치: 로컬 기본 CPU, DeepDOC GPU 이미지는 제공하지 않으며 NVIDIA GPU는 선택형 PaddleOCR-VL VLM에만 사용
 - GPU 런타임: 선택형 PaddleOCR-VL VLM만
 - 한국어 OCR: `korean_PP-OCRv5_mobile_rec` 모델을 포함한 CPU PaddleOCR 서비스 선택 실행
-- 내부 서비스: RAGFlow, 한국어 PaddleOCR, LIG 관리 MCP, Infinity, MySQL, MinIO, Valkey
+- 내부 서비스: RAGFlow, 한국어 PaddleOCR, LIG 관리 MCP, Infinity, MySQL, MinIO, Kvrocks, NATS
 - 온라인 임베딩 선택지: NVIDIA 공개 API의 `nvidia/llama-nemotron-embed-vl-1b-v2`
 - 선택 설치 임베딩: TEI CPU 기반 `Qwen/Qwen3-Embedding-0.6B`(1024차원, 모델과 런타임을 별도 에어갭 아카이브에 포함)
 - 제외: Kibana, Sandbox, 별도 Docling 서비스
-- 네트워크: 웹 UI·REST API·공식 MCP·LIG 관리 MCP만 `0.0.0.0`에 공개하고 DB·Redis·MinIO·Infinity·OCR 상태 포트는 `127.0.0.1` 유지
+- 네트워크: 웹 UI·REST API·공식 MCP·LIG 관리 MCP만 `0.0.0.0`에 공개하고 DB·Kvrocks·NATS·MinIO·Infinity·OCR 상태 포트는 `127.0.0.1` 유지
 - 포트 블록: 다른 로컬 MCP 서버와 분리한 `42300`~`42318`
 - 웹 UI: `http://127.0.0.1:42300`
 - REST API: `http://127.0.0.1:42301`
-- 공식 MCP: `http://127.0.0.1:42303/mcp`
+- 공식 MCP: `http://127.0.0.1:42301/api/v1/mcp` (REST API 포트의 경로)
 - LIG 관리 MCP: `http://127.0.0.1:42306/mcp`
 - 한국어 PaddleOCR 상태: `http://127.0.0.1:42316/health`
 - 선택형 Qwen3 임베딩 상태: `http://127.0.0.1:42317/health`
 - 선택형 PaddleOCR-VL 상태: `http://127.0.0.1:42318/health`
 - 로그: 컨테이너마다 최대 20 MiB 파일 3개
-- 동시 처리: 기본 task executor 3개와 worker당 task/parser 슬롯 1개. 작업은 거부하지 않고 대기시키며, 실제 메모리·VRAM 사용량에 따라 운영자가 worker 수를 조정
-- 취소·장애 복구: 협력 가능한 파서는 즉시 중단하고, 네이티브/외부 파서가 취소를 무시하면 격리된 task executor 프로세스만 5초 후 재기동합니다. 컨테이너 교체로 이전 consumer에 남은 Redis pending 메시지는 5분 유휴 후 현재 worker가 자동 인계하며, 갱신형 task lease로 중복 실행을 막습니다.
+- 동시 처리: 공식 Go 서버가 한 프로세스에서 ingestor까지 실행합니다. 작업 동시 수는 `RAGFLOW_INGESTOR_CONCURRENT_WORKERS`(기본 1)와 `RAGFLOW_DEEPDOC_INFERENCE_CONCURRENCY`로 `.env.operator`에서 조정하며, 실제 메모리·VRAM 사용량에 맞추십시오.
+- 작업 큐: NATS JetStream(`nats`)과 Kvrocks(`kvrocks`)가 큐와 캐시 상태를 named volume(`nats_data`, `kvrocks_data`)에 보관하며 백업·복원 대상입니다.
 - 자원: Compose에서 컨테이너별 CPU·시스템 RAM 상한을 두지 않으며, upstream Infinity의 RAM 상한도 LIG 오버레이에서 해제. Docker Engine 또는 서버 운영 정책의 전체 자원 범위를 사용
 
 전체 호스트 포트 배치는 다음과 같습니다. 컨테이너 내부 기본 포트는 바꾸지 않고 Windows 호스트에 공개되는 포트만 정렬했습니다.
@@ -33,23 +33,22 @@
 | `42300` | LIG 웹 UI |
 | `42301` | RAGFlow REST API |
 | `42302` | RAGFlow Admin API |
-| `42303` | RAGFlow 공식 MCP |
-| `42304` | Go Admin |
-| `42305` | Go HTTP |
 | `42306` | LIG 관리 MCP |
 | `42307` | LIG 웹 HTTPS |
 | `42308` | MySQL |
 | `42309` | MinIO API |
 | `42310` | MinIO Console |
-| `42311` | Valkey/Redis |
+| `42311` | Kvrocks |
 | `42312` | Infinity Thrift |
 | `42313` | Infinity HTTP |
 | `42314` | Infinity PostgreSQL 호환 포트 |
+| `42315` | NATS |
+| `42319` | NATS 모니터링 |
 | `42316` | 한국어 PaddleOCR API |
 | `42317` | 선택형 Qwen3 임베딩 API |
 | `42318` | 선택형 PaddleOCR-VL 호환 API |
 
-`LIG-Deployment/.env.lig`는 upstream 기본값을 덮어쓰고, `LIG-Deployment/docker-compose.lig.yml`은 로그 크기 상한과 LIG 서비스 구성을 추가합니다. 문서 암호 처리와 OCR/청킹 보강이 적용된 경로를 기본 사용하도록 `API_PROXY_SCHEME=python`을 설정합니다. upstream의 Go/Hybrid 모드를 명시적으로 선택하는 기능은 막지 않지만, 그 경로에서는 LIG 문서 암호와 OCR 보강 전체가 적용되지 않습니다. 컨테이너별 CPU·시스템 RAM 상한은 두지 않습니다. 로그 회전 상한은 디스크 고갈 방지 설정이므로 유지합니다. 공식 소스와 Compose는 `RAGFlow/` 아래에 원본 그대로 유지되며, 데이터는 named volume에 저장되므로 컨테이너를 다시 만들어도 유지됩니다.
+`RAGFlow/docker/.env`는 공식 v1.1.0 파일 그대로이며 Compose가 컨테이너 환경으로도 읽습니다. `LIG-Deployment/.env.lig`는 이를 덮어쓰고, `LIG-Deployment/docker-compose.lig.yml`은 로그 크기 상한과 LIG 서비스 구성을 추가합니다. 서버는 공식 v1.1.0 Go 바이너리(`ragflow_server`)이며 `ragflow-migrate`가 `--migrate`로 DB를 먼저 올린 뒤 `ragflow-cpu`가 admin·API·ingestor를 한 프로세스로 시작합니다(DB 버전이 코드보다 새로우면 서버가 시작을 거부합니다). 컨테이너별 CPU·시스템 RAM 상한은 두지 않습니다. 로그 회전 상한은 디스크 고갈 방지 설정이므로 유지합니다. 공식 소스와 Compose는 `RAGFlow/` 아래에 원본 그대로 유지되며, 데이터는 named volume에 저장되므로 컨테이너를 다시 만들어도 유지됩니다. `.env.operator`의 `LIG_HTTPS_ENABLED=true`이면 `LIG-Deployment/tls/tls.crt`·`tls.key`를 쓰는 `nginx/ragflow.https.conf`가 마운트됩니다.
 
 ## 실행
 
@@ -67,7 +66,7 @@ Copy-Item .env.secret.example .env.secret
 
 `config`는 문서 암호 키와 OCR 내부 통신 토큰만 생성합니다. MCP 인증 정보는 서버에 만들지 않으며 각 클라이언트가 개인 RAGFlow API 키를 Bearer로 전달합니다. `verify-cpu-images.ps1`은 별도 테스트 패키지를 설치하지 않고 빌드된 이미지 안에서 암호 PDF의 실제 본문 보존, 일반 문서의 잔존 암호 제거, 청킹 방식 변경 시 봉인 암호 승계, OCR/청킹 런타임 패치 포함, 한국어 PP-OCRv5 모델 메타데이터와 대형 페이지 축소 계산, MCP .NET 런타임을 검사합니다.
 
-서버 이미지 `lig/ragflow:v1.1.0-lig.1`은 `RAGFlow/Dockerfile`로 `lig-ragflow.ps1 ragflow-build`가 만듭니다(인터넷 연결 PC, `infiniflow/ragflow_deps` 필요). 이 PC에서는 아직 만들지 않았으므로 이미지가 없으면 `start`가 이 절차를 안내하며 중단합니다. 이전 v0.27.2 UI/GPU 이미지는 지원하지 않습니다. 이 Compose의 서버 서비스 진입점·상태 확인은 아직 Python 런타임(`lig_runtime`) 기준이고 `RAGFlow/docker/.env`도 v1.1.0 소스에는 없으므로, v1.1.0 이미지로 실제 기동하려면 서버 서비스 정의를 Go 서버(`entrypoint.sh`, `ragflow_server`) 기준으로 먼저 바꿔야 합니다. 이번 변경은 이미지 이름·태그·빌드 경로·GPU 제거까지만 다룹니다.
+서버 이미지 `lig/ragflow:v1.1.0-lig.1`은 `RAGFlow/Dockerfile`로 `lig-ragflow.ps1 ragflow-build`가 만듭니다(인터넷 연결 PC, `infiniflow/ragflow_deps` 필요). 이 PC에서는 아직 만들지 않았으므로 이미지가 없으면 `start`가 이 절차를 안내하며 중단합니다. 이전 v0.27.2 UI/GPU 이미지는 지원하지 않습니다. 서버 서비스는 공식 `entrypoint.sh`와 Go `ragflow_server`를 그대로 사용하며, 시작 전에 `ragflow-migrate`(`--migrate`)가 한 번 실행됩니다. `RAGFlow/docker/.env`는 v1.1.0 공식 기본값 사본입니다.
 
 RAGFlow UI에서 **설정 → 모델 공급자 → NVIDIA**를 열어 다음 임베딩 모델을 등록하고 기본 Embedding 모델로 지정합니다.
 
@@ -97,15 +96,15 @@ RAGFlow에는 공급자 `HuggingFace`, 모델명 `Qwen/Qwen3-Embedding-0.6B`, Ba
 .\lig-ragflow.ps1 logs
 ```
 
-`diagnostics`는 비밀값을 출력하지 않고 UI·API·두 MCP의 정확한 주소와 MCP initialize 결과, Compose 서비스 상태, 의존성 health, Redis stream의 길이·pending·lag·consumer 수, task executor heartbeat, 컨테이너 CPU·메모리·I/O 스냅숏, 최근 문서 처리 소요시간과 오류를 JSON으로 출력합니다. heartbeat의 `GroupPending`은 consumer group 전체의 미승인 작업 수이고 `GroupLag`는 아직 어느 worker에도 전달되지 않은 작업 수입니다. 최근 30분 이내 종료된 컨테이너도 남을 수 있으므로 `CurrentContainer=true`와 `CurrentTaskExecutorHeartbeatCount`를 현재 worker 수 기준으로 사용합니다. 장애나 장시간 처리 분석 시 결과를 파일로 보관할 수 있습니다.
+`diagnostics`는 비밀값을 출력하지 않고 UI·API·두 MCP의 정확한 주소와 MCP initialize 결과, Compose 서비스 상태, `/api/v1/system/healthz` 의존성 health, 컨테이너 CPU·메모리·I/O 스냅숏, 최근 문서 처리 소요시간과 오류를 JSON으로 출력합니다. 장애나 장시간 처리 분석 시 결과를 파일로 보관할 수 있습니다.
 
-시작할 때 `ragflow-migrate`가 DB 초기화와 모델 공급자 마이그레이션을 한 번만 수행하고 성공한 뒤 API와 worker가 시작됩니다. 각 컨테이너가 동시에 스키마를 변경하지 않습니다. `recovery-test`는 운영자가 명시적으로 실행할 때만 worker와 Infinity를 순서대로 재시작하고 migration 종료 코드와 API 의존성 상태를 확인하므로 실행 중 처리가 잠시 멈춥니다.
+시작할 때 `ragflow-migrate`가 공식 `ragflow_server --migrate`로 DB 마이그레이션(LIG의 `api_key` TEXT 확장 검사 포함)을 한 번만 수행하고 성공한 뒤 서버가 시작됩니다. 각 컨테이너가 동시에 스키마를 변경하지 않습니다. `recovery-test`는 운영자가 명시적으로 실행할 때만 서버와 Infinity를 순서대로 재시작하고 migration 종료 코드와 API 의존성 상태를 확인하므로 실행 중 처리가 잠시 멈춥니다.
 
 ```powershell
 .\lig-ragflow.ps1 diagnostics > diagnostics.json
 ```
 
-일관된 named volume 백업과 무결성 검증 복원은 다음 스크립트를 사용합니다. 백업은 서비스를 잠시 정지한 뒤 MySQL·MinIO·Infinity·Redis를 같은 시점으로 보관하고, 기존에 실행 중이던 선택 서비스도 다시 시작합니다. 백업에는 `.env.secret`이 포함될 수 있으므로 암호화 저장소에 보관합니다.
+일관된 named volume 백업과 무결성 검증 복원은 다음 스크립트를 사용합니다. 백업은 서비스를 잠시 정지한 뒤 MySQL·MinIO·Infinity·Kvrocks·NATS를 같은 시점으로 보관하고, 기존에 실행 중이던 선택 서비스도 다시 시작합니다. 백업에는 `.env.secret`이 포함될 수 있으므로 암호화 저장소에 보관합니다. 볼륨 아카이브는 서버 이미지의 `tar`로 만들며 매니페스트 형식 버전은 2입니다(이전 형식의 백업은 복원할 수 없습니다).
 
 ```powershell
 .\backup-ragflow.ps1
@@ -119,15 +118,15 @@ RAGFlow에는 공급자 `HuggingFace`, 모델명 `Qwen/Qwen3-Embedding-0.6B`, Ba
 기본 문서 등록 경로는 다음과 같습니다.
 
 ```text
-업로드 → Redis 작업 큐 → RAGFlow task executor
+업로드 → NATS 작업 큐 → RAGFlow ingestor(Go)
        → 내장 DeepDoc 파서/OCR → 청킹 → 외부 임베딩 → Infinity 인덱싱
 ```
 
 데이터셋 설정 저장은 DB의 데이터셋 값과 기존 문서가 소유한 파서 설정을 한 트랜잭션으로 갱신합니다. UI는 저장 완료 후 서버 값을 다시 읽은 뒤 `모든 worker에 반영됨`을 표시합니다. 임베딩 모델·청킹 방식·파서 설정을 바꾸고 이미 처리된 문서가 있으면 저장과 별개로 기존 문서 재처리가 필요하다고 표시하며, PaddleOCR 계열을 선택하면 해당 선택 서비스가 실행 중이어야 함을 함께 안내합니다.
 
-upstream Compose의 `deepdoc` 서비스는 선택 프로파일입니다. 현재 LIG 기본 프로파일에는 포함하지 않으며, task executor 프로세스가 RAGFlow 이미지 안의 DeepDoc 모듈을 직접 호출합니다. `DEEPDOC_URL`을 사용한 독립 서비스 운영을 검증하지 않은 상태에서 `deepdoc` 프로파일만 켜도 ingestion이 자동 분리되지는 않습니다.
+upstream Compose의 `deepdoc` 서비스는 선택 프로파일이며 LIG 기본 프로파일에는 포함하지 않습니다. 공식 Go 서버가 같은 프로세스에서 DeepDoc을 직접 실행합니다.
 
-한국어 스캔 PDF용 `paddleocr-cpu`는 임베딩 서비스처럼 선택 실행합니다. 기본 `start`에는 포함되지 않으며 필요할 때 `paddleocr-start`, 확인은 `paddleocr-test`, 중지는 `paddleocr-stop`을 사용합니다. 일반 PP-OCRv5는 CPU에서만 실행되어 선택형 PaddleOCR-VL VLM과 VRAM을 다투지 않습니다. 한국어·영어·숫자를 지원하는 모델은 이미지에 선탑재하므로 에어갭에서도 추가 다운로드가 없습니다. 업로드 원본과 페이지별 JSONL 결과는 임시 디스크에 순차 기록하고 작업 만료 후 삭제하므로 대형 PDF 전체를 Python 메모리에 유지하지 않습니다. 데이터셋 언어를 `Korean`, 청킹 방식을 `Naive`, PDF 파서를 `paddleocr-from-env`로 선택하기 전에 서비스를 시작하십시오. RAGFlow는 PDF를 데이터셋의 `task_page_size` 또는 전역 `PDF_TASK_PAGE_SIZE` 단위로 나누고, PaddleOCR에는 `PADDLEOCR_TASK_PAGE_SIZE` 상한을 추가 적용합니다. 각 작업은 해당 페이지만 새 PDF로 구성해 OCR 서비스에 전송하므로 전체 원본을 작업마다 반복 처리하지 않습니다. 텍스트 선택과 복사가 정상인 PDF는 OCR 없이 `Plain Text`가 더 빠르고 정확합니다.
+한국어 스캔 PDF용 `paddleocr-cpu`는 임베딩 서비스처럼 선택 실행합니다. 기본 `start`에는 포함되지 않으며 필요할 때 `paddleocr-start`, 확인은 `paddleocr-test`, 중지는 `paddleocr-stop`을 사용합니다. 일반 PP-OCRv5는 CPU에서만 실행되어 선택형 PaddleOCR-VL VLM과 VRAM을 다투지 않습니다. 한국어·영어·숫자를 지원하는 모델은 이미지에 선탑재하므로 에어갭에서도 추가 다운로드가 없습니다. 업로드 원본과 페이지별 JSONL 결과는 임시 디스크에 순차 기록하고 작업 만료 후 삭제하므로 대형 PDF 전체를 Python 메모리에 유지하지 않습니다. 데이터셋 언어를 `Korean`, 청킹 방식을 `Naive`, PDF 파서를 `paddleocr-from-env`로 선택하기 전에 서비스를 시작하십시오. 각 작업은 해당 페이지만 새 PDF로 구성해 OCR 서비스에 전송하므로 전체 원본을 작업마다 반복 처리하지 않습니다. 텍스트 선택과 복사가 정상인 PDF는 OCR 없이 `Plain Text`가 더 빠르고 정확합니다.
 
 **파일 열기 암호**를 설정한 PDF, Word(`.docx`/`.doc`), Excel(`.xlsx`/`.xls`), PowerPoint(`.pptx`/`.ppt`) 및 HWPX는 업로드 창에서 파일별 비밀번호를 입력할 수 있습니다. 업로드 단계에서 암호를 검증한 뒤 원본 암호화 문서는 그대로 저장하고, 비밀번호는 `.env.secret`의 `LIG_DOCUMENT_PASSWORD_KEY`로 AES-256-GCM 암호화해 문서 설정에 보관합니다. 작업자는 파싱 직전에 메모리에서 문서를 복호화해 기존 파서로 전달합니다. HWPX는 한컴의 AES-256-CBC/PBKDF2 형식을 복호화하고 XML 본문을 텍스트로 변환하며, 일반 HWP 5와 HWPX도 텍스트 문서로 처리합니다. 잘못된 암호는 업로드 오류로 바로 표시되며, 문서의 청킹 방식 설정에서 새 암호를 저장하고 재실행할 수도 있습니다.
 
@@ -163,38 +162,34 @@ pwsh LIG-Deployment/lig-ragflow.ps1 paddleocr-vl-stop
 
 12 GiB GPU용 VL 기본값은 일반 PP-OCRv5와 레이아웃 파이프라인을 CPU에서 실행하고 0.9B VLM만 GPU에서 실행합니다. 공식 이미지의 vLLM 기본값 대신 `gpu-memory-utilization=0.60`, eager 모드, API server 1개, 최대 batch tokens 16,384를 적용해 `No available memory for the cache blocks` 기동 실패와 불필요한 CUDA graph/대형 배치 예약을 줄입니다. `PADDLEOCR_VL_GPU_MEMORY_UTILIZATION`이 너무 낮으면 cache block을 만들 수 없고 너무 높으면 DeepDOC가 사용할 VRAM이 줄어듭니다. `paddleocr-vl-status`는 현재 VRAM과 최근 KV cache/OOM 오류를 함께 표시합니다.
 
-API와 문서 작업기는 별도 컨테이너로 실행됩니다. 문서 작업기가 재시작되어도 웹/API와 데이터베이스가 함께 내려가지 않으며, 동일 작업에는 Redis lease를 사용해 중복 OCR을 막습니다. 기본값은 worker 3개와 worker당 task/parser 슬롯 1개이므로 페이지 범위 작업을 총 3개까지 병렬 처리하며, 선택 실행한 PaddleOCR도 이 구조를 사용합니다. `TASK_EXECUTOR_WORKERS=3`, `MAX_CONCURRENT_TASKS=3`, `MAX_CONCURRENT_CHUNK_BUILDERS=3`으로 모두 올리면 총 3개가 아니라 최대 9개 파서가 열리므로 그렇게 설정하지 마십시오. worker마다 파서 모델 메모리가 중복됩니다.
+API와 ingestor는 공식 Go 서버의 한 프로세스입니다. 문서 처리 동시 수와 메모리는 `RAGFLOW_INGESTOR_CONCURRENT_WORKERS`, `RAGFLOW_DEEPDOC_INFERENCE_CONCURRENCY` 등 공식 서버 설정으로 조정하며(`.env.operator`), 값을 올리면 파서 모델 메모리가 그만큼 늘어납니다. v0.27.2의 `TASK_EXECUTOR_WORKERS`·`MAX_CONCURRENT_*`·`PDF_TASK_PAGE_SIZE` 설정은 사용하지 않습니다.
 
-선택형 Qwen3 TEI CPU 서비스는 현재 설정에서 유휴 메모리 약 1.5 GiB를 추가로 사용합니다. Docker VM 메모리가 부족하면 `TASK_EXECUTOR_WORKERS=1`로 낮추거나 임베딩 서비스를 별도 서버에서 운영하십시오. Compose는 시스템 RAM 상한을 강제로 설정하지 않습니다.
+선택형 Qwen3 TEI CPU 서비스는 현재 설정에서 유휴 메모리 약 1.5 GiB를 추가로 사용합니다. Docker VM 메모리가 부족하면 `RAGFLOW_INGESTOR_CONCURRENT_WORKERS`를 낮추거나 임베딩 서비스를 별도 서버에서 운영하십시오. Compose는 시스템 RAM 상한을 강제로 설정하지 않습니다.
 
 ```dotenv
-TASK_EXECUTOR_WORKERS=3
-MAX_CONCURRENT_TASKS=1
-MAX_CONCURRENT_CHUNK_BUILDERS=1
-PDF_TASK_PAGE_SIZE=40
-ADAPTIVE_PDF_TASK_PAGE_SIZE=false
+# .env.operator 예시(공식 서버 설정)
+RAGFLOW_INGESTOR_CONCURRENT_WORKERS=1
+RAGFLOW_DEEPDOC_INFERENCE_CONCURRENCY=1
 ```
 
 문서 bulk와 thread pool은 RAGFlow upstream 기본값을 사용합니다. 로컬 Qwen3 CPU 경로의 공급자 요청 제한시간은 300초이고 embedding batch는 4입니다. 요청 단위 조정이며 자원 상한은 아닙니다. `.env.lig` 변경은 `stop` 후 `start`로 반영되며, `config`와 `start`가 값을 검증합니다. 데이터셋 화면에서 저장한 파서와 OCR 모델 설정은 공유 DB의 데이터셋 및 기존 문서 설정에 즉시 함께 기록되어 모든 task executor가 같은 값을 읽습니다. 대기 중인 작업과 이후 재실행은 새 값을 사용하며, 이미 파싱 중인 작업은 중간에 URL이나 파서를 바꾸어 결과가 섞이지 않도록 시작 시점 설정을 끝까지 유지합니다. 환경변수는 누락된 로컬 모델을 최초 생성할 때만 쓰며 이후 UI에서 저장한 URL·토큰·알고리즘·API 방식을 덮어쓰지 않습니다. 저장 성공 표시는 최신 데이터셋 상세정보를 다시 받은 뒤 나타납니다. 진행 로그 필드는 LONGTEXT로 확장되어 기본적으로 문서별 최근 4 MiB, task별 최근 256 KiB를 표시합니다.
 
 사내 원격 PaddleX/PaddleOCR 서빙 주소를 직접 등록할 때는 `API 방식`을 사용합니다. `자동`은 번들 내부 `paddleocr`/`paddleocr-vl` 주소에는 RAGFlow Job API를, 그 밖의 주소에는 페이지 이미지를 Base64 JSON으로 보내는 PaddleX API를 선택합니다. 주소 형태가 자동 판별과 다르면 `RAGFlow Job API` 또는 `PaddleX Image API`로 명시하십시오. 이미지 API 동시 요청 수와 PDF 렌더링 DPI는 데이터셋 설정과 모델 공급자 설정에서 변경할 수 있으며, DPI는 번들 Job API에도 같은 작업 단위로 전달됩니다. 기본 144 DPI는 MIL-STD-2525C의 본문·기호표·혼합 페이지를 144/180/216/240/300 DPI로 비교했을 때 평균 단어 F1이 가장 높고 300 DPI 대비 픽셀량이 약 23%여서 선택했습니다. 아주 작은 글자의 검출량이 부족한 스캔 문서만 216 DPI를 먼저 시험하십시오.
 
-`diagnostics`의 `PaddleOcrEffectiveMaxDirectRequests`는 `task executor 수 × worker당 실제 parser 슬롯 × 페이지 동시 요청 수`로 계산한 원격 OCR의 실효 최대 동시 요청입니다. 기본값은 `3 × 1 × 8 = 24`입니다. 자원 상한을 강제하지 않으며, 원격 서버 처리량에 맞게 프로파일별 `이미지 API 동시 요청` 값을 조정하는 판단 자료로 사용합니다.
-
 모델 공급자 화면의 PaddleOCR 프로파일은 서로 독립된 인스턴스입니다. `paddleocr-from-env`는 일반 PP-OCRv5, `paddleocr-vl-from-env`는 PaddleOCR-VL이며 사용자가 추가한 사내 원격 프로파일은 입력한 인스턴스 이름으로 별도 보존됩니다. 모델 목록을 열 때 두 번들 프로파일을 각각 관리하고, URL·토큰·알고리즘을 인스턴스 ID 기준으로 조회하므로 첫 번째 PaddleOCR 모델이 임의로 선택되지 않습니다. 과거 자동 생성된 `paddleocr-from-env(숫자)` 중 URL과 알고리즘이 정식 프로파일과 같은 항목은 데이터셋·문서 참조를 정식 이름으로 트랜잭션 마이그레이션한 뒤 비활성화합니다. 이미 비활성화된 항목에는 반복 UPDATE를 하지 않습니다. 데이터셋에서 특정 프로파일을 선택하면 그 전체 모델 식별자가 작업에 저장됩니다.
 
 PaddleX의 `/ocr`와 `/layout-parsing` endpoint는 PDF 파일 자체가 아니라 이미지 입력을 받습니다. `PaddleX Image API` 경로는 PDF를 기본 144 DPI로 렌더링하고 `이미지 API 동시 요청` 수만큼만 메모리에 올려 페이지 순서를 유지한 채 결과를 합칩니다. PDF 헤더 앞에 불필요한 바이트가 붙은 파일도 첫 1,024바이트와 pypdf 판별을 통해 PDF로 처리합니다. 따라서 원격 PaddleX에서 PDF가 거부되는 문제를 단순 재시도가 아니라 입력 형식 변환으로 해결합니다.
 
-Infinity에는 컨테이너 CPU·메모리 상한을 두지 않습니다. `config`가 최종 Compose 결과에 상한이 남아 있으면 시작 전에 실패합니다. LIG 런타임은 문자열 Bash 명령이나 `eval` 없이 Python/실행 파일 인자 배열로 서비스를 시작합니다. 초기 병목 판단 순서는 다음과 같습니다.
+Infinity에는 컨테이너 CPU·메모리 상한을 두지 않습니다. `config`가 최종 Compose 결과에 상한이 남아 있으면 시작 전에 실패합니다. 초기 병목 판단 순서는 다음과 같습니다.
 
-내부 PaddleOCR의 문서 크기와 페이지 수는 기본적으로 제한하지 않습니다. RAGFlow는 DeepDOC, Plain Text, Docling을 비롯해 페이지 분할이 가능한 모든 PDF 파서를 기본 `PDF_TASK_PAGE_SIZE=40`에 따라 40쪽 작업으로 나눕니다. 데이터셋의 `task_page_size`가 있으면 전역값보다 우선하며, PaddleOCR에는 `PADDLEOCR_TASK_PAGE_SIZE=40` 전송 상한이 추가 적용됩니다. `One`, 지식 그래프 및 목차 추출처럼 전체 문서 문맥이 필요한 모드는 페이지를 분할하지 않습니다. 기본 `ADAPTIVE_PDF_TASK_PAGE_SIZE=false`이므로 시스템 RAM에 따라 40쪽이 더 작게 바뀌지 않습니다. 메모리 적응 축소가 필요한 장비에서만 이를 `true`로 변경하십시오. OCR 서비스는 페이지를 한 장씩 렌더링하며 큰 페이지는 현재 메모리 예산에 맞게 축소하고, OCR 큐가 차면 거부하지 않고 순서를 기다립니다. `MAX_CONTENT_LENGTH`, `LIG_DOCUMENT_MAX_BYTES`, `PADDLEOCR_MAX_UPLOAD_BYTES`, `PADDLEOCR_MAX_PDF_PAGES`의 `0`은 무제한입니다. 완료·실패 결과만 TTL 후 삭제하고 실행 중 작업은 정리하지 않습니다. 일반 PaddleOCR 토큰, VL 토큰, 공식 MCP 서버 키와 문서 암호화 키는 최초 실행 때 각각 생성해 `%LOCALAPPDATA%\LIG-RAGFlow\.env.secret`에도 보존합니다.
+내부 PaddleOCR의 문서 크기와 페이지 수는 기본적으로 제한하지 않습니다(`PADDLEOCR_MAX_UPLOAD_BYTES=0`, `PADDLEOCR_MAX_PDF_PAGES=0`). 페이지 분할 크기는 데이터셋의 `task_page_size`와 공식 Go ingestor 설정을 따릅니다. OCR 서비스는 페이지를 한 장씩 렌더링하며 큰 페이지는 현재 메모리 예산에 맞게 축소하고, OCR 큐가 차면 거부하지 않고 순서를 기다립니다.
 
-1. `diagnostics`의 task executor heartbeat 수가 설정값과 일치하는지 확인합니다.
+1. `diagnostics`의 `/api/v1/system/healthz` 의존성 상태가 모두 정상인지 확인합니다.
 2. UI의 문서 처리 상세에서 현재 단계와 실제 `process_duration`을 확인합니다.
-3. 진단 결과의 `RecentStageTimings`에서 `Chunk doc`, `Indexing doc`, 전체 `Done` 소요시간을 비교합니다.
-4. `ContainerStats`의 CPU·메모리·Block I/O와 `Health`의 응답시간을 함께 봅니다.
+3. 진단 결과의 `RecentStageTimings`와 `logs`의 서버 로그에서 해당 문서의 처리 구간별 소요시간을 비교합니다.
+4. `ContainerStats`의 CPU·메모리·Block I/O를 함께 봅니다.
 
-현재 v0.27.2 프런트엔드는 자체적으로 잔여시간을 계산하지 않습니다. API의 진행률, `progress_msg`, 시작 시각과 실제 경과시간을 표시하므로 “7시간” 같은 값이 보이면 해당 화면·API 응답을 먼저 확인해야 합니다. 초기 일부 페이지를 근거로 한 임의 ETA 보정 로직은 추가하지 않았습니다.
+현재 v1.1.0 프런트엔드는 자체적으로 잔여시간을 계산하지 않습니다. API의 진행률, `progress_msg`, 시작 시각과 실제 경과시간을 표시하므로 “7시간” 같은 값이 보이면 해당 화면·API 응답을 먼저 확인해야 합니다. 초기 일부 페이지를 근거로 한 임의 ETA 보정 로직은 추가하지 않았습니다.
 
 문서 유형별 권장 파서 정책은 다음과 같습니다.
 
@@ -228,7 +223,7 @@ Windows의 Docker VHDX는 내부 데이터를 지워도 파일 크기가 즉시 
 
 RAGFlow 기본 이미지는 임베딩 모델을 포함하지 않습니다. 이 배포는 Apache-2.0의 `Qwen/Qwen3-Embedding-0.6B`를 커밋 `97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3`으로 고정하고 TEI `cpu-1.9` 이미지에 포함합니다. 모델은 100개 이상 언어와 1024차원 벡터를 지원합니다. 운영 설정은 RAGFlow 청크 처리에 맞춰 요청당 최대 2,048 토큰으로 자동 절단하며, 검색 질의에만 Qwen 권장 instruction을 붙이고 문서 청크는 원문 그대로 임베딩합니다.
 
-에어갭 반입 폴더의 기본 런타임 아카이브에는 RAGFlow 서버, MCP, Infinity, MySQL, MinIO, Valkey만 들어갑니다. 임베딩 모델과 일반 PaddleOCR 및 PaddleOCR-VL 이미지는 기본 아카이브에서 모두 제외하고, 각각 `-IncludeEmbedding`, `-IncludePaddleOcr`, `-IncludePaddleOcrVl`로 만드는 독립 추가 아카이브에만 넣습니다.
+에어갭 반입 폴더의 기본 런타임 아카이브에는 RAGFlow 서버, MCP, Infinity, MySQL, MinIO, Kvrocks, NATS만 들어갑니다. 임베딩 모델과 일반 PaddleOCR 및 PaddleOCR-VL 이미지는 기본 아카이브에서 모두 제외하고, 각각 `-IncludeEmbedding`, `-IncludePaddleOcr`, `-IncludePaddleOcrVl`로 만드는 독립 추가 아카이브에만 넣습니다.
 
 온라인 PC에서 먼저 `build`를 완료한 뒤 반입 묶음을 만듭니다. 임베딩을 동봉할 때만 `embedding-build`와 `-IncludeEmbedding`이 필요합니다. 일반 PaddleOCR은 `-IncludePaddleOcr`, PaddleOCR-VL은 `paddleocr-vl-build` 후 `-IncludePaddleOcrVl`로 추가합니다. 결과 폴더에는 기본 런타임과 선택 패키지가 서로 다른 gzip 아카이브로 생성되며, 기본 `install.ps1`은 추가 아카이브를 로드하지 않습니다. 원본 Git 저장소는 폐쇄망 PC에 필요하지 않고 `.env.secret`은 보안상 묶음에 포함하지 않습니다.
 내보내기 대상은 기존 파일이나 비밀값이 섞이지 않은 빈 폴더여야 합니다.
@@ -268,9 +263,9 @@ RAGFlow 기본 MCP는 검색과 데이터셋·채팅 목록 조회에 집중합�
 
 데이터셋 카드와 설정 화면에는 소유자, 개인/팀 공개 범위, 소유자 여부를 표시합니다. 자신의 팀 공유 데이터셋 설정에는 공유 멤버도 표시됩니다. 팀은 계정 소유자의 공간이며 가입한 다른 팀의 개인 데이터셋은 보이지 않습니다. 데이터셋의 공개 범위·파서·모델 설정 변경과 전체 데이터셋 삭제는 소유자만 수행합니다. 공유 문서의 조회·검색·등록·재처리 등은 팀 멤버 권한으로 수행하며, 멤버 제거 후에는 새 API/MCP 요청에서 해당 팀 접근을 잃습니다.
 
-## v0.27.2 업그레이드와 복구
+## 업그레이드와 복구
 
-공식 원본은 v0.27.2 태그로 갱신하고 LIG 보강은 빌드 이미지에만 적용합니다. 단일 마이그레이션 컨테이너가 기존 모델 공급자 초기화 다음에 공식 `model_type_merge`와 `tenant_model_id_migration`을 실행하고 성공 시 DB 버전을 v0.27.2로 기록합니다. API와 작업기는 이 완료 조건을 기다립니다. 변환된 모델·DB·Infinity 데이터는 이전 이미지 태그만 지정해 역변환할 수 없으므로 업그레이드 전 일관된 볼륨 백업으로 복구합니다.
+서버는 시작 전에 `ragflow-migrate`(`ragflow_server --migrate`)를 한 번 실행하고, DB 버전이 맞지 않으면 시작을 거부합니다. 변환된 DB·Infinity 데이터는 이전 이미지 태그만 지정해 역변환할 수 없으므로 업그레이드 전 일관된 볼륨 백업으로 복구합니다.
 
 Windows에서 `Wsl/0x80070422`가 발생하면 `WSLService`의 시작 유형이 Disabled인지 확인하십시오. Docker Desktop의 WSL 엔진은 이 서비스를 필요로 합니다. 서비스 시작 유형을 Manual로 복구하고 Docker Desktop을 실행해야 합니다. 기존 이미지 시작은 디스크 공간 부족 경고를 표시하지만 이미지 다운로드·빌드용 여유 공간 기준으로 차단하지 않습니다.
 
@@ -278,7 +273,7 @@ Windows에서 `Wsl/0x80070422`가 발생하면 `WSLService`의 시작 유형이 
 
 파서 설정은 공유 DB에 저장되며 새 문서 실행부터 적용됩니다. 이미 큐에 등록된 페이지 작업은 같은 문서 실행의 설정 스냅샷을 공유합니다. 처리 도중 저장한다고 한 문서의 앞·뒤 페이지에 서로 다른 파서 설정을 섞지 않습니다. 기존 청크에 새 파서 설정을 적용하려면 재처리하십시오.
 
-Python API + Infinity 구성에서 데이터셋 임베딩 모델을 변경하면 기존 검색을 유지하며 별도의 새 색인을 생성합니다. 기존 작업이 끝나면 저장된 청크를 재임베딩하므로 PDF OCR을 다시 수행하지 않습니다. 수동 청크, 청크 ID, 내용, 이미지 참조와 메타데이터를 유지합니다. 새 색인의 검증이 끝난 뒤 모델과 색인 참조를 같은 DB 트랜잭션으로 전환합니다. 실패하면 기존 모델·색인을 유지하고 설정 화면에 실패 상태가 표시됩니다. 대상 모델을 다시 선택해 저장하면 재시도할 수 있습니다.
+Infinity 구성에서 데이터셋 임베딩 모델을 변경하면 기존 검색을 유지하며 별도의 새 색인을 생성합니다. 기존 작업이 끝나면 저장된 청크를 재임베딩하므로 PDF OCR을 다시 수행하지 않습니다. 수동 청크, 청크 ID, 내용, 이미지 참조와 메타데이터를 유지합니다. 새 색인의 검증이 끝난 뒤 모델과 색인 참조를 같은 DB 트랜잭션으로 전환합니다. 실패하면 기존 모델·색인을 유지하고 설정 화면에 실패 상태가 표시됩니다. 대상 모델을 다시 선택해 저장하면 재시도할 수 있습니다.
 
 색인 복사 중에는 원본이 바뀌지 않도록 문서·청크 수정 및 재처리를 잠시 거부하며 검색은 계속 가능합니다. 설정 화면에서 전환을 취소할 수 있습니다. API/MCP에서는 소유자의 개인 키로 `DELETE /api/v1/datasets/<dataset-id>/embedding-transition`을 호출합니다. 팀원은 취소할 수 없습니다. 서비스 재시작 후에는 DB 체크포인트와 Redis 잠금을 확인해 이어서 처리합니다.
 
@@ -286,6 +281,4 @@ Python API + Infinity 구성에서 데이터셋 임베딩 모델을 변경하면
 
 ## 운영 진단과 GPU 캐시
 
-`pwsh LIG-Deployment/performance-report.ps1`은 RAG 컨테이너의 CPU·시스템 RAM·GPU VRAM과 자원 상한 설정을 읽기 전용으로 출력합니다. worker 수나 자원 상한을 자동으로 변경하지 않습니다. GPU DeepDoc을 사용한 작업기는 처리 중인 작업이 없는 유휴 상태에서 재기동해 GPU 모델 캐시를 반환합니다. CPU 작업기는 모델 캐시를 유지합니다. 이것은 GPU 작업기 수를 1로 강제하는 정책이 아니며, 동시에 실행 중인 GPU 작업의 최대 VRAM 수요까지 없애지는 않습니다.
-
-내부 감독기는 최신 heartbeat가 없는 작업기와 응답하지 않는 API 프로세스를 개별적으로 재기동하고 네이티브 파서 자식 프로세스도 함께 종료합니다. API 자체 liveness와 DB·Redis·Infinity의 readiness는 구분하므로 의존 서비스 장애만으로 API를 반복 재시작하지 않습니다. Docker/WSL 엔진·디스크 자체의 장애는 이 프로세스 복구 범위 밖입니다.
+`pwsh LIG-Deployment/performance-report.ps1`은 RAG 컨테이너의 CPU·시스템 RAM·GPU VRAM과 자원 상한 설정을 읽기 전용으로 출력합니다. 동시 처리 수나 자원 상한을 자동으로 변경하지 않습니다.
