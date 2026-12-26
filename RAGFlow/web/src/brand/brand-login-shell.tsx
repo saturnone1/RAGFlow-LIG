@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { PropsWithChildren } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BrandSignature } from './brand-logo';
@@ -16,7 +17,7 @@ export function BrandLoginShell({ children }: PropsWithChildren) {
         <div className="lig-login-visual-content">
           <BrandSignature inverse className="lig-login-signature" />
           <div className="lig-diagonal-mark" aria-hidden />
-          <p className="lig-login-kicker">SECURE KNOWLEDGE PLATFORM</p>
+          <p className="lig-login-kicker">{controlLocale.t('controls.secureKnowledgePlatform')}</p>
           <h1>{LIG_BRAND.productName}</h1>
           <p className="lig-login-tagline">{tagline}</p>
         </div>

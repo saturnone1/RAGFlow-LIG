@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { Collapse } from '@/components/collapse';
 import { SelectWithSearch } from '@/components/originui/select-with-search';
 import { RAGFlowFormItem } from '@/components/ragflow-form';
@@ -19,7 +20,7 @@ export function WebhookResponse() {
   });
 
   return (
-    <Collapse title={<div>Response</div>}>
+    <Collapse title={<div>{controlLocale.t('controls.response')}</div>}>
       <section className="space-y-4">
         <RAGFlowFormItem
           name="execution_mode"

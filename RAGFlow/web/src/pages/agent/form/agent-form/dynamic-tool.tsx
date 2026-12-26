@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { BlockButton, Button } from '@/components/ui/button';
 import {
   FormControl,
@@ -54,7 +55,7 @@ const DynamicTool = () => {
       </div>
       <FormMessage />
       <BlockButton onClick={() => append({ component_name: '' })}>
-        Add
+        {controlLocale.t('controls.add')}
       </BlockButton>
     </FormItem>
   );

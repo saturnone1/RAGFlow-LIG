@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -199,7 +200,7 @@ export function Sidebar({ selection, onSelect }: SidebarProps) {
               <span className="truncate text-sm flex-1">{provider.name}</span>
               {isAdded && (
                 <span
-                  aria-label="configured"
+                  aria-label={controlLocale.t('controls.configuredLabel')}
                   className="size-2 rounded-full bg-state-success shrink-0"
                   data-testid={`sidebar-provider-dot-${provider.name}`}
                 />

@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -22,7 +23,7 @@ interface LoadingDotsProps {
 
 export function LoadingDots({ className }: LoadingDotsProps) {
   return (
-    <span className={className} aria-label="Loading">
+    <span className={className} aria-label={controlLocale.t('controls.loading')}>
       <span className={styles.dot} />
       <span className={styles.dot} />
       <span className={styles.dot} />

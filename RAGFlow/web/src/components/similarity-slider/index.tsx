@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -96,7 +97,7 @@ export function SimilaritySliderFormField({
                     <div className="flex justify-between items-center">
                       <div className="flex items-center gap-1">
                         <label className="italic text-xs text-text-secondary">
-                          full-text
+                          {controlLocale.t('controls.fullText')}
                         </label>
                         <span className="bg-bg-card rounded-md p-1 w-10 text-center text-xs">
                           {normalizeWeight(field.value).toFixed(2)}
@@ -104,7 +105,7 @@ export function SimilaritySliderFormField({
                       </div>
                       <div className="flex  items-center gap-1">
                         <label className="italic text-xs text-text-secondary">
-                          vector
+                          {controlLocale.t('controls.vector')}
                         </label>
                         <span className="bg-bg-card rounded-md p-1 w-10 text-center text-xs">
                           {normalizeWeight(1 - field.value).toFixed(2)}

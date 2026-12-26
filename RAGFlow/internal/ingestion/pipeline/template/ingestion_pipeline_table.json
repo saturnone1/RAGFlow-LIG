@@ -1,11 +1,13 @@
 {
     "id": 42,
     "title": {
+        "ko": "표",
         "en": "Table",
         "de": "Tabelle",
         "zh": "表格"
     },
     "description": {
+        "ko": "문서에서 표를 추출하고 나눕니다.",
         "en": "This template extracts and segments tables from parsed documents. Best for spreadsheet files, financial reports, statistical documents, and any content organized in tabular format.",
         "de": "Diese Vorlage extrahiert und segmentiert Tabellen aus geparsten Dokumenten. Sie eignet sich für Tabellenkalkulationen, Finanzberichte, statistische Dokumente und alle in tabellarischer Form organisierten Inhalte.",
         "zh": "此模板从解析后的文档中提取并切片表格，适用于电子表格、财务报告、统计文档以及其他以表格形式组织的内容。"

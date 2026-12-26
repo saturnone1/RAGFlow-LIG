@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { HelpMenu } from './help-menu';
 
 const mockFetch = jest.fn();
@@ -54,14 +54,10 @@ describe('HelpMenu', () => {
       writable: true,
       value: mockOpen,
     });
-    mockFetch.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: jest.fn().mockResolvedValue({ stargazers_count: 97280 }),
-    });
+
   });
 
-  it('loads and formats GitHub stars only after the menu opens', async () => {
+  it('shows the local version without requesting GitHub stars', async () => {
     renderHelpMenu();
 
     expect(mockFetch).not.toHaveBeenCalled();
@@ -69,11 +65,8 @@ describe('HelpMenu', () => {
 
     openHelpMenu();
 
-    expect(await screen.findByText('97,280')).toBeInTheDocument();
-    expect(mockFetch).toHaveBeenCalledTimes(1);
-    expect(mockFetch).toHaveBeenCalledWith(
-      'https://api.github.com/repos/infiniflow/ragflow',
-    );
+    expect(await screen.findByText('header.github')).toBeInTheDocument();
+    expect(mockFetch).not.toHaveBeenCalled();
     expect(screen.getByText('sidebar.version')).toBeInTheDocument();
     expect(screen.getByText('v0.15.1')).toBeInTheDocument();
   });
@@ -108,13 +101,13 @@ describe('HelpMenu', () => {
     );
   });
 
-  it('keeps the GitHub link usable when the star request fails', async () => {
+  it('keeps GitHub navigation manual even when offline', async () => {
     mockFetch.mockResolvedValue({ ok: false, status: 403 });
     renderHelpMenu();
 
     openHelpMenu();
 
-    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(1));
+    expect(mockFetch).not.toHaveBeenCalled();
     expect(
       screen.getByRole('menuitem', { name: 'header.github' }),
     ).toBeInTheDocument();

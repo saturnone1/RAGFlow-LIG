@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -95,7 +96,7 @@ export const EpubPreviewer = ({ className, url }: EpubPreviewerProps) => {
     >
       {tocOpen && (
         <aside className="w-60 shrink-0 h-full overflow-auto border-r border-border-normal bg-bg-card p-2">
-          <nav aria-label="Table of contents">
+          <nav aria-label={controlLocale.t('controls.tableOfContents')}>
             {toc.map((item) => (
               <button
                 key={item.href}
@@ -125,14 +126,14 @@ export const EpubPreviewer = ({ className, url }: EpubPreviewerProps) => {
         <div ref={containerRef} className="w-full h-full bg-bg-base"></div>
 
         <button
-          aria-label="Previous page"
+          aria-label={controlLocale.t('controls.previousPage')}
           onClick={prevPage}
           className="absolute bottom-4 left-4 z-10 flex size-8 items-center justify-center rounded-md border border-border-normal bg-bg-component text-text-secondary hover:text-text-primary"
         >
           <ChevronLeft className="size-4"></ChevronLeft>
         </button>
         <button
-          aria-label="Next page"
+          aria-label={controlLocale.t('controls.nextPage')}
           onClick={nextPage}
           className="absolute bottom-4 right-4 z-10 flex size-8 items-center justify-center rounded-md border border-border-normal bg-bg-component text-text-secondary hover:text-text-primary"
         >
@@ -148,7 +149,7 @@ export const EpubPreviewer = ({ className, url }: EpubPreviewerProps) => {
 
       {!loading && !rendering && (loadError || parseError) && (
         <div className="absolute inset-0 z-20 flex items-center justify-center text-text-secondary text-sm">
-          Failed to load file
+          {controlLocale.t('controls.failedToLoadFile')}
         </div>
       )}
     </div>

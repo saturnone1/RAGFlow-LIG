@@ -1,5 +1,296 @@
 export default {
   translation: {
+    controls: {
+      "secureKnowledgePlatform": "SECURE KNOWLEDGE PLATFORM",
+      "removeImage": "Remove image",
+      "toCrop": "To crop",
+      "reset": "Reset",
+      "feedback": "Feedback",
+      "removeFile": "Remove file",
+      "errorMissingDocumentInformation": "Error: Missing document information.",
+      "errorNoConversationIdProvided": "Error: No conversation ID provided",
+      "experimental": "Experimental",
+      "prompt": "Prompt",
+      "unlimitedOcr2Options": "Unlimited-OCR-2 Options",
+      "pageNotFoundPleaseEnterA": "Page not found, please enter a correct address.",
+      "business": "Business",
+      "download": "Download",
+      "failedToLoadAudio": "Failed to load audio",
+      "zoomOut": "Zoom out",
+      "zoomIn": "Zoom in",
+      "previewIsNotAvailableForThis": "Preview is not available for this Word document",
+      "extendAiReactDocxSupportsModern": "@extend-ai/react-docx supports modern",
+      "filesOnly": "files only.",
+      "tableOfContents": "Table of contents",
+      "previousPage": "Previous page",
+      "nextPage": "Next page",
+      "failedToLoadFile": "Failed to load file",
+      "embedSetup": "Embed Setup",
+      "widgetCustomization": "Widget Customization",
+      "theseSettingsApplyToTheFloating": "These settings apply to the floating widget embed.",
+      "chatSupport": "Chat Support",
+      "weTypicallyReplyInstantly": "We typically reply instantly",
+      "poweredByRagflow": "Powered by RAGFlow",
+      "widgetAccentColor": "Widget accent color",
+      "backgroundColor": "Background color",
+      "textColor": "Text color",
+      "headerTextColor": "Header text color",
+      "footerTextColor": "Footer text color",
+      "widgetSettings": "widget settings",
+      "loadingEditor": "Loading editor...",
+      "loading": "Loading",
+      "dragDropFilesHere": "Drag & drop files here",
+      "uploadMax5FilesEachUp": "Upload max 5 files each up to 5MB",
+      "dragToResizeHeight": "Drag to resize height",
+      "sendMessage": "Send message",
+      "thinking": "Thinking",
+      "password": "Password",
+      "today": "Today",
+      "fullText": "full-text",
+      "vector": "vector",
+      "breadcrumb": "breadcrumb",
+      "more": "More",
+      "previousSlide": "Previous slide",
+      "nextSlide": "Next slide",
+      "commandMenu": "Command menu",
+      "close": "Close",
+      "pagination": "pagination",
+      "goToPreviousPage": "Go to previous page",
+      "goToNextPage": "Go to next page",
+      "morePages": "More pages",
+      "pickADate": "Pick a date",
+      "toggleSidebar": "Toggle Sidebar",
+      "now": "Now",
+      "clearSearch": "Clear search",
+      "loadingLabel": "Loading…",
+      "search": "Search",
+      "clickToEditSource": "— click to edit source",
+      "editMermaidSource": "Edit mermaid source...",
+      "ctrlEnterToApply": "Ctrl+Enter to apply",
+      "escToCancel": "Esc to cancel",
+      "edit": "Edit",
+      "clickToEditSourceLabel": "Click to edit source",
+      "runtimeSettings": "Runtime Settings",
+      "authentication": "Authentication",
+      "chooseOneAuthenticationMethodForThe": "Choose one authentication method for the SSH connection.",
+      "privateKey": "Private Key",
+      "onlyRequiredWhenThePrivateKey": "Only required when the private key itself is encrypted.",
+      "execution": "Execution",
+      "deploymentDefaults": "Deployment Defaults",
+      "lag": "Lag:",
+      "pending": "Pending:",
+      "loadingLabelText": "Loading...",
+      "fileNotFoundInObjectStorage": "File not found in object storage.",
+      "selectAll": "Select all",
+      "selectRow": "Select row",
+      "save": "Save",
+      "hiThere": "👋 Hi there",
+      "token": "Token",
+      "heading": "Heading",
+      "paragraph": "Paragraph",
+      "quote": "Quote",
+      "codeBlock": "Code Block",
+      "bold": "Bold",
+      "italic": "Italic",
+      "strikethrough": "Strikethrough",
+      "inlineCode": "Inline Code",
+      "deleteRow": "Delete row",
+      "addRow": "Add row",
+      "deleteColumn": "Delete column",
+      "addColumn": "Add column",
+      "alignLeft": "Align left",
+      "alignCenter": "Align center",
+      "alignRight": "Align right",
+      "source": "Source",
+      "outline": "☰ Outline",
+      "tableOfContentsLabel": "Table of Contents",
+      "logo": "logo",
+      "orClickToBrowseMax": "Or click to browse (max",
+      "files": "files)",
+      "browseFiles": "Browse files",
+      "mcpConfig": "MCP Config",
+      "componentOutput": "Component Output",
+      "log": "Log",
+      "content": "content",
+      "arguments": "Arguments",
+      "online": "Online",
+      "input": "Input",
+      "empty": "empty",
+      "lines": "lines |",
+      "delete": "Delete",
+      "deleteSkill": "Delete Skill",
+      "cancel": "Cancel",
+      "selectAFileToView": "Select a file to view",
+      "whatsappQr": "WhatsApp QR",
+      "channelIsConnected": "Channel is connected.",
+      "qrWillAppearAfterTheChannel": "QR will appear after the channel starts.",
+      "saveThisWhatsappChannelFirstThen": "Save this WhatsApp channel first, then scan the QR code here.",
+      "taskStartsIn": "Task starts in",
+      "toggleFullscreen": "Toggle fullscreen",
+      "node": "node:",
+      "duplicate": "duplicate",
+      "deleteLabel": "delete",
+      "createProject": "Create project",
+      "deployYourNewProjectInOne": "Deploy your new project in one-click.",
+      "name": "Name",
+      "nameOfYourProject": "Name of your project",
+      "framework": "Framework",
+      "select": "Select",
+      "deploy": "Deploy",
+      "noMessagesInThisSession": "No messages in this session",
+      "itDoesnTHaveAnyConfig": "It doesn't have any config.",
+      "add": "Add",
+      "toggle": "Toggle",
+      "code": "Code",
+      "thisCodeexecNodeUsesTheDeprecated": "This CodeExec node uses the deprecated multi-output schema:",
+      "type": "Type",
+      "system": "System",
+      "searchLabel": "Search...",
+      "case": "Case",
+      "yes": "Yes",
+      "businessOutputValue": "Business Output Value",
+      "rawResult": "Raw Result",
+      "contentLabel": "Content",
+      "systemOutputs": "System Outputs",
+      "showQr": "Show QR",
+      "whatsappQrCode": "WhatsApp QR Code",
+      "refresh": "Refresh",
+      "qrIsNotReadyYet": "QR is not ready yet.",
+      "authorized": "Authorized",
+      "configured": "Configured",
+      "enterBoxClientId": "Enter Box Client ID",
+      "enterBoxClientSecret": "Enter Box Client Secret",
+      "browserAuthorization": "Browser authorization",
+      "refreshStatus": "Refresh status",
+      "submitAuthorize": "Submit & Authorize",
+      "verified": "Verified",
+      "needsAuthorization": "Needs authorization",
+      "uploadedPending": "Uploaded (pending)",
+      "authorizeInBrowser": "Authorize in browser",
+      "authorizeWithGoogle": "Authorize with Google",
+      "all": "All",
+      "configuredLabel": "configured",
+      "allowedValues": "Allowed Values",
+      "selectFormat": "Select format",
+      "noResultsFound": "No results found.",
+      "typeACommandOrSearch": "Type a command or search...",
+      "security": "Security",
+      "response": "Response",
+      "view": "View"
+    },
+    "builtin": {
+      "pipeline": {
+        "qa": {
+          "name": "Q&A",
+          "description": "This template segments parsed files by Q&A pairs. Best for documents structured as questions and answers, such as FAQ pages, interview transcripts, and knowledge bases organized in a question-answer format."
+        },
+        "audio": {
+          "name": "Audio",
+          "description": "This template transcribes audio files into text using a speech-to-text model. Supports .wav, .mp3, .aac, .flac, .ogg and other common audio formats."
+        },
+        "presentation": {
+          "name": "Presentation",
+          "description": "This template segments parsed slide content. Best for presentation files such as PowerPoint slides, keynote files, and lecture materials organized slide by slide."
+        },
+        "laws": {
+          "name": "Laws",
+          "description": "This template segments parsed files by legal provision hierarchy. Best for documents with clearly defined articles, such as laws, regulations, judicial interpretations, and compliance policies."
+        },
+        "enriched": {
+          "name": "Enriched",
+          "description": "This template demonstrates how to use an LLM to generate summaries, keywords, Q&A, and metadata for each chunk to support diverse retrieval needs."
+        },
+        "summary": {
+          "name": "Summary",
+          "description": "This template uses an LLM to generate chunk summaries for building text and vector indexes. During retrieval, summaries enhance matching, and the original chunks are returned as results."
+        },
+        "outline": {
+          "name": "Outline",
+          "description": "This template slices the parsed file based on its title structure. It is ideal for documents with well-defined headings, such as product manuals, legal contracts, research reports, and academic papers."
+        },
+        "picture": {
+          "name": "Picture",
+          "description": "This template extracts text from images via OCR and describes video content using vision models. Supports .jpg, .png, .gif image formats and .mp4, .avi, .mkv video formats."
+        },
+        "paper": {
+          "name": "Paper",
+          "description": "This template segments parsed files by paper structure. Best for documents with clearly defined sections, such as scholarly works, conference articles, and research studies."
+        },
+        "book": {
+          "name": "Book",
+          "description": "This template segments parsed files by book structure. Best for books, long-form manuscripts, literary works, and other documents with defined chapters and sections."
+        },
+        "general": {
+          "name": "General",
+          "description": "This general-purpose template segments parsed files by token count. Ideal for unstructured documents that lack a fixed layout."
+        },
+        "one": {
+          "name": "One",
+          "description": "This template treats the entire parsed file as one segment. Best for short documents or highly coherent text where maintaining full context is critical."
+        },
+        "email": {
+          "name": "Email",
+          "description": "This template parses email files, extracting headers, body content, and attachments. Best for .eml and .msg files."
+        },
+        "manual": {
+          "name": "Manual",
+          "description": "This template segments parsed files by manual structure. Best for technical documents with clearly defined sections and operational guidance, such as product manuals, user guides, and installation instructions."
+        },
+        "table": {
+          "name": "Table",
+          "description": "This template extracts and segments tables from parsed documents. Best for spreadsheet files, financial reports, statistical documents, and any content organized in tabular format."
+        }
+      },
+      "compilation": {
+        "knowledge_graph": {
+          "name": "Knowledge graph",
+          "description": "Connect entities and relationships extracted from documents."
+        },
+        "mind_map": {
+          "name": "Mind map - Radial concept hierarchy",
+          "description": "Organize concepts around a central topic."
+        },
+        "page_index": {
+          "name": "PageIndex — Hierarchical table of contents",
+          "description": "Index document sections and page locations hierarchically."
+        },
+        "tree": {
+          "name": "Tree — RAPTOR-based document tree",
+          "description": "Group and summarize document sections using RAPTOR."
+        },
+        "wiki": {
+          "name": "Wiki — Graph-based wiki",
+          "description": "Connect related documents and concepts in a wiki."
+        },
+        "timeline": {
+          "name": "List (Timeline) — Chronological events / Graph",
+          "description": "Arrange events in chronological order."
+        },
+        "session_essence": {
+          "name": "Session Essence — Cross-source entity synopses from conversations",
+          "description": "Extract key points from a conversation."
+        },
+        "session_graph": {
+          "name": "Session Graph — Knowledge graph from conversations",
+          "description": "Connect entities and relationships in conversations."
+        }
+      }
+    },
+    "interfaceText": {
+      "authorizationToken": "Authorization Token",
+      "googleVerification": "Complete Google verification",
+      "gmailVerification": "Complete Gmail verification",
+      "redirect": "Redirect URI",
+      "box": "Configure Box OAuth credentials",
+      "clientId": "Client ID",
+      "secret": "Client Secret",
+      "host": "Host",
+      "invalidEmail": "Enter a valid email address.",
+      "credentials": "Invalid email or password.",
+      "currentPassword": "Incorrect current password.",
+      "disabled": "Registration is disabled.",
+      "duplicate": "Email already registered."
+    },
     common: {
       confirm: 'Confirm',
       back: 'Back',

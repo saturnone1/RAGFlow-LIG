@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { PageHeader } from '@/components/page-header';
 import {
   Breadcrumb,
@@ -354,7 +355,7 @@ const AgentLogPage: React.FC = () => {
                     className="h-24 text-center"
                   >
                     <Spin size="large">
-                      <span className="sr-only">Loading...</span>
+                      <span className="sr-only">{controlLocale.t('controls.loadingLabelText')}</span>
                     </Spin>
                   </TableCell>
                 </TableRow>

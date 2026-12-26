@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 'use client';
 
 import useEmblaCarousel, {
@@ -196,7 +197,7 @@ function CarouselPrevious({
       {...props}
     >
       <ArrowLeft />
-      <span className="sr-only">Previous slide</span>
+      <span className="sr-only">{controlLocale.t('controls.previousSlide')}</span>
     </Button>
   );
 }
@@ -226,7 +227,7 @@ function CarouselNext({
       {...props}
     >
       <ArrowRight />
-      <span className="sr-only">Next slide</span>
+      <span className="sr-only">{controlLocale.t('controls.nextSlide')}</span>
     </Button>
   );
 }

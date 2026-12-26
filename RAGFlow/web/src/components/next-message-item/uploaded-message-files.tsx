@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -154,7 +155,7 @@ function AudioPlayerModal({
           className="flex items-center justify-center py-6 text-text-secondary"
           data-testid="uploaded-audio-error"
         >
-          Failed to load audio
+          {controlLocale.t('controls.failedToLoadAudio')}
         </div>
       ) : (
         <div className="flex items-center justify-center py-6">

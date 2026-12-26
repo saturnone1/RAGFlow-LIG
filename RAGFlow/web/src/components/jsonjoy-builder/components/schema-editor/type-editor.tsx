@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { lazy, Suspense } from 'react';
 import type {
   JSONSchema,
@@ -34,7 +35,7 @@ const TypeEditor: React.FC<TypeEditorProps> = ({
   );
 
   return (
-    <Suspense fallback={<div>Loading editor...</div>}>
+    <Suspense fallback={<div>{controlLocale.t('controls.loadingEditor')}</div>}>
       {type === 'string' && (
         <StringEditor
           schema={schema}

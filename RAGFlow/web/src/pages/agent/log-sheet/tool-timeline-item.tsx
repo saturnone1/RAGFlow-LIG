@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import {
   TimelineContent,
   TimelineHeader,
@@ -197,11 +198,11 @@ const ToolTimelineItem = ({
                         <div className="space-y-2">
                           <JsonViewer
                             data={tool.result}
-                            title="content"
+                            title={controlLocale.t('controls.content')}
                           ></JsonViewer>
                           <JsonViewer
                             data={tool.arguments}
-                            title="Arguments"
+                            title={controlLocale.t('controls.arguments')}
                           ></JsonViewer>
                         </div>
                       </AccordionContent>

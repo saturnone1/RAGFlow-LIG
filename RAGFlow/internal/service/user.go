@@ -519,7 +519,7 @@ func defaultUserLanguage() string {
 	if strings.Contains(common.GetEnv(common.EnvLang), "zh_CN") {
 		return "Chinese"
 	}
-	return "English"
+	return "ko"
 }
 
 // ResolveAccessToken validates a signed user token and returns its identity

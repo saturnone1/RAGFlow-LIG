@@ -1,11 +1,13 @@
 {
     "id": 23,
     "title": {
+        "ko": "내용 보강",
         "en": "Enriched",
         "de": "Angereichert",
         "zh": "增强"
     },
     "description": {
+        "ko": "언어 모델을 사용해 청크에 정보를 추가합니다.",
         "en": "This template demonstrates how to use an LLM to generate summaries, keywords, Q&A, and metadata for each chunk to support diverse retrieval needs.",
         "de": "Diese Vorlage demonstriert, wie ein LLM verwendet wird, um Zusammenfassungen, Schlüsselwörter, Fragen & Antworten und Metadaten für jedes Segment zu generieren, um vielfältige Abrufanforderungen zu unterstützen.",
         "zh": "此模板演示如何利用大模型为切片生成摘要、关键词、问答及元数据，以满足多样化的召回需求。"

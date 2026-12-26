@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { BlockButton, Button } from '@/components/ui/button';
 import {
   FormControl,
@@ -84,7 +85,7 @@ const DynamicPrompt = () => {
       <BlockButton
         onClick={() => append({ content: '', role: PromptRole.User })}
       >
-        Add
+        {controlLocale.t('controls.add')}
       </BlockButton>
     </FormItem>
   );

@@ -173,7 +173,7 @@ RUN --mount=type=cache,id=ragflow_npm,target=/root/.npm,sharing=locked \
 
 # Stamp the build version into /ragflow/VERSION. This directory is a subtree of
 # the LIG repository and has no .git of its own, so the version is passed in.
-ARG RAGFLOW_VERSION=v1.1.0-lig.1
+ARG RAGFLOW_VERSION=v1.1.0-lig.2
 RUN echo "$RAGFLOW_VERSION" > /ragflow/VERSION
 
 
@@ -325,6 +325,6 @@ COPY --from=web-builder /ragflow/web/dist /ragflow/web/dist
 COPY --from=web-builder /ragflow/VERSION /ragflow/VERSION
 
 # Set environment variables
-ENV HF_ENDPOINT=https://hf-mirror.com
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1
 
 ENTRYPOINT ["./entrypoint.sh"]

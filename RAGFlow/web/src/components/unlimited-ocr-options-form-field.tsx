@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -36,7 +37,7 @@ export function UnlimitedOCROptionsFormField({
   return (
     <div className="space-y-4 border-l-2 border-primary/30 pl-4 ml-2">
       <div className="text-sm font-medium text-text-secondary">
-        Unlimited-OCR-2 Options
+        {controlLocale.t('controls.unlimitedOcr2Options')}
       </div>
 
       <RAGFlowFormItem

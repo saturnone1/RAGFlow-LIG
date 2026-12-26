@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import {
   Sheet,
   SheetContent,
@@ -32,7 +33,7 @@ export function LogSheet({
         <SheetHeader>
           <SheetTitle className="flex items-center gap-1">
             <NotebookText className="size-4" />
-            Log
+            {controlLocale.t('controls.log')}
           </SheetTitle>
         </SheetHeader>
         <section className="max-h-[82vh] overflow-auto mt-6">

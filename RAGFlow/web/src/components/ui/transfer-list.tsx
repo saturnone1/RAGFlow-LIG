@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 'use client';
 
 import { Button } from '@/components/ui/button';
@@ -103,7 +104,7 @@ export const TransferList = memo(function ({
       <div className="w-1/2 shadow-sm bg-background rounded-sm">
         <div className="flex items-center justify-between">
           <Input
-            placeholder="Search"
+            placeholder={controlLocale.t('controls.search')}
             className="rounded-br-none rounded-bl-none rounded-tr-none focus-visible:ring-0 focus-visible:border-blue-500"
             value={leftSearch}
             onChange={(e) => setLeftSearch(e.target.value)}
@@ -157,7 +158,7 @@ export const TransferList = memo(function ({
             <ChevronLeftIcon className="h-4 w-4" />
           </Button>
           <Input
-            placeholder="Search"
+            placeholder={controlLocale.t('controls.search')}
             className="rounded-bl-none rounded-br-none rounded-tl-none focus-visible:ring-0 focus-visible:border-blue-500"
             value={rightSearch}
             onChange={(e) => setRightSearch(e.target.value)}

@@ -20,7 +20,7 @@ export function formatDate(date: ConfigType) {
   if (!date) {
     return '';
   }
-  return dayjs(date).format('YYYY-MM-DD HH:mm:ss');
+  return dayjs(date).format(dayjs.locale() === 'ko' ? 'YYYY년 M월 D일 HH:mm:ss' : 'YYYY-MM-DD HH:mm:ss');
 }
 
 export function formatTime(date: ConfigType) {
@@ -31,15 +31,15 @@ export function formatTime(date: ConfigType) {
 }
 
 export function today() {
-  return formatDate(dayjs());
+  return dayjs().format('YYYY-MM-DD HH:mm:ss');
 }
 
 export function lastDay() {
-  return formatDate(dayjs().subtract(1, 'days'));
+  return dayjs().subtract(1, 'days').format('YYYY-MM-DD HH:mm:ss');
 }
 
 export function lastWeek() {
-  return formatDate(dayjs().subtract(1, 'weeks'));
+  return dayjs().subtract(1, 'weeks').format('YYYY-MM-DD HH:mm:ss');
 }
 
 export function formatPureDate(date: ConfigType) {

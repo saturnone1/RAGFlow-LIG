@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /**
  * FloatingSelectionToolbar — appears when text is selected,
  * provides formatting: heading, bold, italic, code, strikethrough, link, quote.
@@ -263,7 +264,7 @@ export default function FloatingSelectionToolbar() {
             fontWeight: 600,
           }}
           onClick={() => setShowHeadingMenu(!showHeadingMenu)}
-          title="Heading"
+          title={controlLocale.t('controls.heading')}
         >
           {headingLabels[currentBlock] || 'H'} ▾
         </button>
@@ -326,14 +327,14 @@ export default function FloatingSelectionToolbar() {
       <button
         style={currentBlock === 'paragraph' ? activeStyle : btnStyle}
         onClick={setParagraph}
-        title="Paragraph"
+        title={controlLocale.t('controls.paragraph')}
       >
         ¶
       </button>
       <button
         style={currentBlock === 'quote' ? activeStyle : btnStyle}
         onClick={setQuote}
-        title="Quote"
+        title={controlLocale.t('controls.quote')}
       >
         ❝
       </button>
@@ -343,7 +344,7 @@ export default function FloatingSelectionToolbar() {
         <button
           style={currentBlock === 'code' ? activeStyle : btnStyle}
           onClick={() => setShowCodeLang(!showCodeLang)}
-          title="Code Block"
+          title={controlLocale.t('controls.codeBlock')}
         >
           {'{}'}
         </button>
@@ -413,27 +414,27 @@ export default function FloatingSelectionToolbar() {
       />
 
       {/* Inline format controls */}
-      <button style={btnStyle} onClick={() => format('bold')} title="Bold">
+      <button style={btnStyle} onClick={() => format('bold')} title={controlLocale.t('controls.bold')}>
         <strong>B</strong>
       </button>
       <button
         style={{ ...btnStyle, fontStyle: 'italic' }}
         onClick={() => format('italic')}
-        title="Italic"
+        title={controlLocale.t('controls.italic')}
       >
         <em>I</em>
       </button>
       <button
         style={{ ...btnStyle, textDecoration: 'line-through' }}
         onClick={() => format('strikethrough')}
-        title="Strikethrough"
+        title={controlLocale.t('controls.strikethrough')}
       >
         <s>S</s>
       </button>
       <button
         style={{ ...btnStyle, fontFamily: 'monospace' }}
         onClick={() => format('code')}
-        title="Inline Code"
+        title={controlLocale.t('controls.inlineCode')}
       >
         &lt;/&gt;
       </button>

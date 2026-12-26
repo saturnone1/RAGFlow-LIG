@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 'use client';
 
 import {
@@ -138,14 +139,14 @@ export function FilesTable({
             (table.getIsSomePageRowsSelected() && 'indeterminate')
           }
           onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-          aria-label="Select all"
+          aria-label={controlLocale.t('controls.selectAll')}
         />
       ),
       cell: ({ row }) => (
         <Checkbox
           checked={row.getIsSelected()}
           onCheckedChange={(value) => row.toggleSelected(!!value)}
-          aria-label="Select row"
+          aria-label={controlLocale.t('controls.selectRow')}
           disabled={!row.getCanSelect()}
         />
       ),

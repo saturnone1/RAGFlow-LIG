@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { Collapse } from '@/components/collapse';
 import { CopyToClipboardWithText } from '@/components/copy-to-clipboard';
 import NumberInput from '@/components/originui/number-input';
@@ -139,7 +140,7 @@ export function WebHook() {
         )}
       </RAGFlowFormItem>
 
-      <Collapse title={<div>Security</div>}>
+      <Collapse title={<div>{controlLocale.t('controls.security')}</div>}>
         <section className="space-y-4">
           <RAGFlowFormItem
             name="security.auth_type"

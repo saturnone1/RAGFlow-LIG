@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -140,14 +141,14 @@ export const useMetadataColumns = ({
                   onCheckedChange={(value) =>
                     table.toggleAllPageRowsSelected(!!value)
                   }
-                  aria-label="Select all"
+                  aria-label={controlLocale.t('controls.selectAll')}
                 />
               ),
               cell: ({ row }: { row: Row<IMetaDataTableData> }) => (
                 <Checkbox
                   checked={row.getIsSelected()}
                   onCheckedChange={(value) => row.toggleSelected(!!value)}
-                  aria-label="Select row"
+                  aria-label={controlLocale.t('controls.selectRow')}
                 />
               ),
               enableSorting: false,

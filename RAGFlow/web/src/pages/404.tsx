@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -25,10 +26,10 @@ const NoFoundPage = () => {
     <div className="flex flex-col items-center justify-center min-h-[60vh]">
       <div className="text-6xl font-bold text-text-secondary mb-4">404</div>
       <div className="text-lg text-text-secondary mb-8">
-        Page not found, please enter a correct address.
+        {controlLocale.t('controls.pageNotFoundPleaseEnterA')}
       </div>
       <Button onClick={navigateToDefaultPage(location.pathname)}>
-        Business
+        {controlLocale.t('controls.business')}
       </Button>
     </div>
   );

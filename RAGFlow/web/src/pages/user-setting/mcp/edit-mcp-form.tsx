@@ -1,3 +1,4 @@
+import locale from '@/locales/config';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -169,7 +170,7 @@ export function EditMcpForm({
           name="authorization_token"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Authorization Token</FormLabel>
+              <FormLabel>{locale.t('interfaceText.authorizationToken')}</FormLabel>
               <FormControl>
                 <Input
                   placeholder={t('common.mcp.tokenPlaceholder')}

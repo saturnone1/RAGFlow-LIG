@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { cn } from '@/lib/utils';
 import { Clock } from 'lucide-react';
 import * as React from 'react';
@@ -619,7 +620,7 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
                   onClick={handleSetNow}
                   className="w-full text-xs"
                 >
-                  Now
+                  {controlLocale.t('controls.now')}
                 </Button>
               </div>
             )}

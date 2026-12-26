@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -54,7 +55,7 @@ function renderExperimentalLeaf(node: TreeSelectNode) {
     <div className="flex justify-between items-center gap-2 w-full">
       <span className="flex items-center gap-1.5 truncate">{node.label}</span>
       <span className="text-state-error text-sm flex-shrink-0">
-        Experimental
+        {controlLocale.t('controls.experimental')}
       </span>
     </div>
   );

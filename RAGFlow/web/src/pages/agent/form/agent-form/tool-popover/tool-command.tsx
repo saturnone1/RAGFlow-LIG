@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Command,
@@ -126,7 +127,7 @@ export function ToolCommand() {
     <Command>
       <CommandInput placeholder={t('flow.typeCommandORsearch')} />
       <CommandList>
-        <CommandEmpty>No results found.</CommandEmpty>
+        <CommandEmpty>{controlLocale.t('controls.noResultsFound')}</CommandEmpty>
         {Menus.map((x) => (
           <CommandGroup heading={x.label} key={x.label}>
             {x.list.map((y) => (
@@ -160,9 +161,9 @@ export function MCPCommand({ onChange, value }: ToolCommandProps) {
 
   return (
     <Command>
-      <CommandInput placeholder="Type a command or search..." />
+      <CommandInput placeholder={controlLocale.t('controls.typeACommandOrSearch')} />
       <CommandList>
-        <CommandEmpty>No results found.</CommandEmpty>
+        <CommandEmpty>{controlLocale.t('controls.noResultsFound')}</CommandEmpty>
         {data.mcp_servers.map((item) => {
           const isSelected = currentValue.includes(item.id);
 

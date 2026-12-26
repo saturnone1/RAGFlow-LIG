@@ -1,11 +1,13 @@
 {
     "id": 45,
     "title": {
+        "ko": "오디오",
         "en": "Audio",
         "de": "Audio",
         "zh": "音频"
     },
     "description": {
+        "ko": "음성 파일을 텍스트로 변환합니다.",
         "en": "This template transcribes audio files into text using a speech-to-text model. Supports .wav, .mp3, .aac, .flac, .ogg and other common audio formats.",
         "de": "Diese Vorlage transkribiert Audiodateien mithilfe eines Speech-to-Text-Modells in Text. Unterstützt .wav, .mp3, .aac, .flac, .ogg und andere gängige Audioformate.",
         "zh": "此模板使用语音转文本模型将音频文件转录为文本。支持 .wav、.mp3、.aac、.flac、.ogg 及其他常见音频格式。"

@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /**
  * ToolbarPlugin — editor toolbar with Toggle Source and Table of Contents.
  */
@@ -97,10 +98,10 @@ export default function ToolbarPlugin({ onToggleSource, showSource }: Props) {
             background: showSource ? 'var(--nim-bg-selected)' : 'transparent',
             color: showSource ? 'var(--nim-primary)' : 'var(--nim-text-muted)',
           }}
-          title="Source"
+          title={controlLocale.t('controls.source')}
         >
           <Code className="size-3.5" />
-          Source
+          {controlLocale.t('controls.source')}
         </button>
         <button
           type="button"
@@ -122,7 +123,7 @@ export default function ToolbarPlugin({ onToggleSource, showSource }: Props) {
             fontFamily: 'inherit',
           }}
         >
-          ☰ Outline
+          {controlLocale.t('controls.outline')}
         </button>
       </div>
 
@@ -154,7 +155,7 @@ export default function ToolbarPlugin({ onToggleSource, showSource }: Props) {
               borderBottom: '1px solid var(--nim-border)',
             }}
           >
-            Table of Contents
+            {controlLocale.t('controls.tableOfContentsLabel')}
           </div>
           {tocItems.map((item, i) => (
             <div

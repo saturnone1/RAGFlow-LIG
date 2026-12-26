@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import HighLightMarkdown from '@/components/highlight-markdown';
 import {
   Timeline,
@@ -283,7 +284,7 @@ export const WorkFlowTimeline = ({
                               { 'bg-state--error': !isEmpty(x.data.error) },
                             )}
                           >
-                            <span className="sr-only">Online</span>
+                            <span className="sr-only">{controlLocale.t('controls.online')}</span>
                           </span>
                         </div>
                       </AccordionTrigger>
@@ -294,7 +295,7 @@ export const WorkFlowTimeline = ({
                               <>
                                 <JsonViewer
                                   data={inputs}
-                                  title="Input"
+                                  title={controlLocale.t('controls.input')}
                                 ></JsonViewer>
 
                                 <JsonViewer

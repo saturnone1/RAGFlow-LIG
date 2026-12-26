@@ -83,7 +83,7 @@ export const RAGFlowAvatar = memo(
         {...props}
         className={cn(className, { 'rounded-md': !isPerson })}
       >
-        <AvatarImage src={avatar} />
+        <AvatarImage src={avatar && /^(?:data:image\/|blob:|\/(?!\/))/.test(avatar) ? avatar : undefined} />
         <AvatarFallback
           className="flex items-center justify-center bg-gradient-to-b text-white"
           style={{

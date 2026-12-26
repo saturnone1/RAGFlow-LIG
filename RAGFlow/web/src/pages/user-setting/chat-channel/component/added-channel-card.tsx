@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -167,7 +168,7 @@ export const AddedChannelCard = (props: IAddedChannelCardProps) => {
                     setQrError('');
                     setQrVisible(true);
                   }}
-                  title="Show QR"
+                  title={controlLocale.t('controls.showQr')}
                 >
                   <QrCode size={14} />
                 </Button>
@@ -201,13 +202,13 @@ export const AddedChannelCard = (props: IAddedChannelCardProps) => {
       <Modal
         open={qrVisible}
         onOpenChange={(open) => !open && setQrVisible(false)}
-        title="WhatsApp QR Code"
+        title={controlLocale.t('controls.whatsappQrCode')}
         size="large"
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => void loadQr()}>
               <RefreshCw className={qrLoading ? 'animate-spin' : ''} />
-              Refresh
+              {controlLocale.t('controls.refresh')}
             </Button>
             <Button onClick={() => setQrVisible(false)}>
               {t('common.close')}
@@ -228,12 +229,12 @@ export const AddedChannelCard = (props: IAddedChannelCardProps) => {
           {qrData ? (
             <img
               src={qrData}
-              alt="WhatsApp QR"
+              alt={controlLocale.t('controls.whatsappQr')}
               className="mx-auto w-56 max-w-full rounded-lg border border-border-button bg-white"
             />
           ) : (
             <div className="text-sm text-text-secondary">
-              QR is not ready yet.
+              {controlLocale.t('controls.qrIsNotReadyYet')}
             </div>
           )}
         </div>

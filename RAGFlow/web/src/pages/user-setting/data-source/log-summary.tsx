@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { RunningStatus } from '@/pages/dataset/dataset/constant';
 import { IDataSourceLog } from './interface';
 
@@ -48,7 +49,7 @@ export const TaskCountdown = ({
 
   return (
     <span className="tabular-nums">
-      Task starts in {formatDuration(remainingSeconds)}
+      {controlLocale.t('controls.taskStartsIn')} {formatDuration(remainingSeconds)}
     </span>
   );
 };

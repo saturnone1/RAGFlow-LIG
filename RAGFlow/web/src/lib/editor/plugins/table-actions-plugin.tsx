@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /**
  * TableActionsPlugin — floating toolbar for table editing.
  * Appears above the table when cursor is inside it.
@@ -247,12 +248,12 @@ export default function TableActionsPlugin() {
         onClick={handleRemoveRow}
         disabled={rows <= 1}
         style={{ ...btnStyle, opacity: rows <= 1 ? 0.35 : 1 }}
-        title="Delete row"
+        title={controlLocale.t('controls.deleteRow')}
       >
         −R
       </button>
       <span style={countStyle}>{rows}</span>
-      <button onClick={handleAddRow} style={btnStyle} title="Add row">
+      <button onClick={handleAddRow} style={btnStyle} title={controlLocale.t('controls.addRow')}>
         +R
       </button>
 
@@ -270,12 +271,12 @@ export default function TableActionsPlugin() {
         onClick={handleRemoveCol}
         disabled={cols <= 1}
         style={{ ...btnStyle, opacity: cols <= 1 ? 0.35 : 1 }}
-        title="Delete column"
+        title={controlLocale.t('controls.deleteColumn')}
       >
         −C
       </button>
       <span style={countStyle}>{cols}</span>
-      <button onClick={handleAddCol} style={btnStyle} title="Add column">
+      <button onClick={handleAddCol} style={btnStyle} title={controlLocale.t('controls.addColumn')}>
         +C
       </button>
 
@@ -292,21 +293,21 @@ export default function TableActionsPlugin() {
       <button
         onClick={() => setAlignment('left')}
         style={btnStyle}
-        title="Align left"
+        title={controlLocale.t('controls.alignLeft')}
       >
         ⇤
       </button>
       <button
         onClick={() => setAlignment('center')}
         style={btnStyle}
-        title="Align center"
+        title={controlLocale.t('controls.alignCenter')}
       >
         ⇔
       </button>
       <button
         onClick={() => setAlignment('right')}
         style={btnStyle}
-        title="Align right"
+        title={controlLocale.t('controls.alignRight')}
       >
         ⇥
       </button>

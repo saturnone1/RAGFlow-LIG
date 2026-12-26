@@ -45,7 +45,7 @@ function Invoke-DockerCapture([string[]]$Arguments, [switch]$AllowFailure) {
 }
 $sourcePath = [IO.Path]::GetFullPath($Source)
 if (-not (Test-Path -LiteralPath $sourcePath -PathType Container)) { throw "Source directory not found: $sourcePath" }
-$imageArchive = Join-Path $sourcePath "lig-ragflow-images-v1.1.0-lig.1.tar.gz"
+$imageArchive = Join-Path $sourcePath "lig-ragflow-images-v1.1.0-lig.2.tar.gz"
 $manifestPath = Join-Path $sourcePath "manifest.json"
 foreach ($file in @($imageArchive, $manifestPath)) { if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required archive not found: $file" } }
 
@@ -53,7 +53,7 @@ $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | Convert
 if ($manifest.bundleFormat -ne 13) {
     throw "Unsupported air-gap bundle format: $($manifest.bundleFormat)"
 }
-if ($manifest.uiImage -ne "lig/ragflow:v1.1.0-lig.1") {
+if ($manifest.uiImage -ne "lig/ragflow:v1.1.0-lig.2") {
     throw "Unsupported or missing UI image in manifest: $($manifest.uiImage)"
 }
 if ($manifest.mcpImage -ne "lig/ragflow-mcp:v1.1.0-lig.1") {

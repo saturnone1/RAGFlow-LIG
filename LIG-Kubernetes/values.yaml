@@ -14,7 +14,7 @@ config:
   extraEnv: {}
 
 ragflow:
-  image: lig/ragflow:v1.1.0-lig.1
+  image: lig/ragflow:v1.1.0-lig.2
   imagePullPolicy: IfNotPresent
   # 공식 내장 MCP(검색·데이터셋/채팅 목록). host 모드로 요청마다 개인 API 키(Bearer)를 확인합니다.
   # 내부 ClusterIP Service로만 열리며 외부 노출은 README의 "공식 MCP" 절을 따릅니다.
