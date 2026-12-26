@@ -171,12 +171,10 @@ COPY docs docs
 RUN --mount=type=cache,id=ragflow_npm,target=/root/.npm,sharing=locked \
     cd web && NODE_OPTIONS="--max-old-space-size=8192" VITE_BUILD_SOURCEMAP=false VITE_MINIFY=esbuild npm run build
 
-# Stamp the build version into /ragflow/VERSION. Requires git, which must be
-# preinstalled in the github_action_runner base image (the former apt-get install
-# git step was removed), and the host .git tree bound in at build time.
-RUN --mount=type=bind,source=.git,target=/ragflow/.git \
-    version_info=$(git describe --tags --match=v* --first-parent --always) && \
-    echo "$version_info" > /ragflow/VERSION
+# Stamp the build version into /ragflow/VERSION. This directory is a subtree of
+# the LIG repository and has no .git of its own, so the version is passed in.
+ARG RAGFLOW_VERSION=v1.1.0-lig.1
+RUN echo "$RAGFLOW_VERSION" > /ragflow/VERSION
 
 
 
