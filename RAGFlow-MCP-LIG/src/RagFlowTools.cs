@@ -14,7 +14,7 @@ public sealed class RagFlowTools
     [McpServerTool, Description("Prepare and return the authenticated user's isolated server file workspace. Upload and download paths are relative to this workspace; paths belonging to another user are rejected.")]
     public Task<object> RagFlowFileWorkspace() => _client.FileWorkspaceAsync();
 
-    [McpServerTool(ReadOnly = true), Description("List the RAGFlow v0.27.2 API areas and routes available through the generic MCP API tools.")]
+    [McpServerTool(ReadOnly = true), Description("List the " + RagFlowApiCatalog.Version + " API areas and routes available through the generic MCP API tools.")]
     public object RagFlowApiCatalog() => global::RagFlowApiCatalog.Describe();
 
     [McpServerTool, Description("Call any non-streaming RAGFlow /api/v1 JSON or text endpoint. Use a relative path such as api/v1/models or api/v1/retrieval. Set stream=false for completion APIs. Non-GET methods require writes to be enabled.")]

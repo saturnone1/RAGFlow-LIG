@@ -246,10 +246,8 @@ function Ensure-LigSecrets {
             Write-Host "Recovered the existing document password key from the LIG runtime."
         }
     }
-    if ([string]::IsNullOrWhiteSpace($currentValue) -or $currentValue -eq "generate-a-base64-encoded-32-byte-key") {
-        $keyLine = "LIG_DOCUMENT_PASSWORD_KEY=$(New-RandomSecret)"
-        if ($keyLineIndex -ge 0) { $lines[$keyLineIndex] = $keyLine } else { $lines += $keyLine }
-        Write-Host "Generated the local document password encryption key in LIG-Deployment\.env.secret."
+    if ($keyLineIndex -ge 0 -and $currentValue -eq "generate-a-base64-encoded-32-byte-key") {
+        $lines[$keyLineIndex] = "LIG_DOCUMENT_PASSWORD_KEY="
     }
     if ($legacyKeyLineIndex -ge 0) { $lines = @($lines | Where-Object { $_ -notmatch '^\s*LIG_PDF_PASSWORD_KEY=' }) }
     if (-not ($lines | Where-Object { $_ -match '^\s*LIG_DOCUMENT_PASSWORD_KEY_ID=' })) {

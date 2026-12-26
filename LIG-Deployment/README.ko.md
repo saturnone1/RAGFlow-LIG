@@ -64,7 +64,7 @@ Copy-Item .env.secret.example .env.secret
 .\lig-ragflow.ps1 start
 ```
 
-`config`는 문서 암호 키와 OCR 내부 통신 토큰만 생성합니다. MCP 인증 정보는 서버에 만들지 않으며 각 클라이언트가 개인 RAGFlow API 키를 Bearer로 전달합니다. `verify-cpu-images.ps1`은 별도 테스트 패키지를 설치하지 않고 빌드된 이미지 안에서 암호 PDF의 실제 본문 보존, 일반 문서의 잔존 암호 제거, 청킹 방식 변경 시 봉인 암호 승계, OCR/청킹 런타임 패치 포함, 한국어 PP-OCRv5 모델 메타데이터와 대형 페이지 축소 계산, MCP .NET 런타임을 검사합니다.
+`config`는 OCR 내부 통신 토큰만 생성합니다. MCP 인증 정보는 서버에 만들지 않으며 각 클라이언트가 개인 RAGFlow API 키를 Bearer로 전달합니다. `verify-cpu-images.ps1`은 별도 테스트 패키지를 설치하지 않고 빌드된 이미지 안에서 암호 PDF의 실제 본문 보존, 일반 문서의 잔존 암호 제거, 청킹 방식 변경 시 봉인 암호 승계, OCR/청킹 런타임 패치 포함, 한국어 PP-OCRv5 모델 메타데이터와 대형 페이지 축소 계산, MCP .NET 런타임을 검사합니다.
 
 서버 이미지 `lig/ragflow:v1.1.0-lig.1`은 `RAGFlow/Dockerfile`로 `lig-ragflow.ps1 ragflow-build`가 만듭니다(인터넷 연결 PC, `infiniflow/ragflow_deps` 필요). 이 PC에서는 아직 만들지 않았으므로 이미지가 없으면 `start`가 이 절차를 안내하며 중단합니다. 이전 v0.27.2 UI/GPU 이미지는 지원하지 않습니다. 서버 서비스는 공식 `entrypoint.sh`와 Go `ragflow_server`를 그대로 사용하며, 시작 전에 `ragflow-migrate`(`--migrate`)가 한 번 실행됩니다. `RAGFlow/docker/.env`는 v1.1.0 공식 기본값 사본입니다.
 
@@ -134,7 +134,7 @@ upstream Compose의 `deepdoc` 서비스는 선택 프로파일이며 LIG 기본 
 
 암호화된 바이너리 HWP는 검증된 공개 복호화 구현이 없어 현재 명시적으로 거부하며 HWPX 또는 DOCX로 다시 저장해야 합니다. HWP 배포용 문서, PDF 권한 제한, Office 편집·시트 보호처럼 열람이 아니라 사용 권한을 제한하는 문서는 우회하지 않습니다. Microsoft IRM/MIP/AIP, FASOO 등 계정·인증서·권한 서버 기반 DRM도 대상이 아닙니다. 레거시 `.xls`와 `.ppt`의 오래된 암호 규격은 복호화 라이브러리의 실험적·부분 지원 범위에 따라 거부될 수 있습니다.
 
-`LIG_DOCUMENT_PASSWORD_KEY`는 최초 `config`/`start` 또는 에어갭 반입 때 자동 생성됩니다. 기존 `LIG_PDF_PASSWORD_KEY`가 있으면 같은 키 값을 새 이름으로 자동 이전하여 저장된 PDF 암호를 계속 사용할 수 있습니다. 이 값을 잃거나 바꾸면 기존에 저장한 문서 비밀번호를 해제할 수 없으므로 `.env.secret`을 운영 백업에 포함하되 Git이나 에어갭 배포 묶음에는 넣지 마십시오. 비밀번호 평문과 내부 암호문은 API 응답 및 진단 출력에 포함되지 않습니다. 운영 중 키는 `rotate-document-password-key.ps1 audit|rotate`로 감사·회전하며, 회전 전 백업과 DB를 같은 복구 시점으로 관리합니다.
+`LIG_DOCUMENT_PASSWORD_KEY`는 새 설치에서 비워 두며, 서버가 Kvrocks의 공통 비밀에서 키를 파생합니다(Kvrocks 데이터와 백업을 보존하십시오). 기존 설치가 이 값을 쓰고 있으면 `.env.secret`의 값(또는 실행 중 컨테이너의 값, 기존 `LIG_PDF_PASSWORD_KEY`)을 `config`/`start`가 그대로 승계하며 설정된 키가 항상 우선합니다. 이전 키는 `LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS`로 계속 읽습니다. 키 없이 운영을 시작한 뒤 새 키를 지정하거나, 키를 쓰던 설치에서 값을 지우면 기존에 저장한 문서 비밀번호를 해제할 수 없으므로 `.env.secret`을 운영 백업에 포함하되 Git이나 에어갭 배포 묶음에는 넣지 마십시오. 비밀번호 평문과 내부 암호문은 API 응답 및 진단 출력에 포함되지 않습니다. 운영 중 키는 `rotate-document-password-key.ps1 audit|rotate`로 감사·회전하며, 회전 전 백업과 DB를 같은 복구 시점으로 관리합니다.
 
 DeepDOC는 삭제하지 않습니다. DeepDOC는 OCR뿐 아니라 레이아웃, 표, 좌표와 이미지 영역을 처리하며 영어·중국어 문서 및 복잡한 편집 문서에서 여전히 별도 가치가 있습니다. 한국어 스캔 문서에서는 DeepDOC 문자 사전에 한글이 없어 PaddleOCR를 사용합니다.
 
@@ -177,6 +177,8 @@ RAGFLOW_DEEPDOC_INFERENCE_CONCURRENCY=1
 사내 원격 PaddleX/PaddleOCR 서빙 주소를 직접 등록할 때는 `API 방식`을 사용합니다. `자동`은 번들 내부 `paddleocr`/`paddleocr-vl` 주소에는 RAGFlow Job API를, 그 밖의 주소에는 페이지 이미지를 Base64 JSON으로 보내는 PaddleX API를 선택합니다. 주소 형태가 자동 판별과 다르면 `RAGFlow Job API` 또는 `PaddleX Image API`로 명시하십시오. 이미지 API 동시 요청 수와 PDF 렌더링 DPI는 데이터셋 설정과 모델 공급자 설정에서 변경할 수 있으며, DPI는 번들 Job API에도 같은 작업 단위로 전달됩니다. 기본 144 DPI는 MIL-STD-2525C의 본문·기호표·혼합 페이지를 144/180/216/240/300 DPI로 비교했을 때 평균 단어 F1이 가장 높고 300 DPI 대비 픽셀량이 약 23%여서 선택했습니다. 아주 작은 글자의 검출량이 부족한 스캔 문서만 216 DPI를 먼저 시험하십시오.
 
 모델 공급자 화면의 PaddleOCR 프로파일은 서로 독립된 인스턴스입니다. `paddleocr-from-env`는 일반 PP-OCRv5, `paddleocr-vl-from-env`는 PaddleOCR-VL이며 사용자가 추가한 사내 원격 프로파일은 입력한 인스턴스 이름으로 별도 보존됩니다. 모델 목록을 열 때 두 번들 프로파일을 각각 관리하고, URL·토큰·알고리즘을 인스턴스 ID 기준으로 조회하므로 첫 번째 PaddleOCR 모델이 임의로 선택되지 않습니다. 과거 자동 생성된 `paddleocr-from-env(숫자)` 중 URL과 알고리즘이 정식 프로파일과 같은 항목은 데이터셋·문서 참조를 정식 이름으로 트랜잭션 마이그레이션한 뒤 비활성화합니다. 이미 비활성화된 항목에는 반복 UPDATE를 하지 않습니다. 데이터셋에서 특정 프로파일을 선택하면 그 전체 모델 식별자가 작업에 저장됩니다.
+
+`paddleocr-vl-from-env`는 서버 환경변수 `PADDLEOCR_VL_BASE_URL`(필수)과 `PADDLEOCR_VL_ACCESS_TOKEN`(선택)으로 자동 등록됩니다. 일반 OCR의 `PADDLEOCR_BASE_URL`·`PADDLEOCR_ACCESS_TOKEN`·`PADDLEOCR_ALGORITHM`은 읽지 않으며 알고리즘은 `PaddleOCR-VL`로 고정입니다. Compose는 두 값을 `paddleocr-vl` 게이트웨이와 `PADDLEOCR_VL_INTERNAL_TOKEN`으로, Helm은 `paddleocrVl.enabled=true`일 때 같은 값으로 설정합니다.
 
 PaddleX의 `/ocr`와 `/layout-parsing` endpoint는 PDF 파일 자체가 아니라 이미지 입력을 받습니다. `PaddleX Image API` 경로는 PDF를 기본 144 DPI로 렌더링하고 `이미지 API 동시 요청` 수만큼만 메모리에 올려 페이지 순서를 유지한 채 결과를 합칩니다. PDF 헤더 앞에 불필요한 바이트가 붙은 파일도 첫 1,024바이트와 pypdf 판별을 통해 PDF로 처리합니다. 따라서 원격 PaddleX에서 PDF가 거부되는 문제를 단순 재시도가 아니라 입력 형식 변환으로 해결합니다.
 

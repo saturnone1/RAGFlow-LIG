@@ -42,7 +42,7 @@ pwsh ./Test-LigKubernetes.ps1
 pwsh ./Export-LigKubernetes.ps1 -Destination D:\Transfer\LIG-Kubernetes
 ```
 
-기본 Secret 이름을 바꾸려면 두 스크립트에 같은 `-Name`/`-SecretName`을 전달합니다. 설치 스크립트가 Chart 값도 같은 이름으로 고정합니다. Secret 특히 `LIG_DOCUMENT_PASSWORD_KEY`를 잃으면 저장된 PDF 암호를 복호화할 수 없으므로 반드시 별도 백업하십시오.
+기본 Secret 이름을 바꾸려면 두 스크립트에 같은 `-Name`/`-SecretName`을 전달합니다. 설치 스크립트가 Chart 값도 같은 이름으로 고정합니다. 새 설치는 `LIG_DOCUMENT_PASSWORD_KEY` 없이 Kvrocks 공통 비밀에서 키가 파생되므로 Kvrocks PVC와 백업을 보존하십시오. 키를 지정해 운영 중이면 이를 잃을 때 저장된 문서 암호를 복호화할 수 없으므로 Secret을 별도 백업하십시오.
 
 ## 선택 기능
 
@@ -106,5 +106,5 @@ Docker 볼륨 백업을 Kubernetes PVC에 복원하는 작업은 실제 StorageC
 - 신규 설치인지 기존 Docker 데이터 승계인지
 - 백업 파일을 올릴 임시 PVC 또는 사내 오브젝트 저장소
 - StatefulSet 정지와 PVC 단독 마운트 절차
-- 기존 MySQL·Kvrocks·MinIO 비밀번호와 `LIG_DOCUMENT_PASSWORD_KEY` 승계
+- 기존 MySQL·Kvrocks·MinIO 비밀번호와, 기존 설치가 사용 중이던 경우에만 `LIG_DOCUMENT_PASSWORD_KEY` 승계
 - 복원 후 Infinity 인덱스와 문서 개수 대조

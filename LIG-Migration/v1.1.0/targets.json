@@ -1,7 +1,6 @@
 [
   "cmd/ragflow_server.go",
   "conf/models/paddleocr_local.json",
-  "docker/.env",
   "internal/agent/tool/retrieval_nlp.go",
   "internal/agentic_rag/compiled_serve_smoke_manual_test.go",
   "internal/common/environments.go",

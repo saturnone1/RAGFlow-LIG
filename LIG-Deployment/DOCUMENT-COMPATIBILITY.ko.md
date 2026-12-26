@@ -47,7 +47,7 @@ HWP/HWPX 변환은 문단, 표, 각주·미주·머리말·꼬리말 텍스트�
 
 ## 암호 키 회전
 
-`.env.secret`의 다음 세 값을 모든 RAGFlow API/작업자 노드에 동일하게 배포합니다.
+키 회전 또는 기존 키 승계에만 필요한 선택 설정입니다. 새 설치에서는 `LIG_DOCUMENT_PASSWORD_KEY`를 비워 두면 서버가 Kvrocks 공통 비밀에서 키를 파생하며, 설정되어 있으면 항상 그 키를 우선 사용합니다. 키 없이 운영 중인 설치에 새 키를 지정하면 기존 기록을 읽지 못하므로 회전은 키를 이미 지정한 설치에서만 하십시오. `.env.secret`의 다음 세 값을 모든 RAGFlow API/작업자 노드에 동일하게 배포합니다.
 
 ```dotenv
 LIG_DOCUMENT_PASSWORD_KEY=<base64 32-byte active key>
