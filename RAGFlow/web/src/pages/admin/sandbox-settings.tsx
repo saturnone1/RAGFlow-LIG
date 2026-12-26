@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { FormEvent, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -614,7 +615,7 @@ function AdminSandboxSettings() {
                                 <CollapsibleTrigger className="group w-full text-left">
                                   <div className="flex items-center justify-between rounded-md border border-border-button px-4 py-3 transition-colors hover:bg-bg-card">
                                     <h4 className="text-sm font-medium text-text-primary">
-                                      Runtime Settings
+                                      {controlLocale.t('controls.runtimeSettings')}
                                     </h4>
                                     <LucideChevronDown className="size-4 text-text-secondary transition-transform group-data-[state=open]:rotate-180" />
                                   </div>
@@ -678,11 +679,10 @@ function AdminSandboxSettings() {
                                               <span className="text-state-error">
                                                 *
                                               </span>
-                                              Authentication
+                                              {controlLocale.t('controls.authentication')}
                                             </h4>
                                             <p className="text-xs text-text-secondary mt-1">
-                                              Choose one authentication method
-                                              for the SSH connection.
+                                              {controlLocale.t('controls.chooseOneAuthenticationMethodForThe')}
                                             </p>
                                           </div>
 
@@ -699,10 +699,10 @@ function AdminSandboxSettings() {
                                           >
                                             <TabsList className="grid w-full grid-cols-2">
                                               <TabsTrigger value="password">
-                                                Password
+                                                {controlLocale.t('controls.password')}
                                               </TabsTrigger>
                                               <TabsTrigger value="private_key">
-                                                Private Key
+                                                {controlLocale.t('controls.privateKey')}
                                               </TabsTrigger>
                                             </TabsList>
 
@@ -785,9 +785,7 @@ function AdminSandboxSettings() {
                                                     {fieldName ===
                                                       'passphrase' && (
                                                       <p className="text-xs text-text-secondary">
-                                                        Only required when the
-                                                        private key itself is
-                                                        encrypted.
+                                                        {controlLocale.t('controls.onlyRequiredWhenThePrivateKey')}
                                                       </p>
                                                     )}
                                                   </div>
@@ -802,7 +800,7 @@ function AdminSandboxSettings() {
                                         <div className="space-y-4 rounded-md border border-border-button p-4">
                                           <div>
                                             <h4 className="text-sm font-medium text-text-primary">
-                                              Execution
+                                              {controlLocale.t('controls.execution')}
                                             </h4>
                                             <p className="text-xs text-text-secondary mt-1">
                                               Configure the remote workspace and
@@ -897,7 +895,7 @@ function AdminSandboxSettings() {
                                   <div className="flex items-center justify-between rounded-md border border-border-button px-4 py-3 transition-colors hover:bg-bg-card">
                                     <div>
                                       <h4 className="text-sm font-medium">
-                                        Deployment Defaults
+                                        {controlLocale.t('controls.deploymentDefaults')}
                                       </h4>
                                       <p className="text-xs text-text-secondary mt-1">
                                         Read-only values loaded from the current

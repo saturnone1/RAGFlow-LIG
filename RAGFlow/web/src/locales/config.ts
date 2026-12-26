@@ -3,6 +3,8 @@ import { CompilationTranslations } from '@/ee/locales/compilation';
 import { LanguageAbbreviation } from '@/constants/common';
 import storage from '@/utils/authorization-util';
 import dayjs from 'dayjs';
+import 'dayjs/locale/ko';
+import translation_ko from './ko';
 import i18n from 'i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 import { upperFirst } from 'lodash';
@@ -52,7 +54,7 @@ export const supportedLanguages = supportedLanguageCodes.map((code) => {
 });
 
 export const DEFAULT_LANGUAGE_CODE =
-  import.meta.env.VITE_DEFAULT_LANGUAGE_CODE || LanguageAbbreviation.En;
+  import.meta.env.VITE_DEFAULT_LANGUAGE_CODE || LanguageAbbreviation.Ko;
 
 // Enterprise customization overlays: the enterprise repository carries real
 // implementations under `web/src/ee/locales/`; upstream ships no-op stubs
@@ -64,6 +66,7 @@ import translation_zh_private from '@/ee/locales/zh-private';
 import translation_zh_traditional_private from '@/ee/locales/zh-traditional-private';
 
 const resources = {
+  [LanguageAbbreviation.Ko]: translation_ko,
   [LanguageAbbreviation.En]: merge(translation_en, translation_en_private, {
     translation: merge(
       {},
@@ -106,6 +109,7 @@ i18n
     supportedLngs: supportedLanguageCodes,
     resources,
     fallbackLng: DEFAULT_LANGUAGE_CODE,
+    lng: storage.getLanguage() || DEFAULT_LANGUAGE_CODE,
     interpolation: {
       escapeValue: false,
     },

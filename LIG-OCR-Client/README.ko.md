@@ -2,13 +2,13 @@
 
 본인 PC에서 서버로 접속해 개인 OCR 작업을 가져와 처리합니다. 이미지는 서버와 같은 Go 바이너리(`ragflow_server --personal-ocr`)이며 CPU 전용입니다. 클라이언트가 서버로 먼저 접속하는 pull 방식(protocol 2)이므로 PC에서 열어야 하는 수신 포트나 방화벽 규칙이 없습니다.
 
-- 이미지: `lig/ocr-client:v1.1.0-lig.1` (`lig/ragflow:v1.1.0-lig.1` 기반)
+- 이미지: `lig/ocr-client:v1.1.0-lig.1` (`lig/ragflow:v1.1.0-lig.2` 기반)
 - 인증: 서버 UI에서 발급한 본인 개인 API 키. 서버 인증서는 검증하지 않으므로 인증서 신뢰 설정이 필요 없습니다.
 - 엔진: `deepdoc`(기본, 이미지 내장 모델) 또는 `paddleocr-vl`.
 
 ## 1. 사전 준비와 이미지 반입
 
-이미지 빌드는 `lig/ragflow:v1.1.0-lig.1`이 있는 PC에서 `Build.ps1`로 하고, 오프라인 PC에는 `Export.ps1` 결과 폴더를 옮겨 `Import.ps1`로 반입합니다.
+이미지 빌드는 `lig/ragflow:v1.1.0-lig.2`이 있는 PC에서 `Build.ps1`로 하고, 오프라인 PC에는 `Export.ps1` 결과 폴더를 옮겨 `Import.ps1`로 반입합니다.
 
 ## 2. 설치
 

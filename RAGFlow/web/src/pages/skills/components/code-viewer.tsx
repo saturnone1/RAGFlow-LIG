@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -104,7 +105,7 @@ const CodeViewer: React.FC<CodeViewerProps> = ({ content, filename }) => {
         <div className="flex items-center gap-2">
           <Badge variant="secondary">{language}</Badge>
           <span className="text-xs text-muted-foreground">
-            {lineCount} lines | {formatSize(charCount)}
+            {lineCount} {controlLocale.t('controls.lines')} {formatSize(charCount)}
           </span>
         </div>
       </div>

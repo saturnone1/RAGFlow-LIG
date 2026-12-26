@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { Spin } from '@/components/ui/spin';
 import request from '@/utils/next-request';
 import classNames from 'classnames';
@@ -93,7 +94,7 @@ export const AudioPreviewer: React.FC<AudioPreviewerProps> = ({
           className="flex h-full items-center justify-center text-text-secondary"
           data-testid="document-audio-error"
         >
-          Failed to load audio
+          {controlLocale.t('controls.failedToLoadAudio')}
         </div>
       )}
     </div>

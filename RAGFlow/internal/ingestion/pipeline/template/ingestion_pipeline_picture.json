@@ -1,11 +1,13 @@
 {
     "id": 47,
     "title": {
+        "ko": "이미지",
         "en": "Picture",
         "de": "Bild & Video",
         "zh": "图片与视频"
     },
     "description": {
+        "ko": "이미지에서 텍스트를 인식하고 내용을 추출합니다.",
         "en": "This template extracts text from images via OCR and describes video content using vision models. Supports .jpg, .png, .gif image formats and .mp4, .avi, .mkv video formats.",
         "de": "Diese Vorlage extrahiert Text aus Bildern mittels OCR und beschreibt Videoinhalte mithilfe von Vision-Modellen. Unterstützt .jpg, .png, .gif Bildformate und .mp4, .avi, .mkv Videoformate.",
         "zh": "此模板通过OCR从图片中提取文本，并使用视觉模型描述视频内容。支持 .jpg、.png、.gif 图片格式和 .mp4、.avi、.mkv 视频格式。"

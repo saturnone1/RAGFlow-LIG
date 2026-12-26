@@ -11,7 +11,7 @@
 
 ## v1.1.0 이미지 이름과 빌드 경로
 
-현재 소스(`RAGFlow/` = 공식 v1.1.0, 43ee1ef 기준 LIG 구성)의 배포 이미지 이름은 `lig/ragflow:v1.1.0-lig.1`, `lig/ragflow-mcp:v1.1.0-lig.1`, `lig/paddleocr-ko:v1.1.0-lig.1`입니다. 서버 이미지는 `RAGFlow/Dockerfile`(`LIG-Deployment/lig-ragflow.ps1 ragflow-build`)로 빌드하며 `infiniflow/ragflow_deps`와 인터넷이 필요합니다. 이 이미지들은 아직 만들지 않았고 위 v1.0.0 반입본에도 들어 있지 않습니다. DeepDOC GPU 이미지는 제공하지 않습니다.
+현재 소스(`RAGFlow/` = 공식 v1.1.0, 43ee1ef 기준 LIG 구성)의 배포 이미지 이름은 `lig/ragflow:v1.1.0-lig.2`, `lig/ragflow-mcp:v1.1.0-lig.1`, `lig/paddleocr-ko:v1.1.0-lig.1`입니다. 서버 이미지는 `RAGFlow/Dockerfile`(`LIG-Deployment/lig-ragflow.ps1 ragflow-build`)로 빌드하며 `infiniflow/ragflow_deps`와 인터넷이 필요합니다. 위 v1.0.0 반입본에는 새 서버 이미지가 없습니다. DeepDOC GPU 이미지는 제공하지 않습니다.
 
 
 | 묶음 | 설치 위치 | 포함 내용 |
@@ -37,3 +37,5 @@ manifest.json의 SHA-256과 바이트 크기를 대조하십시오. 각 폴더�
 ## 패키징 도구
 
 패키징 도구(build_release.py, artifacts.json, release.json, 관련 시험)는 v1.0.0 전용이었고 삭제했습니다. 필요하면 git 태그 `release/ragflow-v1.0.0-lig-canonical`를 체크아웃해 사용하십시오.
+
+[폐쇄망 점검 결과](AIRGAP-CHECK.ko.md) · [한국어 용어집](TERMS.ko.md)

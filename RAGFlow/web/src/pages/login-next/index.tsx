@@ -212,12 +212,13 @@ const Login = () => {
     }
   }, [isLogin, navigateToHome]);
 
+  const tInvalidEmail = useTranslation().t('interfaceText.invalidEmail');
   const FormSchema = z
     .object({
       nickname: z.string(),
       email: z
         .string()
-        .email()
+        .email({ message: tInvalidEmail })
         .min(1, { message: t('emailPlaceholder') }),
       password: z.string().min(1, { message: t('passwordPlaceholder') }),
       remember: z.boolean().optional(),

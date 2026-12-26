@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { FileUploadProps } from '@/components/file-upload';
 import { NextMessageInput } from '@/components/message-input/next';
 import MarkdownContent from '@/components/next-markdown-content';
@@ -206,11 +207,11 @@ export function SessionChat({ session }: SessionChatProps) {
           >
             {sessionLoading ? (
               <div className="flex items-center justify-center h-full">
-                Loading...
+                {controlLocale.t('controls.loadingLabelText')}
               </div>
             ) : derivedMessages.length === 0 ? (
               <div className="flex items-center justify-center h-full text-text-secondary">
-                No messages in this session
+                {controlLocale.t('controls.noMessagesInThisSession')}
               </div>
             ) : (
               <VirtualMessageList

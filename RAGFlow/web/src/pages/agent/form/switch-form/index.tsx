@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { SelectWithSearch } from '@/components/originui/select-with-search';
 import { RAGFlowFormItem } from '@/components/ragflow-form';
 import { BlockButton, Button } from '@/components/ui/button';
@@ -309,7 +310,7 @@ function SwitchForm({ node }: IOperatorForm) {
               <div className="flex justify-between items-center">
                 <section>
                   <span>{index === 0 ? 'IF' : 'ELSEIF'}</span>
-                  <div className="text-text-secondary">Case {index + 1}</div>
+                  <div className="text-text-secondary">{controlLocale.t('controls.case')} {index + 1}</div>
                 </section>
                 {index !== 0 && (
                   <Button

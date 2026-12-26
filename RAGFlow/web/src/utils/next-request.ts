@@ -160,6 +160,22 @@ request.interceptors.response.use(
     }
     const data = response?.data;
 
+    if (data?.code && typeof data.message === 'string') {
+      const messages: Record<string, string> = {
+        'invalid username or password': 'credentials',
+        'email and password do not match': 'credentials',
+        'invalid email or password': 'credentials',
+        'current password is incorrect': 'currentPassword',
+        'password error': 'currentPassword',
+        'user registration is disabled': 'disabled',
+      };
+      const key = Object.hasOwn(messages, data.message) && messages[data.message];
+      if (key) data.message = i18n.t(`interfaceText.${key}`);
+      if (/^email: .* has already registered$/.test(data.message)) {
+        data.message = i18n.t('interfaceText.duplicate');
+      }
+    }
+
     // Update LLM list cache when fetching my_llm or llm_list
     if (data?.code === 0) {
       const url = response?.config?.url || '';

@@ -28,10 +28,10 @@ describe('TemplateGrid', () => {
 
     expect(screen.getAllByTestId('card-skeleton')).toHaveLength(6);
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Loading templates...',
+      '템플릿을 불러오는 중…',
     );
     expect(
-      screen.queryByText('No templates available'),
+      screen.queryByText('사용 가능한 템플릿이 없습니다.'),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Template card')).not.toBeInTheDocument();
   });
@@ -44,7 +44,7 @@ describe('TemplateGrid', () => {
     );
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'No templates available',
+      '사용 가능한 템플릿이 없습니다.',
     );
     expect(screen.queryByTestId('card-skeleton')).not.toBeInTheDocument();
   });

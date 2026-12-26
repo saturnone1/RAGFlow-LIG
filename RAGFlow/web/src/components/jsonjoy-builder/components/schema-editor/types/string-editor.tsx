@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -234,7 +235,7 @@ const StringEditor: React.FC<TypeEditorProps> = ({
           }}
         >
           <SelectTrigger id={formatId} className="h-8">
-            <SelectValue placeholder="Select format" />
+            <SelectValue placeholder={controlLocale.t('controls.selectFormat')} />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="none">{t.stringFormatNone}</SelectItem>
@@ -294,7 +295,7 @@ const StringEditor: React.FC<TypeEditorProps> = ({
             onClick={handleAddEnumValue}
             className="px-3 py-1 h-8 rounded-md bg-bg-card text-xs font-medium hover:bg-border-button"
           >
-            Add
+            {controlLocale.t('controls.add')}
           </button>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { ModelTypeMap } from '@/components/model-tree-select';
 import { ModelReferenceLabel } from '@/ee/components/model-reference-label';
 import { Button } from '@/components/ui/button';
@@ -36,21 +37,21 @@ export function CardWithForm() {
   return (
     <Card className="w-[350px]">
       <CardHeader>
-        <CardTitle>Create project</CardTitle>
-        <CardDescription>Deploy your new project in one-click.</CardDescription>
+        <CardTitle>{controlLocale.t('controls.createProject')}</CardTitle>
+        <CardDescription>{controlLocale.t('controls.deployYourNewProjectInOne')}</CardDescription>
       </CardHeader>
       <CardContent>
         <form>
           <div className="grid w-full items-center gap-4">
             <div className="flex flex-col space-y-1.5">
-              <Label htmlFor="name">Name</Label>
-              <Input id="name" placeholder="Name of your project" />
+              <Label htmlFor="name">{controlLocale.t('controls.name')}</Label>
+              <Input id="name" placeholder={controlLocale.t('controls.nameOfYourProject')} />
             </div>
             <div className="flex flex-col space-y-1.5">
-              <Label htmlFor="framework">Framework</Label>
+              <Label htmlFor="framework">{controlLocale.t('controls.framework')}</Label>
               <Select>
                 <SelectTrigger id="framework">
-                  <SelectValue placeholder="Select" />
+                  <SelectValue placeholder={controlLocale.t('controls.select')} />
                 </SelectTrigger>
                 <SelectContent position="popper">
                   <SelectItem value="next">Next.js</SelectItem>
@@ -64,8 +65,8 @@ export function CardWithForm() {
         </form>
       </CardContent>
       <CardFooter className="flex justify-between">
-        <Button variant="outline">Cancel</Button>
-        <Button>Deploy</Button>
+        <Button variant="outline">{controlLocale.t('controls.cancel')}</Button>
+        <Button>{controlLocale.t('controls.deploy')}</Button>
       </CardFooter>
     </Card>
   );

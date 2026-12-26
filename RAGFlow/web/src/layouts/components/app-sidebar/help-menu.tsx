@@ -9,24 +9,19 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Domain } from '@/constants/common';
-import { useGitHubStars } from '@/hooks/use-github-request';
 import { useFetchSystemVersion } from '@/hooks/use-user-setting-request';
 import {
   LucideArrowUpRight,
   LucideBookOpen,
   LucideCircleHelp,
   LucideInfo,
-  LucideStar,
 } from 'lucide-react';
 import { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DiscordUrl, GitHubUrl, HelpUrl } from './constants';
 
-const StarCountFormatter = new Intl.NumberFormat('en-US');
-
 function GitHubMenuItem() {
   const { t } = useTranslation();
-  const { data: stars } = useGitHubStars();
 
   const openGitHub = useCallback(() => {
     window.open(GitHubUrl, '_blank', 'noreferrer,noopener');
@@ -38,12 +33,6 @@ function GitHubMenuItem() {
         <IconFontFill name="GitHub" />
         {t('header.github')}
       </span>
-      {typeof stars === 'number' && (
-        <span className="flex items-center gap-1 text-accent-primary">
-          <LucideStar />
-          {StarCountFormatter.format(stars)}
-        </span>
-      )}
     </DropdownMenuItem>
   );
 }
@@ -110,6 +99,7 @@ export function HelpMenu() {
             <DropdownMenuLabel className="flex items-center justify-between gap-2 px-3 py-2.5 text-sm font-normal text-text-secondary">
               <span className="flex shrink-0 items-center gap-2">
                 <LucideInfo className="size-4" />
+                {t('sidebar.version')}
               </span>
               <span className="min-w-0 truncate" title={version}>
                 {version}

@@ -166,7 +166,7 @@ if ($Company) {
 }
 
 $images = @(
-    "lig/ragflow:v1.1.0-lig.1",
+    "lig/ragflow:v1.1.0-lig.2",
     "lig/ragflow-mcp:v1.1.0-lig.1",
     "infiniflow/infinity:v0.7.5-x64-v3",
     "mysql:8.0.40",
@@ -187,8 +187,8 @@ foreach ($image in $images) {
     if ($inspect.ExitCode -ne 0 -or -not $imageIds[$image]) { throw "Could not resolve image ID: $image" }
 }
 
-$uncompressedArchive = Join-Path $destinationPath "lig-ragflow-images-v1.1.0-lig.1.tar"
-$imageArchive = Join-Path $destinationPath "lig-ragflow-images-v1.1.0-lig.1.tar.gz"
+$uncompressedArchive = Join-Path $destinationPath "lig-ragflow-images-v1.1.0-lig.2.tar"
+$imageArchive = Join-Path $destinationPath "lig-ragflow-images-v1.1.0-lig.2.tar.gz"
 if ($ExistingImageArchive) {
     $existingArchivePath = [IO.Path]::GetFullPath($ExistingImageArchive)
     if (-not (Test-Path -LiteralPath $existingArchivePath -PathType Leaf)) {
@@ -219,7 +219,7 @@ if ($ExistingImageArchive) {
             throw "Existing archive image ID does not match the current image: $image"
         }
     }
-    $archiveRecord = $existingManifest.files | Where-Object { $_.file -eq "lig-ragflow-images-v1.1.0-lig.1.tar.gz" } | Select-Object -First 1
+    $archiveRecord = $existingManifest.files | Where-Object { $_.file -eq "lig-ragflow-images-v1.1.0-lig.2.tar.gz" } | Select-Object -First 1
     if (-not $archiveRecord) { throw "Existing manifest has no Docker image archive record." }
     $archiveItem = Get-Item -LiteralPath $existingArchivePath
     if ($archiveItem.Length -ne [long]$archiveRecord.bytes) { throw "Existing image archive size does not match its manifest." }
@@ -385,7 +385,7 @@ $manifest = [pscustomobject]@{
     bundleFormat = 13
     ragflowVersion = "v1.1.0"
     companyDeployment = [bool]$Company
-    uiImage = "lig/ragflow:v1.1.0-lig.1"
+    uiImage = "lig/ragflow:v1.1.0-lig.2"
     mcpImage = "lig/ragflow-mcp:v1.1.0-lig.1"
     ocrImage = if ($IncludePaddleOcr) { "lig/paddleocr-ko:v1.1.0-lig.1" } else { $null }
     images = @($images)

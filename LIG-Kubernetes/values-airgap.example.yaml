@@ -5,7 +5,7 @@ global:
     - name: lig-registry-credentials
 
 ragflow:
-  image: registry.internal/lig/ragflow:v1.1.0-lig.1
+  image: registry.internal/lig/ragflow:v1.1.0-lig.2
 
 mcp:
   image: registry.internal/lig/ragflow-mcp:v1.1.0-lig.1

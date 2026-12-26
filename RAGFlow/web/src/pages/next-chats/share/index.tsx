@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { EmbedContainer } from '@/components/embed-container';
 import { NextMessageInput } from '@/components/message-input/next';
 import MessageItem from '@/components/message-item';
@@ -54,7 +55,7 @@ const ChatContainer = () => {
   const avatarDialogSrc = chatInfo.avatar;
 
   if (!conversationId) {
-    return <div>empty</div>;
+    return <div>{controlLocale.t('controls.empty')}</div>;
   }
 
   return (

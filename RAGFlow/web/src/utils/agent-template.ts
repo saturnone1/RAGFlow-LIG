@@ -10,6 +10,7 @@ function normalizeLocalizedText(
   const en = text?.en ?? fallback;
   return {
     en,
+    ko: text?.ko ?? en,
     zh: text?.zh ?? en,
     de: text?.de ?? en,
   };
@@ -18,6 +19,7 @@ function normalizeLocalizedText(
 export function resolveTemplateLanguage(
   language: string,
 ): keyof IFlowTemplate['title'] {
+  if (language === LanguageAbbreviation.Ko) return 'ko';
   if (language === LanguageAbbreviation.Zh) {
     return 'zh';
   }

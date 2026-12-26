@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { BlockButton, Button } from '@/components/ui/button';
 import {
   Tooltip,
@@ -55,7 +56,7 @@ export function ToolCard({
           </LabelCard>
         </TooltipTrigger>
         <TooltipContent>
-          <p>It doesn't have any config.</p>
+          <p>{controlLocale.t('controls.itDoesnTHaveAnyConfig')}</p>
         </TooltipContent>
       </Tooltip>
     );

@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Maximize2 } from 'lucide-react';
 import {
@@ -91,7 +92,7 @@ const JsonSchemaEditor: FC<JsonSchemaEditorProps> = ({
                 type="button"
                 onClick={toggleFullscreen}
                 className="p-1.5 rounded-md hover:bg-border-button transition-colors"
-                aria-label="Toggle fullscreen"
+                aria-label={controlLocale.t('controls.toggleFullscreen')}
               >
                 <Maximize2 size={16} />
               </button>

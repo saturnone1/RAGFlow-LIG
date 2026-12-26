@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 // https://github.com/sadmann7/file-uploader
 
 'use client';
@@ -102,7 +103,7 @@ function FileCard({ file, progress, onRemove }: FileCardProps) {
           onClick={onRemove}
         >
           <LucideTrash2 className="size-4" aria-hidden="true" />
-          <span className="sr-only">Remove file</span>
+          <span className="sr-only">{controlLocale.t('controls.removeFile')}</span>
         </Button>
       </div>
     </div>

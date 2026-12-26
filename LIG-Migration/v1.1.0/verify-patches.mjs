@@ -1,7 +1,7 @@
 // 공식 v1.1.0 원본에 patches.json과 overlay/를 다시 적용한 결과가 RAGFlow/ 소스와 같은지 확인한다.
 // 사용: node verify-patches.mjs <official-v1.1.0-source>
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, readlinkSync, symlinkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { isUtf8 } from 'node:buffer';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -21,14 +21,15 @@ try {
   for (const name of Targets) {
     const source = name.startsWith('mcp/') ? resolve(Directory, '../../RAGFlow-MCP-LIG', name.slice(4)) : join(Source, name);
     mkdirSync(dirname(join(Work, name)), { recursive: true });
-    cpSync(source, join(Work, name));
+    if (lstatSync(source).isSymbolicLink()) symlinkSync(readlinkSync(source), join(Work, name));
+    else cpSync(source, join(Work, name));
   }
   execFileSync(process.execPath, [join(Directory, 'apply.mjs'), 'apply', Source, Work], { stdio: 'inherit' });
 
   for (const name of Targets.filter((n) => !n.startsWith('mcp/'))) {
     const actual = join(Work, name);
     const expected = join(Expected, name);
-    assert.equal(existsSync(actual), existsSync(expected), name);
+    assert.equal(!!lstatSync(actual, { throwIfNoEntry: false }), !!lstatSync(expected, { throwIfNoEntry: false }), name);
     if (existsSync(expected)) assert(sameText(readFileSync(actual), readFileSync(expected)), name);
   }
   const OverlayRoot = join(Directory, 'overlay');

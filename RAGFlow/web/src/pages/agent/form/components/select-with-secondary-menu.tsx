@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -153,7 +154,7 @@ export const GroupedSelectWithSecondaryMenu = React.forwardRef<
 
       <PopoverContent className="p-0" align="start">
         <Command value={stringValue}>
-          <CommandInput placeholder="Search..." />
+          <CommandInput placeholder={controlLocale.t('controls.searchLabel')} />
           <CommandList className="overflow-auto">
             {options.map((group, idx) => (
               <CommandGroup key={idx} heading={group.label}>

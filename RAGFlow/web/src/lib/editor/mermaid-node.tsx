@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /**
  * MermaidNode - A Lexical DecoratorNode for rendering Mermaid diagrams.
  * Ported from Nimbalyst — supports click-to-edit source code.
@@ -301,7 +302,7 @@ function MermaidComponent({ content, nodeKey, editor }: MermaidComponentProps) {
         <div
           style={{ fontSize: 11, color: 'var(--nim-text-faint)', marginTop: 8 }}
         >
-          {error} — click to edit source
+          {error} {controlLocale.t('controls.clickToEditSource')}
         </div>
       </div>
     );
@@ -346,7 +347,7 @@ function MermaidComponent({ content, nodeKey, editor }: MermaidComponentProps) {
             outline: 'none',
             boxSizing: 'border-box',
           }}
-          placeholder="Edit mermaid source..."
+          placeholder={controlLocale.t('controls.editMermaidSource')}
         />
         <div
           style={{
@@ -357,8 +358,8 @@ function MermaidComponent({ content, nodeKey, editor }: MermaidComponentProps) {
             gap: 12,
           }}
         >
-          <span>Ctrl+Enter to apply</span>
-          <span>Esc to cancel</span>
+          <span>{controlLocale.t('controls.ctrlEnterToApply')}</span>
+          <span>{controlLocale.t('controls.escToCancel')}</span>
         </div>
       </div>
     );
@@ -406,13 +407,13 @@ function MermaidComponent({ content, nodeKey, editor }: MermaidComponentProps) {
             fontFamily: 'inherit',
           }}
         >
-          Edit
+          {controlLocale.t('controls.edit')}
         </button>
       </div>
       <div
         style={{ textAlign: 'center', cursor: 'pointer', padding: 8 }}
         onClick={handleDiagramClick}
-        title="Click to edit source"
+        title={controlLocale.t('controls.clickToEditSourceLabel')}
       >
         <div
           ref={containerRef}

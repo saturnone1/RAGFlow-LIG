@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -161,7 +162,7 @@ export const AvailableModels: FC<{
             className="leading-none px-1 py-0.5 rounded-sm text-xs"
             onClick={() => setSelectedTag(null)}
           >
-            All
+            {controlLocale.t('controls.all')}
             <span className="ml-1 tabular-nums opacity-60">
               {searchedModels.length}
             </span>

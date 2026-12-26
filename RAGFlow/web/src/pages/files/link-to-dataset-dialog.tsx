@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { ButtonLoading } from '@/components/ui/button';
 import {
   Dialog,
@@ -184,7 +185,7 @@ export function LinkToDatasetDialog({
         <DialogFooter>
           <ButtonLoading type="submit" form={FormId} loading={loading}>
             <div className="flex gap-2 items-center">
-              <Link2 /> Save
+              <Link2 /> {controlLocale.t('controls.save')}
             </div>
           </ButtonLoading>
         </DialogFooter>

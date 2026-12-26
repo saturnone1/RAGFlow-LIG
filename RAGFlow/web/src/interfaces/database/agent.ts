@@ -151,11 +151,13 @@ export interface IFlowTemplate {
     en: string;
     zh: string;
     de: string;
+    ko?: string;
   };
   title: {
     en: string;
     zh: string;
     de: string;
+    ko?: string;
   };
 }
 

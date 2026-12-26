@@ -1,3 +1,4 @@
+import locale from '@/locales/config';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -124,7 +125,7 @@ export function LangfuseConfigurationForm({ onOk }: IModalProps<any>) {
           name="host"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Host</FormLabel>
+              <FormLabel>{locale.t('interfaceText.host')}</FormLabel>
               <FormControl>
                 <Input
                   placeholder={'https://cloud.langfuse.com'}
