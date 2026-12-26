@@ -29,6 +29,9 @@ data:
   INFINITY_HOST: {{ printf "%s-infinity" (include "lig-ragflow.fullname" .) | quote }}
   PADDLEOCR_BASE_URL: {{ printf "http://%s-paddleocr:8080" (include "lig-ragflow.fullname" .) | quote }}
   PADDLEOCR_ALGORITHM: PP-OCRv5
+  {{- if .Values.paddleocrVl.enabled }}
+  PADDLEOCR_VL_BASE_URL: {{ printf "http://%s-paddleocr-vl:8080" (include "lig-ragflow.fullname" .) | quote }}
+  {{- end }}
   EMBEDDING_BATCH_SIZE: {{ .Values.config.embeddingBatchSize | quote }}
   MAX_CONTENT_LENGTH: "0"
   {{- range $key, $value := .Values.config.extraEnv }}

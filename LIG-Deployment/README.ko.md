@@ -178,6 +178,8 @@ RAGFLOW_DEEPDOC_INFERENCE_CONCURRENCY=1
 
 모델 공급자 화면의 PaddleOCR 프로파일은 서로 독립된 인스턴스입니다. `paddleocr-from-env`는 일반 PP-OCRv5, `paddleocr-vl-from-env`는 PaddleOCR-VL이며 사용자가 추가한 사내 원격 프로파일은 입력한 인스턴스 이름으로 별도 보존됩니다. 모델 목록을 열 때 두 번들 프로파일을 각각 관리하고, URL·토큰·알고리즘을 인스턴스 ID 기준으로 조회하므로 첫 번째 PaddleOCR 모델이 임의로 선택되지 않습니다. 과거 자동 생성된 `paddleocr-from-env(숫자)` 중 URL과 알고리즘이 정식 프로파일과 같은 항목은 데이터셋·문서 참조를 정식 이름으로 트랜잭션 마이그레이션한 뒤 비활성화합니다. 이미 비활성화된 항목에는 반복 UPDATE를 하지 않습니다. 데이터셋에서 특정 프로파일을 선택하면 그 전체 모델 식별자가 작업에 저장됩니다.
 
+`paddleocr-vl-from-env`는 서버 환경변수 `PADDLEOCR_VL_BASE_URL`(필수)과 `PADDLEOCR_VL_ACCESS_TOKEN`(선택)으로 자동 등록됩니다. 일반 OCR의 `PADDLEOCR_BASE_URL`·`PADDLEOCR_ACCESS_TOKEN`·`PADDLEOCR_ALGORITHM`은 읽지 않으며 알고리즘은 `PaddleOCR-VL`로 고정입니다. Compose는 두 값을 `paddleocr-vl` 게이트웨이와 `PADDLEOCR_VL_INTERNAL_TOKEN`으로, Helm은 `paddleocrVl.enabled=true`일 때 같은 값으로 설정합니다.
+
 PaddleX의 `/ocr`와 `/layout-parsing` endpoint는 PDF 파일 자체가 아니라 이미지 입력을 받습니다. `PaddleX Image API` 경로는 PDF를 기본 144 DPI로 렌더링하고 `이미지 API 동시 요청` 수만큼만 메모리에 올려 페이지 순서를 유지한 채 결과를 합칩니다. PDF 헤더 앞에 불필요한 바이트가 붙은 파일도 첫 1,024바이트와 pypdf 판별을 통해 PDF로 처리합니다. 따라서 원격 PaddleX에서 PDF가 거부되는 문제를 단순 재시도가 아니라 입력 형식 변환으로 해결합니다.
 
 Infinity에는 컨테이너 CPU·메모리 상한을 두지 않습니다. `config`가 최종 Compose 결과에 상한이 남아 있으면 시작 전에 실패합니다. 초기 병목 판단 순서는 다음과 같습니다.

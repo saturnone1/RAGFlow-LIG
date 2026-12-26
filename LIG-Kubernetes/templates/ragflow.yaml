@@ -94,6 +94,9 @@ spec:
             - name: PADDLEOCR_ACCESS_TOKEN
               valueFrom:
                 secretKeyRef: { name: {{ include "lig-ragflow.secret" . }}, key: PADDLEOCR_INTERNAL_TOKEN, optional: true }
+            - name: PADDLEOCR_VL_ACCESS_TOKEN
+              valueFrom:
+                secretKeyRef: { name: {{ include "lig-ragflow.secret" . }}, key: PADDLEOCR_VL_INTERNAL_TOKEN, optional: true }
           ports:
             - { name: web, containerPort: 80 }
             - { name: api, containerPort: 9380 }

@@ -37,6 +37,8 @@ services:
       PADDLEOCR_BASE_URL: http://paddleocr:8080
       PADDLEOCR_ACCESS_TOKEN: ${PADDLEOCR_INTERNAL_TOKEN:?Set PADDLEOCR_INTERNAL_TOKEN in LIG-Deployment/.env.secret}
       PADDLEOCR_ALGORITHM: PP-OCRv5
+      PADDLEOCR_VL_BASE_URL: http://paddleocr-vl:8080
+      PADDLEOCR_VL_ACCESS_TOKEN: ${PADDLEOCR_VL_INTERNAL_TOKEN:-}
     volumes: !override
       - ${LIG_LOG_DIRECTORY:?Set LIG_LOG_DIRECTORY}:/ragflow/logs
       - ${LIG_TLS_DIRECTORY:?Set LIG_TLS_DIRECTORY}:/ragflow/tls:ro

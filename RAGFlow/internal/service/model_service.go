@@ -1957,6 +1957,7 @@ func (m *ModelProviderService) ListModelsForUserInTenant(ctx context.Context, re
 		_ = m.ensureMonkeyOCRv2FromEnv(ctx, tenantID)
 		_ = m.ensureMonkeyOCRFromEnv(ctx, tenantID)
 		_ = m.ensurePaddleOCREnabledFromEnv(ctx, tenantID)
+		_ = m.ensurePaddleOCRVLFromEnv(ctx, tenantID)
 		_ = m.ensureOpenDataLoaderFromEnv(ctx, tenantID)
 	}
 
