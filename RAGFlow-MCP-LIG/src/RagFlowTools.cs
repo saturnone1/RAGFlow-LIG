@@ -53,7 +53,7 @@ public sealed class RagFlowTools
     public Task<JsonElement> CreateRagFlowDataset(string name, string permission = "me", string parserId = "naive", string? embeddingModel = null, string? language = null, int? chunkTokenNum = null)
     {
         _settings.RequireWrites();
-        var body = new Dictionary<string, object?> { ["name"] = name, ["permission"] = permission, ["parser_id"] = parserId };
+        var body = new Dictionary<string, object?> { ["name"] = name, ["permission"] = permission, ["parser_id"] = parserId, ["parse_type"] = 1 };
         if (embeddingModel is not null) body["embedding_model"] = embeddingModel;
         if (language is not null) body["language"] = language;
         if (chunkTokenNum is not null) body["parser_config"] = new { chunk_token_num = Math.Clamp(chunkTokenNum.Value, 1, 2048) };

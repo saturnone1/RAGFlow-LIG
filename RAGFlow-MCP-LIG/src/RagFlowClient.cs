@@ -401,7 +401,7 @@ public sealed class RagFlowClient
             if (parsed != 0)
             {
                 var message = root.TryGetProperty("message", out var value) ? value.GetString() : "Unknown RAGFlow error";
-                if (parsed is 401 or 102) throw new RagFlowAuthException(AuthMessage);
+                if (parsed is 401 || (parsed == 102 && message is not null && message.Contains("Authorization", StringComparison.OrdinalIgnoreCase))) throw new RagFlowAuthException(AuthMessage);
                 throw new InvalidOperationException($"RAGFlow error {parsed}: {message}");
             }
         }
