@@ -1,6 +1,8 @@
 # LIG AI Knowledge Hub UI
 
-공식 RAGFlow v0.27.2의 `RAGFlow/` 원본은 보존합니다. 브랜드 UI와 사용자·팀 접근 범위 표시를 별도로 빌드하고, 실행 이미지에만 `LIG-Runtime/patches`의 검증된 변경을 적용합니다. 런타임 보강에는 암호 문서 처리, OCR 프로파일 분리, 공유 DB 설정 전파, 소유자 설정 권한, 작업 취소·재인계, 임베딩 시간 제한과 진행률, MCP 사용자 캐시 분리, 경량 조회가 포함됩니다.
+현재 `RAGFlow/` 소스는 공식 v1.1.0 위에 LIG 개선을 얹은 결과이며 `LIG-Migration/v1.1.0` 도구가 재현합니다. 이 디렉터리에서 v1.1.0 도구가 읽는 것은 `overlay/src/brand/{brand-login-shell.tsx,brand-logo.tsx,brand-video.tsx,brand.css,config.ts}`, `overlay/public/brand/`, 그리고 자산 출처를 기록한 `assets-manifest.json` 뿐입니다. 나머지 `Dockerfile`, `Dockerfile.gpu`, `patches/`, `scripts/`와 위 파일을 제외한 `overlay/`는 v0.27.2 이미지 빌드 전용이며 v1.1.0 `RAGFlow/web`에는 적용되지 않습니다(해시 검증에서 실패). v0.27.2 소스는 태그 `archive/ragflow-v0.27.2-9a3c29a`에서 복구합니다.
+
+아래 설명은 그 v0.27.2 이미지 빌드에 대한 것입니다. 공식 RAGFlow v0.27.2의 `RAGFlow/` 원본은 보존합니다. 브랜드 UI와 사용자·팀 접근 범위 표시를 별도로 빌드하고, 실행 이미지에만 `LIG-Runtime/patches`의 검증된 변경을 적용합니다. 런타임 보강에는 암호 문서 처리, OCR 프로파일 분리, 공유 DB 설정 전파, 소유자 설정 권한, 작업 취소·재인계, 임베딩 시간 제한과 진행률, MCP 사용자 캐시 분리, 경량 조회가 포함됩니다.
 
 ## 빌드
 
