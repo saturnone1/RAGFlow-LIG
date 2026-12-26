@@ -141,7 +141,7 @@ export function DatasetActionCell({
           !hasManagePermissionPermission(record.operator_permission ?? 0)
         }
       />
-      {record.name.toLowerCase().endsWith('.pdf') && (
+      {/\.(pdf|docx?|xlsx?|pptx?|hwpx?)$/i.test(record.name) && (
         <DocumentPasswordButton documentId={id} disabled={actionDisabled} />
       )}
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>

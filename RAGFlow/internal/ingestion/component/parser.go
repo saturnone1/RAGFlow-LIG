@@ -478,8 +478,13 @@ func (c *ParserComponent) Invoke(ctx context.Context, db *gorm.DB, inputs map[st
 	//     "docx", ...). Used by parser.GetParser, whose switch
 	//     arms are keyed off the utility constants.
 	//
+	// Password-protected Office files are decrypted and Hancom documents become
+	// UTF-8 text before type dispatch; the stored original is never rewritten.
+	if binary, err = prepareProtectedDocument(ctx, db, docID, filename, binary); err != nil {
+		return nil, err
+	}
 	requestedType := fileTypeFromInputs(inputs)
-	fileParser, fileTypeExt, selectionErr := selectParserForRequest(requestedType, binary, setups)
+	fileParser, fileTypeExt, selectionErr :=selectParserForRequest(requestedType, binary, setups)
 	if fileTypeExt == utility.FileTypePDF {
 		// Identity belongs to the original upload. Native decryption may rewrite
 		// PDF metadata on each retry, without changing the selected source pages.

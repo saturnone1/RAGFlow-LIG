@@ -64,15 +64,15 @@ export function DocumentPasswordDialog({
     <Dialog open onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[440px]">
         <DialogHeader>
-          <DialogTitle>{ko ? 'PDF 비밀번호' : 'PDF password'}</DialogTitle>
+          <DialogTitle>{ko ? '문서 비밀번호' : 'Document password'}</DialogTitle>
           <DialogDescription>
             {parseOnSave
               ? ko
                 ? '암호를 저장한 뒤 이 문서의 파싱을 시작합니다. 암호가 맞는지는 파싱 단계에서 검증하며 원본은 유지합니다.'
                 : 'Save the password to start parsing this document. Parsing verifies the password; the original is preserved.'
               : ko
-                ? '일반 PDF 열기 비밀번호를 저장합니다. 원본 파일은 유지되며, 저장 후 문서 파싱을 다시 시작하세요.'
-                : 'Save the standard PDF opening password. The original file is preserved. Restart parsing after saving.'}
+                ? '일반 문서 열기 비밀번호를 저장합니다. 원본 파일은 유지되며, 저장 후 문서 파싱을 다시 시작하세요.'
+                : 'Save the standard Document opening password. The original file is preserved. Restart parsing after saving.'}
           </DialogDescription>
           {documentName && (
             <p className="break-words text-sm text-text-secondary">
@@ -95,7 +95,7 @@ export function DocumentPasswordDialog({
                   : 'No saved password'}
           </p>
           <label htmlFor={inputId}>
-            {ko ? 'PDF 열기 비밀번호' : 'PDF opening password'}
+            {ko ? '문서 열기 비밀번호' : 'Document opening password'}
           </label>
           <Input
             id={inputId}
@@ -156,8 +156,8 @@ export function DocumentPasswordButton({
   const [open, setOpen] = useState(false);
   const { i18n } = useTranslation();
   const label = (i18n.resolvedLanguage ?? i18n.language).startsWith('ko')
-    ? 'PDF 비밀번호'
-    : 'PDF password';
+    ? '문서 비밀번호'
+    : 'Document password';
   const handleOpen = () => setOpen(true);
   const handleClose = () => setOpen(false);
   return (

@@ -140,6 +140,9 @@ func GetFileType(filename string) FileType {
 	case "txt", "py", "js", "java", "c", "cpp", "h", "php",
 		"go", "ts", "sh", "cs", "kt", "sql":
 		return FileTypeTXT
+	case "hwp", "hwpx":
+		// The parser stage converts Hancom documents to UTF-8 text first.
+		return FileTypeTXT
 	case "epub":
 		return FileTypeEPUB
 	case "json", "jsonl", "ldjson":
@@ -218,7 +221,7 @@ func FilenameType(filename string) FileType {
 		"msg", "eml", "doc", "docx", "ppt", "pptx", "yml", "xml", "htm", "json", "jsonl", "ldjson",
 		"csv", "txt", "ini", "xls", "xlsx", "rtf", "hlp", "pages", "numbers", "key",
 		"md", "markdown", "mdx", "py", "js", "java", "c", "cpp", "h", "php", "go", "ts", "sh", "cs", "kt",
-		"html", "sql", "epub",
+		"html", "sql", "epub", "hwp", "hwpx",
 	}
 	for _, ext := range docExtensions {
 		if strings.HasSuffix(normalized, "."+ext) {
