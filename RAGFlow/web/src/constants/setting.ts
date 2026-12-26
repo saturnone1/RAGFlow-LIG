@@ -70,7 +70,6 @@ export const TimezoneList = Object.freeze(
     .sort((a, b) => a.offset - b.offset),
 );
 
-const navigatorTz = new Intl.DateTimeFormat().resolvedOptions().timeZone;
 export const DEFAULT_TIMEZONE = TimezoneList.find(
-  (tz) => tz.id === navigatorTz,
+  (tz) => tz.id === 'Asia/Seoul',
 )!;
