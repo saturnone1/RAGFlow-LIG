@@ -67,11 +67,7 @@ Copy-Item .env.secret.example .env.secret
 
 `config`는 문서 암호 키와 OCR 내부 통신 토큰만 생성합니다. MCP 인증 정보는 서버에 만들지 않으며 각 클라이언트가 개인 RAGFlow API 키를 Bearer로 전달합니다. `verify-cpu-images.ps1`은 별도 테스트 패키지를 설치하지 않고 빌드된 이미지 안에서 암호 PDF의 실제 본문 보존, 일반 문서의 잔존 암호 제거, 청킹 방식 변경 시 봉인 암호 승계, OCR/청킹 런타임 패치 포함, 한국어 PP-OCRv5 모델 메타데이터와 대형 페이지 축소 계산, MCP .NET 런타임을 검사합니다.
 
-NVIDIA GPU 실행 이미지는 CPU 이미지 위에 고정된 CUDA 12.8·cuDNN 9 라이브러리를 추가합니다. GPU 장비 또는 CPU/GPU 에어갭 번들을 만들 PC에서는 기본 빌드 후 다음 명령도 실행합니다.
-
-```powershell
-.\lig-ragflow.ps1 gpu-build
-```
+`lig/ragflow-ui`·`lig/ragflow-ui-gpu` 이미지의 빌드 정의(LIG-UI/Dockerfile, Dockerfile.gpu)와 `ui-build`·`gpu-build` 동작은 삭제됐습니다. 이미지는 기존 빌드나 에어갭 번들에서 반입하고, 새로 빌드해야 하면 태그 `archive/ragflow-v0.27.2-9a3c29a`에서 복구합니다.
 
 RAGFlow UI에서 **설정 → 모델 공급자 → NVIDIA**를 열어 다음 임베딩 모델을 등록하고 기본 Embedding 모델로 지정합니다.
 
@@ -234,7 +230,7 @@ RAGFlow 기본 이미지는 임베딩 모델을 포함하지 않습니다. 이 �
 
 에어갭 반입 폴더의 기본 런타임 아카이브에는 RAGFlow, UI, MCP, Infinity, MySQL, MinIO, Valkey만 들어갑니다. 임베딩 모델과 일반 PaddleOCR 및 PaddleOCR-VL 이미지는 기본 아카이브에서 모두 제외하고, 각각 `-IncludeEmbedding`, `-IncludePaddleOcr`, `-IncludePaddleOcrVl`로 만드는 독립 추가 아카이브에만 넣습니다. CUDA 12.8 DeepDOC용 RAGFlow 이미지는 `-IncludeGpu`를 지정한 경우 기본 런타임 아카이브에 함께 들어갑니다.
 
-온라인 PC에서 먼저 `build`를 완료한 뒤 반입 묶음을 만듭니다. GPU를 동봉할 때만 `gpu-build`와 `-IncludeGpu`, 임베딩을 동봉할 때만 `embedding-build`와 `-IncludeEmbedding`이 필요합니다. 일반 PaddleOCR은 `-IncludePaddleOcr`, PaddleOCR-VL은 `paddleocr-vl-build` 후 `-IncludePaddleOcrVl`로 추가합니다. 결과 폴더에는 기본 런타임과 선택 패키지가 서로 다른 gzip 아카이브로 생성되며, 기본 `install.ps1`/`install-gpu.ps1`은 추가 아카이브를 로드하지 않습니다. 원본 Git 저장소는 폐쇄망 PC에 필요하지 않고 `.env.secret`은 보안상 묶음에 포함하지 않습니다.
+온라인 PC에서 먼저 `build`를 완료한 뒤 반입 묶음을 만듭니다. GPU를 동봉할 때만 `-IncludeGpu`, 임베딩을 동봉할 때만 `embedding-build`와 `-IncludeEmbedding`이 필요합니다. 일반 PaddleOCR은 `-IncludePaddleOcr`, PaddleOCR-VL은 `paddleocr-vl-build` 후 `-IncludePaddleOcrVl`로 추가합니다. 결과 폴더에는 기본 런타임과 선택 패키지가 서로 다른 gzip 아카이브로 생성되며, 기본 `install.ps1`/`install-gpu.ps1`은 추가 아카이브를 로드하지 않습니다. 원본 Git 저장소는 폐쇄망 PC에 필요하지 않고 `.env.secret`은 보안상 묶음에 포함하지 않습니다.
 내보내기 대상은 기존 파일이나 비밀값이 섞이지 않은 빈 폴더여야 합니다.
 
 ```powershell

@@ -125,6 +125,6 @@ LIG MCP와 공식 MCP 모두 호출자의 RAGFlow Bearer API 키를 전달하십
 
 ## 인수 확인과 백업
 
-동봉된 verification/artifacts.json에서 현재 빌드에 대한 검사 범위를 확인하십시오. 과거 빌드의 계정·MCP·자료 조회 검사를 새 이미지의 검증으로 재사용하지 않습니다. 로컬 HTTP 모의 서버 검사는 실제 사내 모델 추론과 회사 k3s 저장소/Ingress/인증서·GPU 실행 검증을 대신하지 않습니다.
+반입본에 동봉된 verification/artifacts.json(패키징 도구는 태그 `release/ragflow-v1.0.0-lig-canonical`에서 복구)에서 현재 빌드에 대한 검사 범위를 확인하십시오. 과거 빌드의 계정·MCP·자료 조회 검사를 새 이미지의 검증으로 재사용하지 않습니다. 로컬 HTTP 모의 서버 검사는 실제 사내 모델 추론과 회사 k3s 저장소/Ingress/인증서·GPU 실행 검증을 대신하지 않습니다.
 
 회사에서 로그인 → 모델 목록 → 본인 OCR 문서 → 검색/대화 → 다른 계정·팀 분리 → MCP → 유지보수 재시작 후 데이터/큐 확인 순서로 시험하십시오. DB·MinIO·Infinity·Kvrocks·NATS·실제 Secret/TLS 키를 별도 백업합니다. DB 마이그레이션 후 이미지 태그만 되돌리는 것으로 데이터가 롤백되지 않습니다.

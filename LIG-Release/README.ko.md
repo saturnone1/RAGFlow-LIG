@@ -1,8 +1,8 @@
 # LIG AI Knowledge Hub — 서버/클라이언트 분리 반입본
 
-> 이 패키징 도구(build_release.py, artifacts.json 등)는 v1.0.0 전용이며 LIG-Migration/v1.0.0 전체를 입력으로 씁니다. 해당 디렉터리는 삭제됐으므로 git 태그 `release/ragflow-v1.0.0-lig-canonical`을 체크아웃해 사용하십시오.
+> v1.0.0 패키징 도구(build_release.py, artifacts.json, release.json 등)는 삭제했습니다. 도구와 LIG-Migration/v1.0.0 전체는 git 태그 `release/ragflow-v1.0.0-lig-canonical`에서 복구하십시오. 이 폴더에는 반입 안내 문서만 남깁니다.
 
-반입 버전: **v1.0.0-lig.20261124-4**. RAGFlow 1.0.0 Go 기반입니다. 현재 소스·이미지 ID·검사 로그가 일치하는 검증 기록이 없으면 패키징을 거부합니다. 실제 검사 범위와 결과는 server/verification/artifacts.json, server/verification/RECOVERY-RESULT.ko.md 및 REVIEW-20261124-4.ko.txt에서 확인합니다. 회사 k3s에서 실행 시험을 마친 운영 인증본이라는 뜻은 아닙니다.
+반입 버전: **v1.0.0-lig.20261124-4**. RAGFlow 1.0.0 Go 기반입니다. 실제 검사 범위와 결과는 RECOVERY-RESULT.ko.md 및 REVIEW-20261124-4.ko.txt에서 확인합니다. 회사 k3s에서 실행 시험을 마친 운영 인증본이라는 뜻은 아닙니다.
 
 이번 반입본에는 데이터셋 저장 중 편집 잠금, 모델 목록 오류·재시도 안내, 사용자 접근 불가 화면, 문서 시각 통일과 느린 모델 응답의 제한 경로 수정이 포함됩니다. JSON·SSE 190초 지연 응답 수신 및 실제 브라우저 장애 시험을 통과했습니다. 변경 없는 C# MCP·VL 추론/전처리 이미지는 검증한 기존 태그를 유지하고, Go 바이너리를 공유하는 서버·개인 OCR 실행기는 -4로 통일합니다.
 
@@ -26,16 +26,6 @@ manifest.json의 SHA-256과 바이트 크기를 대조하십시오. 각 폴더�
 
 기존 0.27.2의 DB/PVC에 신규 설치 YAML을 덮어 적용하지 마십시오. 먼저 전체 백업과 별도 복원·마이그레이션 검사가 필요합니다. 이 반입본은 데이터를 자동 이전하지 않습니다. 원래 LIG-Deployment Docker 스크립트와 LIG-Kubernetes 0.27.2 차트는 수정하지 않습니다.
 
-## 개발 PC의 패키징
+## 패키징 도구
 
-저장소 루트에서 PyYAML이 있는 개발용 Python으로 실행합니다.
-
-```text
-python LIG-Release/build_release.py --output F:/LIG-RAGFlow-Releases/LIG-v1.0.0-20261124-4
-```
-
-release.json의 이미지들을 먼저 별도 환경에서 빌드·검증합니다. artifacts.json은 현재 소스 해시, 이미지 ID, 바이너리/DeepDOC 가중치 해시, Go·프런트·이미지 실행 검사 로그와 연결됩니다. 소스·태그·로그가 이후 바뀌면 재검사 없이 패키징할 수 없습니다. 패키징 중 이미지를 덮어 빌드하지 않습니다. 패키징 도구 자체는 반입하지 않습니다. 출력은 소스 밖의 새 폴더여야 합니다. 완료 manifest가 없는 폴더는 불완전한 출력입니다.
-
-중단된 자체 출력에만 --resume을 지정할 수 있습니다. 완료 manifest가 있으면 덮어쓰지 않으며, 재사용 아카이브도 전체 CRC·이미지 ID를 재검사합니다. 새 설정 파일을 재생성하고 실제 입력 소스 해시를 다시 기록합니다. 불완전한 .partial 출력은 다시 만듭니다.
-
-Windows에서 신규 Docker save 전에 시스템 드라이브 여유 공간을 검사합니다. 출력 파일을 F:에 쓰더라도 Docker는 C:의 가상 디스크에 원시 계층을 임시 저장할 수 있습니다. 공간이 부족하면 내보내기를 시작하지 않습니다. 기존 검증 아카이브 재사용은 원시 계층을 다시 생성하지 않습니다.
+패키징 도구(build_release.py, artifacts.json, release.json, 관련 시험)는 v1.0.0 전용이었고 삭제했습니다. 필요하면 git 태그 `release/ragflow-v1.0.0-lig-canonical`를 체크아웃해 사용하십시오.

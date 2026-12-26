@@ -2,7 +2,7 @@
 
 이 Compose는 `lig-multiuser-review` 전용 DB·Redis·MinIO·Infinity와 서버를 생성합니다. 기존 운영 컨테이너/볼륨에 연결하지 않습니다. `mock-embedding`은 문자열을 해시한 숫자 배열만 반환하며 모델 가중치를 읽지 않습니다.
 
-1. 저장소 루트에서 `docker build -f LIG-UI/Dockerfile -t lig/ragflow-ui:v0.27.2-lig.20261111 .`
+1. `lig/ragflow-ui:v0.27.2-lig.20261111` 이미지를 준비합니다(빌드 정의 LIG-UI/Dockerfile은 삭제됐으므로 태그 `archive/ragflow-v0.27.2-9a3c29a`에서 복구).
 2. `docker compose -f LIG-Runtime/tests/multiuser/compose.yaml up -d`
 3. 서버 준비 후 `docker compose -f LIG-Runtime/tests/multiuser/compose.yaml exec -T api /ragflow/.venv/bin/python /tests/run.py`. 기존 테스트 계정으로 부하를 다시 확인할 때는 끝에 `--load-only`를 추가합니다.
 4. UI 확인 주소: `http://127.0.0.1:42380`. 테스트 계정은 `isolated-0@example.com`부터 `isolated-5@example.com`, 비밀번호는 `isolated-ui-only-20261111`입니다. 외부에 노출하지 마십시오.

@@ -27,7 +27,7 @@ v1.0.0 디렉터리에는 v1.1.0 도구가 읽는 targets.json만 남겼다. 나
 - txt-preview/오류 처리, date.ts parseDate 제거(ISO 기본)는 업스트림에 수렴
 - fileReadQueryScope 빠른 경로 제거
 - header/global-navbar/mobile-menu-footer 는 되살리지 않음. LIG 히어로(영상) 홈 배너와 BrandHeaderLogo·lig-header/lig-home CSS 제거(로그인 화면의 LIG 영상 쉘은 유지)
-- LIG-UI 중 v1.1.0 도구가 읽는 것은 overlay/src/brand 의 5개 파일, overlay/public/brand, assets-manifest.json 뿐이다. 나머지(Dockerfile, Dockerfile.gpu, patches, scripts, 그 외 overlay)는 v0.27.2 이미지 빌드 전용이며 배포 스크립트·계약 테스트·릴리스 해시 목록이 참조하므로 두었다(v0.27.2 소스는 태그 archive/ragflow-v0.27.2-9a3c29a)
+- LIG-UI 중 v1.1.0 도구가 읽는 것은 overlay/src/brand 의 5개 파일, overlay/public/brand, assets-manifest.json 뿐이며 이것만 남겼다. v0.27.2 이미지 빌드 전용이던 Dockerfile, Dockerfile.gpu, patches, scripts와 그 외 overlay는 삭제했다. 복구는 태그 archive/ragflow-v0.27.2-9a3c29a.
 - 업스트림 삭제로 소실된 LIG 패치: cmd/ragflow_server_test.go, dataset_artifact_keyword_integration_test.go, use-copy-builtin-pipeline.ts, version-dialog/index.test.tsx, document-view-switch/index.tsx, compilation-templates/edit-next/utils.test.ts
 - 삭제 유지: ingestion/task/embedder_{limit,ratelimit,count_once}_test.go, login-next/{card.tsx,bg.tsx,index.less}
 - 업스트림 테스트 중 팀원 쓰기를 가정한 것은 소유자/거부 기준으로 수정

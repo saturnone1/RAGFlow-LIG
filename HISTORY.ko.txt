@@ -23,7 +23,7 @@ LIG RAGFlow 작업 이력 정리
 - 서버와 개인 OCR 반입물을 분리하고 모델·이미지 버전 및 검증 정보를 기록합니다.
 - 반입 이미지, 분할 압축 파일, 실행 데이터는 Git 소스와 별도로 보관합니다.
 - 전체 반입본과 서버 전용 업데이트의 버전은 서로 다를 수 있습니다.
-  LIG-Release/release.json과 SERVER-KEY-UPDATE.ko.txt의 적용 대상을 확인하십시오.
+  LIG-Release/SERVER-KEY-UPDATE.ko.txt의 적용 대상을 확인하십시오(release.json은 삭제, 태그 release/ragflow-v1.0.0-lig-canonical에서 복구).
 
 4. 최근 회귀 검증과 수정
 - 2026-11-24: 느린 응답·장애 주입 환경의 UI, 권한, 저장 동작과
