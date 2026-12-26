@@ -351,9 +351,11 @@ func (n *NatsEngine) ensureConsumer(ctx context.Context, tier common.Tier) (jets
 	consumerCfg := jetstream.ConsumerConfig{
 		Name:          spec.consumerName,
 		AckPolicy:     jetstream.AckExplicitPolicy,
-		// Offline personal OCR PCs can be unavailable for days. Terminal task
-		// failures are persisted and acknowledged by the ingestor; non-terminal
-		// work must not disappear after an arbitrary delivery count.
+		// Offline personal OCR PCs can be unavailable for days, so the broker
+		// imposes no delivery cap. The ingestor owns the bound: terminal task
+		// failures are persisted and acknowledged, an intentional personal OCR
+		// wait is redelivered indefinitely, and any other unsettled delivery is
+		// closed with Term after maxUnsettledDeliveries.
 		MaxDeliver:    -1,
 		MaxAckPending: 1024 * 128,
 		AckWait:       60 * time.Second,
@@ -711,6 +713,21 @@ func (m *NatsMessageHandle) Nack() error {
 
 func (m *NatsMessageHandle) NackAfter(delay time.Duration) error {
 	return m.message.NakWithDelay(delay)
+}
+
+// Term tells the broker to stop redelivering this message.
+func (m *NatsMessageHandle) Term() error {
+	return m.message.Term()
+}
+
+// DeliveryCount reports how many times the broker has delivered the message,
+// or 0 when the broker metadata is unavailable.
+func (m *NatsMessageHandle) DeliveryCount() uint64 {
+	meta, err := m.message.Metadata()
+	if err != nil || meta == nil {
+		return 0
+	}
+	return meta.NumDelivered
 }
 
 func (m *NatsMessageHandle) InProgress() error {

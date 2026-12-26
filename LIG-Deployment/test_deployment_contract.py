@@ -1,5 +1,27 @@
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
+
+FAKE_KUBECTL = '''import os, sys
+args = sys.argv[1:]
+with open(os.environ["FAKE_KUBECTL_LOG"], "a") as log:
+    log.write(" ".join(args) + "\\n")
+if "get" in args and "secret" in args:
+    mode = os.environ["FAKE_SECRET_GET"]
+    if mode == "notfound":
+        sys.stderr.write('Error from server (NotFound): secrets "lig-ragflow-secrets" not found\\n')
+        sys.exit(1)
+    if mode == "forbidden":
+        sys.stderr.write('Error from server (Forbidden): secrets is forbidden\\n')
+        sys.exit(1)
+    sys.stdout.write("c2VjcmV0")
+if "create" in args and "-f" in args:
+    sys.stdin.read()
+'''
 
 
 class DeploymentContractTests(unittest.TestCase):
@@ -78,6 +100,46 @@ class DeploymentContractTests(unittest.TestCase):
         self.assertIn("patch secret", script)
         pod = (self.repository / "LIG-Kubernetes/templates/ragflow.yaml").read_text(encoding="utf-8")
         self.assertIn('secretRef: { name: {{ include "lig-ragflow.secret" . }} }', pod.split("containers:", 1)[1])
+
+    def _run_secret_script(self, secret_get: str) -> tuple[int, str]:
+        pwsh = shutil.which("pwsh")
+        if pwsh is None:
+            self.skipTest("pwsh is not installed")
+        script = self.repository / "LIG-Kubernetes/New-LigRagFlowSecret.ps1"
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir = Path(tmp)
+            (bin_dir / "fake_kubectl.py").write_text(FAKE_KUBECTL, encoding="utf-8")
+            fake = f'"{sys.executable}" "{bin_dir / "fake_kubectl.py"}"'
+            if os.name == "nt":
+                (bin_dir / "kubectl.cmd").write_text(f"@{fake} %*\r\n", encoding="utf-8")
+            else:
+                wrapper = bin_dir / "kubectl"
+                wrapper.write_text(f"#!/bin/sh\nexec {fake} \"$@\"\n", encoding="utf-8")
+                wrapper.chmod(0o755)
+            log = bin_dir / "calls.log"
+            env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"],
+                       FAKE_KUBECTL_LOG=str(log), FAKE_SECRET_GET=secret_get)
+            result = subprocess.run([pwsh, "-NoProfile", "-NonInteractive", "-File", str(script)],
+                                    env=env, capture_output=True, text=True, timeout=120)
+            return result.returncode, log.read_text(encoding="utf-8") if log.exists() else ""
+
+    def test_kubernetes_secret_is_created_only_when_not_found(self) -> None:
+        code, calls = self._run_secret_script("notfound")
+        self.assertEqual(code, 0)
+        self.assertIn("create -f -", calls)
+        self.assertNotIn("apply", calls)
+
+    def test_kubernetes_secret_lookup_failure_never_creates_a_new_secret(self) -> None:
+        code, calls = self._run_secret_script("forbidden")
+        self.assertNotEqual(code, 0)
+        self.assertNotIn("create -f -", calls)
+        self.assertNotIn("apply", calls)
+
+    def test_kubernetes_secret_existing_secret_is_left_alone(self) -> None:
+        code, calls = self._run_secret_script("exists")
+        self.assertEqual(code, 0)
+        self.assertNotIn("create -f -", calls)
+        self.assertNotIn("apply", calls)
 
     def test_recovery_test_is_explicit(self) -> None:
         self.assertIn('"recovery-test" { Invoke-RecoveryTest }', self.launcher)
