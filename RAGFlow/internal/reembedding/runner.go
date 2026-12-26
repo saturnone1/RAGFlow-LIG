@@ -11,6 +11,7 @@ import (
 	"ragflow/internal/engine"
 	"ragflow/internal/engine/types"
 	"ragflow/internal/entity"
+	"ragflow/internal/entity/models"
 	"ragflow/internal/indexstate"
 	"ragflow/internal/ingestion/component"
 	"ragflow/internal/permission"
@@ -54,11 +55,14 @@ func NewRunner(db *gorm.DB, docEngine engine.DocEngine) (*Runner, error) {
 			if ref == "" {
 				ref = job.TargetEmbeddingID
 			}
-			model, err := factory.NewEmbeddingModel(permission.WithIdentity(ctx, job.OwnerID, job.TenantID), ref)
+			resolve := func(ctx context.Context, _, embdID string) (*models.EmbeddingModel, error) {
+				return factory.NewEmbeddingModel(permission.WithIdentity(ctx, job.OwnerID, job.TenantID), embdID)
+			}
+			model, err := resolve(ctx, job.TenantID, ref)
 			if err != nil {
 				return nil, err
 			}
-			return embedding.NewEncoder(model), nil
+			return embedding.NewGroupEncoder(model, job.TenantID, ref, db, resolve), nil
 		}}, nil
 }
 

@@ -646,21 +646,6 @@ func (d *DatasetService) DeleteDatasetTx(ctx context.Context, db *gorm.DB, kb *e
 		if err := tx.Where("dataset_id = ?", kb.ID).Delete(&entity.EmbeddingMigration{}).Error; err != nil {
 			return err
 		}
-		var ingestionIDs []string
-		if err := tx.Model(&entity.IngestionTask{}).Where("dataset_id = ?", kb.ID).Pluck("id", &ingestionIDs).Error; err != nil {
-			return err
-		}
-		if len(ingestionIDs) > 0 {
-			if err := tx.Where("task_id IN ?", ingestionIDs).Delete(&entity.IngestionTaskLog{}).Error; err != nil {
-				return err
-			}
-		}
-		if err := tx.Where("dataset_id = ?", kb.ID).Delete(&entity.IngestionTask{}).Error; err != nil {
-			return err
-		}
-		if err := tx.Where("kb_id = ?", kb.ID).Delete(&entity.PipelineOperationLog{}).Error; err != nil {
-			return err
-		}
 		// The per-chunk history and index state of the removed documents have no
 		// other collector: the removed-document cleanup only walks removal rows,
 		// and a dataset delete never writes one.
