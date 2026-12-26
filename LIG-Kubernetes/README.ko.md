@@ -16,7 +16,7 @@
 
 1. Kubernetes 1.28 이상, Helm 3, 동적 PVC를 지원하는 StorageClass를 준비합니다.
 2. 폐쇄망 Registry를 준비하고 에어갭 아카이브를 `airgap-import.ps1`로 불러옵니다.
-3. `Push-LigImages.ps1 -Registry registry.internal -IncludeGpu -IncludeEmbedding -IncludePaddleOcr -IncludePaddleOcrVl`처럼 필요한 이미지만 Registry로 올립니다.
+3. `Push-LigImages.ps1 -Registry registry.internal -IncludeEmbedding -IncludePaddleOcr -IncludePaddleOcrVl`처럼 필요한 이미지만 Registry로 올립니다.
 4. `values-airgap.example.yaml`을 복사해 Registry와 StorageClass를 수정합니다.
 5. GPU 기능은 NVIDIA Device Plugin 또는 GPU Operator가 `nvidia.com/gpu` 리소스를 제공해야 합니다.
 
@@ -71,16 +71,6 @@ paddleocrVl:
       accelerator: nvidia
 ```
 
-DeepDOC GPU Worker:
-
-```yaml
-ragflow:
-  worker:
-    gpu:
-      enabled: true
-      nodeSelector:
-        accelerator: nvidia
-```
 
 GPU는 Kubernetes extended resource 특성상 `resources.limits` 아래의 `nvidia.com/gpu`가 할당 수단입니다. CPU와 시스템 메모리는 limit를 두지 않고 필요한 경우 `resources.requests`만 설정합니다.
 

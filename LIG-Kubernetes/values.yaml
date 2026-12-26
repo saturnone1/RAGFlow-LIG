@@ -23,8 +23,7 @@ config:
   extraEnv: {}
 
 ragflow:
-  image: lig/ragflow-ui:v0.27.2-lig.20261111
-  gpuImage: lig/ragflow-ui-gpu:v0.27.2-3
+  image: lig/ragflow:v1.1.0-lig.1
   imagePullPolicy: IfNotPresent
   api:
     # migration initContainer가 API보다 먼저 실행되므로 기본값 1을 유지합니다.
@@ -43,18 +42,12 @@ ragflow:
   worker:
     replicas: 1
     executorsPerPod: 3
-    gpu:
-      enabled: false
-      resourceName: nvidia.com/gpu
-      count: 1
-      nodeSelector: {}
-      tolerations: []
     resources:
       requests: {}
 
 mcp:
   enabled: true
-  image: lig/ragflow-mcp:v0.27.2-1
+  image: lig/ragflow-mcp:v1.1.0-lig.1
   imagePullPolicy: IfNotPresent
   service:
     type: ClusterIP
@@ -98,7 +91,7 @@ infinity:
 
 paddleocr:
   enabled: false
-  image: lig/paddleocr-ko:v0.27.2-1
+  image: lig/paddleocr-ko:v1.1.0-lig.1
   renderDpi: "144"
   jobWorkers: "1"
   maxPendingJobs: "8"

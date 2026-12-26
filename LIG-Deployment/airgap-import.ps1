@@ -1,9 +1,6 @@
 ﻿param(
     [Parameter(Mandatory)]
-    [string]$Source,
-
-    [ValidateSet("cpu", "gpu")]
-    [string]$Device = "cpu"
+    [string]$Source
 )
 
 $ErrorActionPreference = "Stop"
@@ -48,7 +45,7 @@ function Invoke-DockerCapture([string[]]$Arguments, [switch]$AllowFailure) {
 }
 $sourcePath = [IO.Path]::GetFullPath($Source)
 if (-not (Test-Path -LiteralPath $sourcePath -PathType Container)) { throw "Source directory not found: $sourcePath" }
-$imageArchive = Join-Path $sourcePath "lig-ragflow-images-v0.27.2.tar.gz"
+$imageArchive = Join-Path $sourcePath "lig-ragflow-images-v1.1.0-lig.1.tar.gz"
 $manifestPath = Join-Path $sourcePath "manifest.json"
 foreach ($file in @($imageArchive, $manifestPath)) { if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required archive not found: $file" } }
 
@@ -56,21 +53,14 @@ $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | Convert
 if ($manifest.bundleFormat -ne 13) {
     throw "Unsupported air-gap bundle format: $($manifest.bundleFormat)"
 }
-if ($manifest.uiImage -ne "lig/ragflow-ui:v0.27.2-4") {
+if ($manifest.uiImage -ne "lig/ragflow:v1.1.0-lig.1") {
     throw "Unsupported or missing UI image in manifest: $($manifest.uiImage)"
 }
-if ($manifest.mcpImage -ne "lig/ragflow-mcp:v0.27.2-1") {
+if ($manifest.mcpImage -ne "lig/ragflow-mcp:v1.1.0-lig.1") {
     throw "Unsupported or missing management MCP image in manifest: $($manifest.mcpImage)"
 }
 foreach ($requiredImage in @($manifest.uiImage, $manifest.mcpImage)) {
     if ($requiredImage -notin @($manifest.images)) { throw "Required image is absent from manifest images: $requiredImage" }
-}
-if ($Device -eq "gpu") {
-    if (-not $manifest.gpuIncluded) { throw "This bundle does not include GPU images. Export it again with -IncludeGpu." }
-    if ($manifest.gpuUiImage -ne "lig/ragflow-ui-gpu:v0.27.2-3") { throw "Unsupported GPU UI image: $($manifest.gpuUiImage)" }
-    foreach ($requiredImage in @($manifest.gpuUiImage)) {
-        if ($requiredImage -notin @($manifest.images)) { throw "Required GPU image is absent from manifest images: $requiredImage" }
-    }
 }
 foreach ($record in $manifest.files) {
     $file = [IO.Path]::GetFullPath((Join-Path $sourcePath ([string]$record.file)))
@@ -94,12 +84,6 @@ Invoke-Docker @("load", "--input", $imageArchive)
 foreach ($loadedImage in @($manifest.uiImage, $manifest.mcpImage)) {
     $inspect = Invoke-DockerCapture -Arguments @("image", "inspect", "--format", "{{.Id}}", $loadedImage) -AllowFailure
     if ($inspect.ExitCode -ne 0) { throw "Required image was not loaded: $loadedImage" }
-}
-if ($manifest.gpuIncluded) {
-    foreach ($loadedImage in @($manifest.gpuUiImage)) {
-        $inspect = Invoke-DockerCapture -Arguments @("image", "inspect", "--format", "{{.Id}}", $loadedImage) -AllowFailure
-        if ($inspect.ExitCode -ne 0) { throw "Required GPU image was not loaded: $loadedImage" }
-    }
 }
 if (-not $manifest.imageIds -or -not $manifest.imageContents) { throw "Manifest image content verification records are missing." }
 foreach ($image in @($manifest.images)) {
@@ -125,20 +109,6 @@ if (-not (Test-Path -LiteralPath $verificationScript -PathType Leaf)) {
     -RagFlowImage $manifest.uiImage `
     -McpImage $manifest.mcpImage
 
-if ($Device -eq "gpu") {
-    Write-Host "Validating NVIDIA GPU access from the RAGFlow image..."
-    try {
-        Invoke-Docker @("run", "--rm", "--gpus", "all", "--entrypoint", "nvidia-smi", $manifest.gpuUiImage, "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader")
-    } catch {
-        throw "NVIDIA GPU validation failed. Install a supported NVIDIA driver and NVIDIA Container Toolkit, enable GPU access in Docker Desktop, and retry."
-    }
-    try {
-        Invoke-Docker @("run", "--rm", "--gpus", "all", "--entrypoint", "/ragflow/.venv/bin/python", $manifest.gpuUiImage, "-c", "import ctypes; ctypes.CDLL('libcublasLt.so.12'); import onnxruntime as ort; session=ort.InferenceSession('/ragflow/rag/res/deepdoc/layout.onnx', providers=['CUDAExecutionProvider']); providers=session.get_providers(); assert providers and providers[0] == 'CUDAExecutionProvider', f'DeepDoc CUDA provider unavailable: {providers}'; print('DeepDoc ONNX provider:', providers[0])")
-    } catch {
-        throw "The GPU is visible, but DeepDoc could not create a CUDA ONNX session. Check the NVIDIA driver and CUDA 12/cuDNN 9 compatibility."
-    }
-    Write-Host "DeepDOC CUDA 검증을 통과했습니다. 일반 PP-OCRv5가 필요하면 GPU 설치에서도 별도 CPU 서비스를 선택 실행하십시오."
-}
 
 $secretFile = Join-Path $PSScriptRoot ".env.secret"
 if (-not (Test-Path -LiteralPath $secretFile -PathType Leaf)) {
@@ -155,10 +125,8 @@ if (-not (Test-Path -LiteralPath $mcpDataDirectory -PathType Container)) {
 }
 
 $previousProfiles = $env:COMPOSE_PROFILES
-$previousDevice = $env:DEVICE
 try {
-    $env:DEVICE = $Device
-    $env:COMPOSE_PROFILES = "infinity,$Device"
+    $env:COMPOSE_PROFILES = "infinity,cpu"
     & (Join-Path $PSScriptRoot "lig-ragflow.ps1") start
     if ($LASTEXITCODE -ne 0) { throw "RAGFlow start failed" }
 }
@@ -169,5 +137,4 @@ finally {
     else {
         $env:COMPOSE_PROFILES = $previousProfiles
     }
-    if ($null -eq $previousDevice) { Remove-Item Env:DEVICE -ErrorAction SilentlyContinue } else { $env:DEVICE = $previousDevice }
 }

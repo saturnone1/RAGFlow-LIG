@@ -10,13 +10,6 @@
 - 호스트 포트 `42300`~`42317`이 비어 있어야 함
 - 사내 생성 LLM과 embedding 모델을 사용할 경우 해당 서버의 IP, 포트, 모델명, API 키
 
-NVIDIA DeepDoc GPU 설치에는 다음 조건이 추가로 필요합니다.
-
-- CUDA를 지원하는 NVIDIA GPU와 최신 드라이버
-- Docker Desktop의 Linux 컨테이너에서 NVIDIA GPU 접근 가능
-- GPU VRAM 12 GiB 이상 권장
-- 호스트 RAM 32 GiB 이상, Docker에 20~24 GiB 메모리 할당 권장
-
 Docker Desktop에서 Linux containers 모드를 사용하고 PowerShell을 일반 사용자 권한으로 실행합니다. 번들 폴더의 파일명과 구조는 변경하지 마십시오. `manifest.json`이 모든 파일의 크기와 SHA-256을 검증합니다.
 
 ## 2. 최초 설치
@@ -25,25 +18,19 @@ Docker Desktop에서 Linux containers 모드를 사용하고 PowerShell을 일�
 
 ```powershell
 cd D:\LIG-RAGFlow-Airgap-20260728
-# CPU DeepDoc 설치
 .\install.ps1
 
-# 또는 NVIDIA GPU DeepDoc 설치
-# (-IncludeGpu로 생성한 번들에서만 가능)
-.\install-gpu.ps1
 ```
 
 설치 프로그램은 다음 작업을 자동 수행합니다.
 
 1. manifest와 모든 파일의 SHA-256 검증
-2. RAGFlow 기본 Docker 이미지와 번들 생성 시 선택한 DeepDOC GPU 이미지가 포함된 gzip 아카이브 로드
+2. RAGFlow 서버 이미지(`lig/ragflow:v1.1.0-lig.1`)와 관리 MCP 이미지가 포함된 gzip 아카이브 로드
 3. `.env.secret` 예제 생성
 4. 로그와 MCP 파일 교환 폴더 생성
 5. RAGFlow, Infinity, MySQL, MinIO, Valkey, 공식 MCP, LIG 관리 MCP 시작
 
-`install-gpu.ps1`은 CPU 이미지와 분리된 CUDA 12.8·cuDNN 9 RAGFlow 이미지를 사용합니다. 이미지 로드 후 임시 컨테이너에서 GPU 이름과 VRAM, `libcublasLt.so.12` 로딩과 DeepDOC CUDA 세션 생성을 검증합니다. 검증 실패 시 CPU 모드로 대체하지 않고 설치를 중단합니다.
-
-CPU·GPU 기본 설치에는 OCR 모델이 포함되지 않습니다. 한국어 PP-OCRv5 추가 패키지는 `CPUExecutionProvider`만 사용하며, GPU 설치의 NVIDIA 장치는 DeepDOC와 선택형 PaddleOCR-VL VLM에만 사용합니다. 선택 패키지의 모델은 해당 이미지에 포함되어 폐쇄망에서 추가 다운로드하지 않습니다.
+기본 설치에는 OCR 모델이 포함되지 않습니다. 한국어 PP-OCRv5 추가 패키지는 `CPUExecutionProvider`만 사용하며, NVIDIA 장치는 선택형 PaddleOCR-VL VLM에만 사용합니다. DeepDOC은 GPU 이미지 없이 CPU로 실행합니다. 선택 패키지의 모델은 해당 이미지에 포함되어 폐쇄망에서 추가 다운로드하지 않습니다.
 
 데이터셋 화면에서 저장한 파서/OCR 모델 설정은 공유 DB의 데이터셋과 기존 문서에 함께 반영되어 모든 작업 컨테이너가 같은 값을 읽습니다. 대기 중 작업은 새 설정으로 실행되고, 이미 실행 중인 작업만 결과 일관성을 위해 시작 시점 설정을 유지합니다. UI에서 수정한 모델 URL·토큰·알고리즘·API 방식은 컨테이너 환경변수가 다시 덮어쓰지 않습니다. 사내 원격 PaddleX API는 `API 방식=PaddleX Image API`로 지정하고, 번들 내부 OCR은 `자동` 또는 `RAGFlow Job API`를 사용합니다. Infinity는 CPU·시스템 메모리 상한 없이 실행하며 설치 전 구성 검사가 이를 확인합니다. 서비스 실행기는 회사 보안 정책에 맞춰 Bash 문자열 명령과 `eval`을 사용하지 않습니다.
 
@@ -52,22 +39,17 @@ CPU·GPU 기본 설치에는 OCR 모델이 포함되지 않습니다. 한국어 
 ## 3. 운영 명령
 
 ```powershell
-# CPU 설치 장비
 .\start.ps1
 
-# GPU 설치 장비
-.\start-gpu.ps1
 
 .\stop.ps1
 .\status.ps1
 .\diagnostics.ps1
-.\diagnostics-gpu.ps1
 .\recovery-test.ps1
 .\logs.ps1
 ```
 
 - `start.ps1`: 기존 데이터 볼륨을 유지하며 서비스 시작
-- `start-gpu.ps1`: NVIDIA DeepDoc GPU 프로필과 `.env.lig`에 지정한 executor 수로 시작. 12 GiB는 GPU VRAM 기준이며 CPU·시스템 RAM 상한을 설정하지 않음
 - `install-embedding-cpu.ps1`: 별도 Qwen3 이미지 아카이브를 검증·로드하고 CPU 임베딩 서비스 시작
 - `install-paddleocr.ps1`: 별도 한국어 PP-OCRv5 이미지 아카이브를 검증·로드하고 CPU OCR 서비스 시작
 - `start-embedding-cpu.ps1` / `stop-embedding.ps1`: 선택형 임베딩 서비스만 시작 또는 중지
@@ -77,7 +59,6 @@ CPU·GPU 기본 설치에는 OCR 모델이 포함되지 않습니다. 한국어 
 - `stop.ps1`: 기본 서비스와 선택 실행한 PaddleOCR·PaddleOCR-VL·embedding 컨테이너 및 네트워크를 모두 중지·제거하며 문서 데이터는 삭제하지 않음
 - `status.ps1`: 컨테이너와 Docker 디스크 사용량 확인
 - `diagnostics.ps1`: 의존성 health, Redis 큐 길이·pending·lag, 현재 task executor, 자원 사용량, 최근 처리시간과 오류를 JSON으로 출력
-- `diagnostics-gpu.ps1`: GPU 프로필을 기준으로 같은 진단 실행
 - `recovery-test.ps1`: one-shot DB migration 상태를 확인하고 worker·Infinity 재시작 복구와 API health를 시험. 실행 중 처리는 잠시 중단됨
 - `backup.ps1`: 서비스를 정지해 네 named volume과 환경 파일을 같은 시점으로 백업하고 SHA-256 manifest 생성
 - `restore.ps1`: manifest를 먼저 검증한 뒤 `-ConfirmRestore`가 있을 때만 기존 볼륨 내용을 복원
@@ -185,7 +166,7 @@ RAGFlow 웹 UI의 `설정 → 모델 공급자`에서 다음 값을 등록합니
 
 `EMBEDDING_BATCH_SIZE=4`는 요청 한 건에 담는 텍스트 수이고 공급자 요청 제한시간은 300초입니다. 이 값과 `qwen3-embedding-tei`의 `--max-batch-tokens 2048`은 올려도 처리량이 늘지 않습니다. 같은 호스트에서 예산 2048·4096·8192의 배속이 모두 7.3배로 동일했고 절대 시간은 2048이 가장 빨랐습니다. 반면 기동 시 메모리는 2048에서 3.3GB, 8192에서 15.3GB, 32768에서 20GB 이상으로 치솟아 Docker 엔진이 컨테이너 조회에 실패할 정도의 압박을 유발했습니다. 워밍업 이후 상주 메모리는 어느 값이든 약 2.35GB로 같습니다. 즉 이 값을 올리는 것은 기동 스파이크만 키우므로 그대로 두십시오. `EMBEDDING_MAX_CONCURRENT_REQUESTS=6`은 어댑터가 TEI로 동시에 넘기는 요청 수입니다. 어댑터는 문서 처리와 사용자 검색 질의를 함께 받으므로, `MAX_CONCURRENT_EMBEDDERS`와 같은 값이면 문서 처리가 전 슬롯을 점유해 검색이 뒤에서 대기합니다. 4보다 2 큰 값이 그 여유분입니다. TEI 자체의 `--max-concurrent-requests 8`이 상한이며, **이 값은 올리지 마십시오.** 16으로 올려 측정했을 때 동시성 4의 소요가 11.36초에서 96.95초로 늘어 전 구간이 약 절반 속도가 됐습니다. `HUGGINGFACE_EMBEDDING_MAX_RETRIES=0`은 문서 처리 중 일시적인 backend 재기동에도 제한 횟수 없이 재연결합니다. 대화 검색은 `HUGGINGFACE_EMBEDDING_QUERY_MAX_RETRIES=3`으로 무한 대기하지 않습니다. CPU 코어, 메모리 또는 전체 처리량에 상한을 거는 설정이 아닙니다.
 
-DeepDoc/PaddleOCR-VL GPU와 이 embedding 서비스는 별개입니다. Qwen3와 일반 PP-OCRv5는 CPU에서 실행되므로 12 GiB GPU VRAM을 사용하지 않지만, Docker 시스템 RAM을 사용합니다. Qwen3의 유휴 시스템 RAM은 약 1.5 GiB이며 Compose는 임의의 CPU·RAM 상한을 두지 않습니다.
+PaddleOCR-VL GPU와 이 embedding 서비스는 별개입니다. Qwen3와 일반 PP-OCRv5는 CPU에서 실행되므로 12 GiB GPU VRAM을 사용하지 않지만, Docker 시스템 RAM을 사용합니다. Qwen3의 유휴 시스템 RAM은 약 1.5 GiB이며 Compose는 임의의 CPU·RAM 상한을 두지 않습니다.
 
 기본 이미지 반입 후에는 `verify-cpu-images.ps1`을 실행해 암호 PDF 본문 보존, 일반 문서 암호 상태 정리, OCR 연동 및 청킹 런타임 패치 포함 여부를 RAGFlow 이미지 내부에서 확인할 수 있습니다. 한국어 PaddleOCR 모델은 기본 이미지에 없으며 `install-paddleocr.ps1`이 별도 이미지의 모델 메타데이터와 health를 검증합니다.
 
@@ -229,7 +210,7 @@ ADAPTIVE_PDF_TASK_PAGE_SIZE=false
 
 API와 task executor는 별도 컨테이너입니다. 기본 구성은 task executor 3개가 각각 task/parser 하나를 받아 PDF의 40쪽 범위 작업을 총 3개까지 병렬 처리합니다. 일반 PaddleOCR은 별도 시작한 경우에만 같은 작업 구조를 사용합니다. `MAX_CONCURRENT_TASKS`와 `MAX_CONCURRENT_CHUNK_BUILDERS`는 worker당 값이므로 worker와 함께 모두 3으로 설정하면 최대 9개 파서가 열립니다. 데이터셋의 `task_page_size`가 `PDF_TASK_PAGE_SIZE`보다 우선합니다. 이 공통값은 DeepDOC, Plain Text, Docling 등 페이지 분할이 가능한 PDF 파서에 적용되고, PaddleOCR에는 `PADDLEOCR_TASK_PAGE_SIZE=40` 전송 상한이 추가 적용됩니다. `ADAPTIVE_PDF_TASK_PAGE_SIZE=false`가 기본이므로 메모리에 따라 40쪽이 더 작게 바뀌지 않습니다. 메모리 적응 축소가 필요한 장비에서만 이를 `true`로 변경합니다. `One`, 지식 그래프 및 목차 추출처럼 전체 문서 문맥이 필요한 모드는 분할하지 않습니다. 문서 크기·페이지 수 제한은 기본적으로 비활성화되어 있으므로 큰 문서는 느리더라도 계속 진행됩니다. 취소 신호를 받은 파서는 협력 중단하며, 네이티브 라이브러리나 외부 파서가 5초 이상 취소를 무시하면 API가 아니라 격리 task executor 프로세스만 자동 재기동합니다. 컨테이너 교체나 비정상 종료로 과거 consumer에 묶인 Redis pending은 기본 300초 유휴 후 현재 worker가 자동 인계하고, task lease를 확인한 뒤 종료 작업은 승인 처리하고 유효 작업은 이어서 수행합니다. 로컬 Qwen3 요청 제한시간은 300초이고 embedding batch는 4입니다. 값을 변경한 후 `stop.ps1`, `start.ps1` 순서로 적용합니다.
 
-GPU 설치·시작·진단 스크립트도 `.env.lig`의 `TASK_EXECUTOR_WORKERS`, `MAX_CONCURRENT_TASKS`, `MAX_CONCURRENT_CHUNK_BUILDERS`를 그대로 사용하며 별도 강제값을 적용하지 않습니다. DeepDOC는 worker마다 모델을 적재할 수 있으므로 GPU 메모리가 부족한 환경에서는 운영자가 `TASK_EXECUTOR_WORKERS=1`로 직접 낮춘 뒤 재시작하십시오.
+설치·시작·진단 스크립트는 `.env.lig`의 `TASK_EXECUTOR_WORKERS`, `MAX_CONCURRENT_TASKS`, `MAX_CONCURRENT_CHUNK_BUILDERS`를 그대로 사용하며 별도 강제값을 적용하지 않습니다. DeepDOC는 worker마다 모델을 적재할 수 있으므로 GPU 메모리가 부족한 환경에서는 운영자가 `TASK_EXECUTOR_WORKERS=1`로 직접 낮춘 뒤 재시작하십시오.
 
 텍스트 선택이 가능한 대형 PDF에서 속도를 우선하면 데이터셋의 레이아웃 인식을 `Plain Text`로 시험합니다. 스캔 문서, 표, 다단 편집 품질이 중요하면 `DeepDOC`을 사용하되 CPU 처리에는 시간이 오래 걸릴 수 있습니다. 실행 중 같은 문서의 재처리를 반복하면 이전 작업이 정리되는 동안 UI 진행률 갱신이 지연될 수 있습니다.
 
@@ -242,13 +223,12 @@ pwsh LIG-Deployment/lig-ragflow.ps1 paddleocr-vl-pull
 pwsh LIG-Deployment/lig-ragflow.ps1 paddleocr-vl-build
 pwsh LIG-Deployment/airgap-export.ps1 `
   -Destination "D:\LIG-RAGFlow-Airgap" `
-  -IncludeGpu `
   -IncludeEmbedding `
   -IncludePaddleOcr `
   -IncludePaddleOcrVl
 ```
 
-폐쇄망에서는 기본 GPU 설치를 완료한 다음 선택 설치 파일을 실행합니다.
+폐쇄망에서는 기본 설치를 완료한 다음 선택 설치 파일을 실행합니다.
 
 ```powershell
 .\install-paddleocr-vl.ps1
@@ -268,7 +248,7 @@ pwsh LIG-Deployment/airgap-export.ps1 `
 | 일반 `paddleocr-from-env` | CPU | 한국어 PP-OCRv5, `start-paddleocr.ps1`로 선택 실행 |
 | VL 레이아웃 pipeline | CPU | GPU 예약 없음 |
 | `paddleocr-vl-from-env`의 0.9B VLM | GPU | 선택 설치 |
-| DeepDOC | GPU 설치 시 GPU | VLM과 VRAM 공유 |
+| DeepDOC | CPU | GPU 이미지 없음 |
 
 상태와 계층별 연결을 확인합니다.
 
@@ -324,12 +304,7 @@ pwsh LIG-Deployment\lig-ragflow.ps1 paddleocr-vl-status
 
 새 번들은 기존 폴더 위에 덮어쓰지 말고 별도 폴더에 설치 설명서와 manifest를 함께 보관합니다. 데이터 이전 및 호환성을 확인한 후 전환합니다.
 
-CPU 커스텀 UI 문제 시 `LIG-Deployment\.env.lig`의 `RAGFLOW_IMAGE`를 다음 공식 이미지로 바꾸고 재시작하면 UI를 롤백할 수 있습니다. GPU 프로필에는 CUDA 라이브러리를 포함한 `RAGFLOW_GPU_IMAGE`를 유지해야 합니다.
-
-```dotenv
-RAGFLOW_IMAGE=infiniflow/ragflow:v0.27.2
-```
-
+문제가 생기면 이전 번들 폴더로 되돌립니다. 서버 이미지는 `lig/ragflow:v1.1.0-lig.1`만 지원하며 공식 이미지로 바꾸는 롤백 경로는 없습니다.
 백엔드 버전을 올리는 작업은 단순 이미지 교체로 처리하지 말고 DB 마이그레이션과 릴리스 노트를 별도로 검토해야 합니다.
 
 ## 12. 사내 운영 전 필수 변경
@@ -343,4 +318,4 @@ RAGFLOW_IMAGE=infiniflow/ragflow:v0.27.2
 - 내부 생성 LLM 및 embedding endpoint의 고정 IP/DNS, 인증서와 API 키 설정
 - Docker 데이터 디스크와 named volume 정기 백업
 - NVIDIA 드라이버·CUDA 호환 버전 고정 및 변경 관리
-- 실제 사내 문서로 DeepDoc GPU 처리시간, 검색 정답률과 인용 페이지 검증
+- 실제 사내 문서로 DeepDoc 처리시간, 검색 정답률과 인용 페이지 검증

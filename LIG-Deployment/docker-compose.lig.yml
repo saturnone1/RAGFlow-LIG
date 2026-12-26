@@ -74,56 +74,6 @@ services:
       start_period: 60s
       retries: 10
 
-  ragflow-gpu:
-    image: ${RAGFLOW_GPU_IMAGE:?Set RAGFLOW_GPU_IMAGE in LIG-Deployment/.env.lig}
-    entrypoint: ["/ragflow/.venv/bin/python", "-m", "lig_runtime.container_entrypoint"]
-    env_file:
-      - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
-      - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
-      - ${LIG_OPERATOR_ENV_FILE:?Set LIG_OPERATOR_ENV_FILE}
-    environment:
-      LIG_DOCUMENT_PASSWORD_KEY: ${LIG_DOCUMENT_PASSWORD_KEY:?Set LIG_DOCUMENT_PASSWORD_KEY in LIG-Deployment/.env.secret}
-      LIG_DOCUMENT_PASSWORD_KEY_ID: ${LIG_DOCUMENT_PASSWORD_KEY_ID:-primary}
-      LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS: ${LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS:-}
-      PADDLEOCR_BASE_URL: http://paddleocr:8080
-      PADDLEOCR_ACCESS_TOKEN: ${PADDLEOCR_INTERNAL_TOKEN:?Set PADDLEOCR_INTERNAL_TOKEN in LIG-Deployment/.env.secret}
-      PADDLEOCR_ALGORITHM: PP-OCRv5
-      PADDLEOCR_VL_BASE_URL: http://paddleocr-vl:8080
-      PADDLEOCR_VL_ACCESS_TOKEN: ${PADDLEOCR_VL_INTERNAL_TOKEN:?Set PADDLEOCR_VL_INTERNAL_TOKEN in LIG-Deployment/.env.secret}
-      TASK_EXECUTOR_WORKERS: ${TASK_EXECUTOR_WORKERS:-3}
-    volumes: !override
-      - ${LIG_LOG_DIRECTORY:?Set LIG_LOG_DIRECTORY}:/ragflow/logs
-      - ${LIG_TLS_DIRECTORY:?Set LIG_TLS_DIRECTORY}:/ragflow/tls:ro
-      - ./service_conf.yaml.template:/ragflow/conf/service_conf.yaml.template:ro
-    logging: *lig-logging
-    networks:
-      ragflow:
-        aliases:
-          - ragflow-runtime
-    ports:
-      - ${GO_HTTP_PORT:?Set GO_HTTP_PORT in LIG-Deployment/.env.lig}:9384
-      - ${GO_ADMIN_PORT:?Set GO_ADMIN_PORT in LIG-Deployment/.env.lig}:9383
-    command:
-      - --enable-adminserver
-      - --skip-database-initialization
-      - --enable-mcpserver
-      - --mcp-host=0.0.0.0
-      - --mcp-port=9382
-      - --mcp-base-url=http://127.0.0.1:9380
-      - --mcp-script-path=/ragflow/mcp/server/server.py
-      - --mcp-mode=host
-      - --disable-taskexecutor
-      - --workers=${TASK_EXECUTOR_WORKERS:-3}
-    depends_on:
-      ragflow-migrate:
-        condition: service_completed_successfully
-    healthcheck:
-      test: ["CMD", "/ragflow/.venv/bin/python", "-m", "lig_runtime.service_health"]
-      interval: 15s
-      timeout: 12s
-      start_period: 60s
-      retries: 10
-
   ragflow-worker-cpu:
     profiles:
       - cpu
@@ -172,64 +122,6 @@ services:
       infinity:
         condition: service_healthy
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "/ragflow/.venv/bin/python", "-m", "lig_runtime.worker_health"]
-      interval: 15s
-      timeout: 5s
-      start_period: 90s
-      retries: 10
-    logging: *lig-logging
-
-  ragflow-worker-gpu:
-    profiles:
-      - gpu
-    image: ${RAGFLOW_GPU_IMAGE:?Set RAGFLOW_GPU_IMAGE in LIG-Deployment/.env.lig}
-    entrypoint: ["/ragflow/.venv/bin/python", "-m", "lig_runtime.container_entrypoint"]
-    env_file:
-      - ${RAGFLOW_UPSTREAM_ENV_FILE:?Set RAGFLOW_UPSTREAM_ENV_FILE}
-      - ${LIG_ENV_FILE:?Set LIG_ENV_FILE}
-      - ${LIG_OPERATOR_ENV_FILE:?Set LIG_OPERATOR_ENV_FILE}
-    environment:
-      LIG_DOCUMENT_PASSWORD_KEY: ${LIG_DOCUMENT_PASSWORD_KEY:?Set LIG_DOCUMENT_PASSWORD_KEY in LIG-Deployment/.env.secret}
-      LIG_DOCUMENT_PASSWORD_KEY_ID: ${LIG_DOCUMENT_PASSWORD_KEY_ID:-primary}
-      LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS: ${LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS:-}
-      PADDLEOCR_BASE_URL: http://paddleocr:8080
-      PADDLEOCR_ACCESS_TOKEN: ${PADDLEOCR_INTERNAL_TOKEN:?Set PADDLEOCR_INTERNAL_TOKEN in LIG-Deployment/.env.secret}
-      PADDLEOCR_ALGORITHM: PP-OCRv5
-      PADDLEOCR_VL_BASE_URL: http://paddleocr-vl:8080
-      PADDLEOCR_VL_ACCESS_TOKEN: ${PADDLEOCR_VL_INTERNAL_TOKEN:?Set PADDLEOCR_VL_INTERNAL_TOKEN in LIG-Deployment/.env.secret}
-      NVIDIA_DRIVER_CAPABILITIES: compute,utility
-      TASK_EXECUTOR_WORKERS: ${TASK_EXECUTOR_WORKERS:-3}
-      MAX_CONCURRENT_TASKS: ${MAX_CONCURRENT_TASKS:-1}
-      MAX_CONCURRENT_CHUNK_BUILDERS: ${MAX_CONCURRENT_CHUNK_BUILDERS:-1}
-      TASK_LEASE_SECONDS: ${TASK_LEASE_SECONDS:-180}
-      TASK_MAX_CRASH_RETRIES: ${TASK_MAX_CRASH_RETRIES:-0}
-      TASK_CANCEL_GRACE_SECONDS: ${TASK_CANCEL_GRACE_SECONDS:-5}
-      TASK_CANCEL_POLL_SECONDS: ${TASK_CANCEL_POLL_SECONDS:-1}
-      TASK_PENDING_CLAIM_IDLE_SECONDS: ${TASK_PENDING_CLAIM_IDLE_SECONDS:-300}
-    volumes:
-      - ${LIG_LOG_DIRECTORY:?Set LIG_LOG_DIRECTORY}:/ragflow/logs
-    networks:
-      - ragflow
-    command:
-      - --disable-webserver
-      - --disable-datasync
-      - --skip-database-initialization
-      - --workers=${TASK_EXECUTOR_WORKERS:-3}
-      - --host-id=lig-gpu-worker
-    depends_on:
-      ragflow-migrate:
-        condition: service_completed_successfully
-      mysql:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      minio:
-        condition: service_healthy
-      infinity:
-        condition: service_healthy
-    restart: unless-stopped
-    gpus: all
     healthcheck:
       test: ["CMD", "/ragflow/.venv/bin/python", "-m", "lig_runtime.worker_health"]
       interval: 15s

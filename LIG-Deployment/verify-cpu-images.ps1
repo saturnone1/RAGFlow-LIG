@@ -1,7 +1,7 @@
 ﻿param(
-    [string]$RagFlowImage = "lig/ragflow-ui:v0.27.2-4",
+    [string]$RagFlowImage = "lig/ragflow:v1.1.0-lig.1",
     [string]$PaddleOcrImage = "",
-    [string]$McpImage = "lig/ragflow-mcp:v0.27.2-1"
+    [string]$McpImage = "lig/ragflow-mcp:v1.1.0-lig.1"
 )
 
 $ErrorActionPreference = "Stop"

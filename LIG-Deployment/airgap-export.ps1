@@ -3,7 +3,6 @@
     [string]$Destination,
     [string]$ExistingImageArchive,
     [switch]$Company,
-    [switch]$IncludeGpu,
     [switch]$IncludeEmbedding,
     [switch]$IncludePaddleOcr,
     [switch]$IncludePaddleOcrVl
@@ -53,9 +52,6 @@ $destinationPath = [IO.Path]::GetFullPath($Destination)
 if ($Company -and ($IncludeEmbedding -or $IncludePaddleOcr -or $IncludePaddleOcrVl)) {
     throw '회사 서버 번들은 회사 원격 모델과 개인 OCR을 사용합니다. OCR 추가 패키지는 LIG-OCR-Client/Export.ps1로 별도 반입하십시오.'
 }
-if ($IncludePaddleOcrVl -and -not $IncludeGpu) {
-    throw "PaddleOCR-VL-1.6 공식 오프라인 구성은 NVIDIA GPU용입니다. -IncludeGpu도 함께 지정하십시오."
-}
 $deploymentDirectory = $PSScriptRoot
 $workspaceDirectory = Split-Path $deploymentDirectory -Parent
 $upstreamDockerDirectory = Join-Path $workspaceDirectory "RAGFlow\docker"
@@ -68,16 +64,14 @@ if (@(Get-ChildItem -LiteralPath $destinationPath -Force).Count -gt 0) {
     throw "Export destination must be empty to prevent stale files or secrets from entering the bundle: $destinationPath"
 }
 
-# 고정된 Infinity CPU/GPU 배포에 필요한 파일만 복사합니다. 휴대 가능한 실행
+# 고정된 Infinity CPU 배포에 필요한 파일만 복사합니다. 휴대 가능한 실행
 # 번들이 되도록 비밀값과 소스 코드는 포함하지 않습니다.
 $bundleFiles = @(
     @{ Source = (Join-Path $bundleTemplateDirectory "install.ps1"); Target = "install.ps1" },
-    @{ Source = (Join-Path $bundleTemplateDirectory "install-gpu.ps1"); Target = "install-gpu.ps1" },
     @{ Source = (Join-Path $bundleTemplateDirectory "install-embedding-cpu.ps1"); Target = "install-embedding-cpu.ps1" },
     @{ Source = (Join-Path $bundleTemplateDirectory "install-paddleocr.ps1"); Target = "install-paddleocr.ps1" },
     @{ Source = (Join-Path $bundleTemplateDirectory "install-paddleocr-vl.ps1"); Target = "install-paddleocr-vl.ps1" },
     @{ Source = (Join-Path $bundleTemplateDirectory "start.ps1"); Target = "start.ps1" },
-    @{ Source = (Join-Path $bundleTemplateDirectory "start-gpu.ps1"); Target = "start-gpu.ps1" },
     @{ Source = (Join-Path $bundleTemplateDirectory "start-embedding-cpu.ps1"); Target = "start-embedding-cpu.ps1" },
     @{ Source = (Join-Path $bundleTemplateDirectory "start-paddleocr.ps1"); Target = "start-paddleocr.ps1" },
     @{ Source = (Join-Path $bundleTemplateDirectory "start-paddleocr-vl.ps1"); Target = "start-paddleocr-vl.ps1" },
@@ -91,7 +85,6 @@ $bundleFiles = @(
     @{ Source = (Join-Path $bundleTemplateDirectory "test-paddleocr-vl.ps1"); Target = "test-paddleocr-vl.ps1" },
     @{ Source = (Join-Path $deploymentDirectory "verify-cpu-images.ps1"); Target = "verify-cpu-images.ps1" },
     @{ Source = (Join-Path $bundleTemplateDirectory "diagnostics.ps1"); Target = "diagnostics.ps1" },
-    @{ Source = (Join-Path $bundleTemplateDirectory "diagnostics-gpu.ps1"); Target = "diagnostics-gpu.ps1" },
     @{ Source = (Join-Path $bundleTemplateDirectory "logs.ps1"); Target = "logs.ps1" },
     @{ Source = (Join-Path $bundleTemplateDirectory "backup.ps1"); Target = "backup.ps1" },
     @{ Source = (Join-Path $bundleTemplateDirectory "restore.ps1"); Target = "restore.ps1" },
@@ -116,9 +109,7 @@ $bundleFiles = @(
     @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\Stop.ps1"); Target = "LIG-OCR-Client\Stop.ps1" },
     @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\Start.ps1"); Target = "LIG-OCR-Client\Start.ps1" },
     @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\compose.yml"); Target = "LIG-OCR-Client\compose.yml" },
-    @{ Source = (Join-Path $workspaceDirectory "LIG-OCR-Client\compose.gpu.yml"); Target = "LIG-OCR-Client\compose.gpu.yml" },
     @{ Source = (Join-Path $deploymentDirectory "STABILIZATION-RESULT.ko.md"); Target = "STABILIZATION-RESULT.ko.md" },
-    @{ Source = (Join-Path $deploymentDirectory "UPGRADE-v0.27.2-RESULT.ko.md"); Target = "UPGRADE-v0.27.2-RESULT.ko.md" },
     @{ Source = (Join-Path $deploymentDirectory "performance-report.ps1"); Target = "performance-report.ps1" },
     @{ Source = (Join-Path $deploymentDirectory "airgap-import.ps1"); Target = "LIG-Deployment\airgap-import.ps1" },
     @{ Source = (Join-Path $deploymentDirectory "image-identity.ps1"); Target = "LIG-Deployment\image-identity.ps1" },
@@ -174,17 +165,13 @@ if ($Company) {
 }
 
 $images = @(
-    "lig/ragflow-ui:v0.27.2-4",
-    "lig/ragflow-mcp:v0.27.2-1",
-    "infiniflow/ragflow:v0.27.2",
+    "lig/ragflow:v1.1.0-lig.1",
+    "lig/ragflow-mcp:v1.1.0-lig.1",
     "infiniflow/infinity:v0.7.3-x64-v3",
     "mysql:8.0.40",
     "pgsty/minio:RELEASE.2026-03-25T00-00-00Z",
     "valkey/valkey:8"
 )
-if ($IncludeGpu) {
-    $images += "lig/ragflow-ui-gpu:v0.27.2-3"
-}
 foreach ($image in $images) {
     $inspect = Invoke-DockerCapture -Arguments @("image", "inspect", "--format", "{{.Id}}", $image) -AllowFailure
     if ($inspect.ExitCode -ne 0) { throw "Required image is missing: $image" }
@@ -198,8 +185,8 @@ foreach ($image in $images) {
     if ($inspect.ExitCode -ne 0 -or -not $imageIds[$image]) { throw "Could not resolve image ID: $image" }
 }
 
-$uncompressedArchive = Join-Path $destinationPath "lig-ragflow-images-v0.27.2.tar"
-$imageArchive = Join-Path $destinationPath "lig-ragflow-images-v0.27.2.tar.gz"
+$uncompressedArchive = Join-Path $destinationPath "lig-ragflow-images-v1.1.0-lig.1.tar"
+$imageArchive = Join-Path $destinationPath "lig-ragflow-images-v1.1.0-lig.1.tar.gz"
 if ($ExistingImageArchive) {
     $existingArchivePath = [IO.Path]::GetFullPath($ExistingImageArchive)
     if (-not (Test-Path -LiteralPath $existingArchivePath -PathType Leaf)) {
@@ -230,7 +217,7 @@ if ($ExistingImageArchive) {
             throw "Existing archive image ID does not match the current image: $image"
         }
     }
-    $archiveRecord = $existingManifest.files | Where-Object { $_.file -eq "lig-ragflow-images-v0.27.2.tar.gz" } | Select-Object -First 1
+    $archiveRecord = $existingManifest.files | Where-Object { $_.file -eq "lig-ragflow-images-v1.1.0-lig.1.tar.gz" } | Select-Object -First 1
     if (-not $archiveRecord) { throw "Existing manifest has no Docker image archive record." }
     $archiveItem = Get-Item -LiteralPath $existingArchivePath
     if ($archiveItem.Length -ne [long]$archiveRecord.bytes) { throw "Existing image archive size does not match its manifest." }
@@ -278,7 +265,7 @@ $paddleOcrImages = @()
 $paddleOcrImageIds = [ordered]@{}
 $paddleOcrImageContents = [ordered]@{}
 if ($IncludePaddleOcr) {
-    $paddleOcrImages = @("lig/paddleocr-ko:v0.27.2-1")
+    $paddleOcrImages = @("lig/paddleocr-ko:v1.1.0-lig.1")
     foreach ($image in $paddleOcrImages) {
         $paddleOcrImageContents[$image] = Get-LigImageContent $image
         $inspect = Invoke-DockerCapture -Arguments @("image", "inspect", "--format", "{{.Id}}", $image) -AllowFailure
@@ -286,8 +273,8 @@ if ($IncludePaddleOcr) {
         $paddleOcrImageIds[$image] = ([string]($inspect.Lines | Where-Object { $_ -match '^sha256:[0-9a-fA-F]{64}$' } | Select-Object -Last 1)).Trim()
         if (-not $paddleOcrImageIds[$image]) { throw "Could not resolve optional PaddleOCR image ID: $image" }
     }
-    $ocrTar = Join-Path $destinationPath "lig-paddleocr-images-v0.27.2.tar"
-    $ocrArchive = Join-Path $destinationPath "lig-paddleocr-images-v0.27.2.tar.gz"
+    $ocrTar = Join-Path $destinationPath "lig-paddleocr-images-v1.1.0-lig.1.tar"
+    $ocrArchive = Join-Path $destinationPath "lig-paddleocr-images-v1.1.0-lig.1.tar.gz"
     Invoke-Docker (@("save", "--output", $ocrTar) + $paddleOcrImages)
     Write-Host "Compressing optional PaddleOCR image archive with gzip..."
     $ocrInput = $null
@@ -394,13 +381,11 @@ $records = Get-ChildItem -LiteralPath $destinationPath -File -Recurse | Where-Ob
 }
 $manifest = [pscustomobject]@{
     bundleFormat = 13
-    ragflowVersion = "v0.27.2"
+    ragflowVersion = "v1.1.0"
     companyDeployment = [bool]$Company
-    uiImage = "lig/ragflow-ui:v0.27.2-4"
-    gpuIncluded = [bool]$IncludeGpu
-    gpuUiImage = if ($IncludeGpu) { "lig/ragflow-ui-gpu:v0.27.2-3" } else { $null }
-    mcpImage = "lig/ragflow-mcp:v0.27.2-1"
-    ocrImage = if ($IncludePaddleOcr) { "lig/paddleocr-ko:v0.27.2-1" } else { $null }
+    uiImage = "lig/ragflow:v1.1.0-lig.1"
+    mcpImage = "lig/ragflow-mcp:v1.1.0-lig.1"
+    ocrImage = if ($IncludePaddleOcr) { "lig/paddleocr-ko:v1.1.0-lig.1" } else { $null }
     images = @($images)
     imageIds = $imageIds
     imageContents = $imageContents

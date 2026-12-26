@@ -14,8 +14,8 @@ class DeploymentContractTests(unittest.TestCase):
     def test_database_migration_is_a_one_shot_dependency(self) -> None:
         self.assertIn("ragflow-migrate:", self.compose)
         self.assertIn("- --migrate-only", self.compose)
-        self.assertGreaterEqual(self.compose.count("condition: service_completed_successfully"), 4)
-        self.assertGreaterEqual(self.compose.count("- --skip-database-initialization"), 4)
+        self.assertGreaterEqual(self.compose.count("condition: service_completed_successfully"), 2)
+        self.assertGreaterEqual(self.compose.count("- --skip-database-initialization"), 2)
 
     def test_redis_queue_never_evicts_and_has_no_default_memory_cap(self) -> None:
         self.assertIn("- --maxmemory\n      - ${REDIS_MAXMEMORY:-0}", self.compose)
@@ -27,7 +27,7 @@ class DeploymentContractTests(unittest.TestCase):
         self.assertIn('Invoke-Compose @("up", "-d")', start_block)
 
     def test_mcp_uses_each_callers_ragflow_token(self) -> None:
-        self.assertEqual(self.compose.count("- --mcp-mode=host"), 2)
+        self.assertEqual(self.compose.count("- --mcp-mode=host"), 1)
         self.assertNotIn("--mcp-mode=self-host", self.compose)
         management = self.compose.split("  ragflow-mcp-lig:", 1)[1].split("  infinity:", 1)[0]
         self.assertNotIn("RAGFLOW_API_KEY:", management)
@@ -52,7 +52,7 @@ class DeploymentContractTests(unittest.TestCase):
         self.assertIn("[switch]$IncludeEmbedding", self.airgap_export)
         self.assertIn("[switch]$IncludePaddleOcr", self.airgap_export)
         self.assertIn("[switch]$IncludePaddleOcrVl", self.airgap_export)
-        self.assertIn('"lig-paddleocr-images-v0.27.2.tar.gz"', self.airgap_export)
+        self.assertIn('"lig-paddleocr-images-v1.1.0-lig.1.tar.gz"', self.airgap_export)
 
     def test_company_bundle_defaults_are_explicit_and_do_not_change_source_env(self) -> None:
         self.assertIn("[switch]$Company", self.airgap_export)

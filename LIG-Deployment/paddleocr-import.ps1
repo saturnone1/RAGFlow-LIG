@@ -37,21 +37,21 @@ function Invoke-DockerCapture([string[]]$Arguments, [switch]$AllowFailure) {
 
 $sourcePath = [IO.Path]::GetFullPath($Source)
 $manifestPath = Join-Path $sourcePath "manifest.json"
-$archivePath = Join-Path $sourcePath "lig-paddleocr-images-v0.27.2.tar.gz"
+$archivePath = Join-Path $sourcePath "lig-paddleocr-images-v1.1.0-lig.1.tar.gz"
 foreach ($path in @($manifestPath, $archivePath)) {
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "PaddleOCR 선택 설치 파일이 없습니다: $path" }
 }
 
 $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($manifest.bundleFormat -ne 13) { throw "지원하지 않는 에어갭 번들 형식입니다: $($manifest.bundleFormat)" }
-if (-not $manifest.paddleOcrIncluded -or $manifest.ocrImage -ne "lig/paddleocr-ko:v0.27.2-1") {
+if (-not $manifest.paddleOcrIncluded -or $manifest.ocrImage -ne "lig/paddleocr-ko:v1.1.0-lig.1") {
     throw "이 번들에는 일반 PaddleOCR 선택 이미지가 없습니다."
 }
-$expectedImages = @("lig/paddleocr-ko:v0.27.2-1")
+$expectedImages = @("lig/paddleocr-ko:v1.1.0-lig.1")
 if ((@($manifest.paddleOcrImages | Sort-Object) -join "`n") -ne ($expectedImages -join "`n")) {
     throw "PaddleOCR 이미지 목록이 올바르지 않습니다."
 }
-$record = $manifest.files | Where-Object { $_.file -eq "lig-paddleocr-images-v0.27.2.tar.gz" } | Select-Object -First 1
+$record = $manifest.files | Where-Object { $_.file -eq "lig-paddleocr-images-v1.1.0-lig.1.tar.gz" } | Select-Object -First 1
 if (-not $record) { throw "PaddleOCR 이미지 압축파일이 manifest에 없습니다." }
 if ((Get-Item -LiteralPath $archivePath).Length -ne [long]$record.bytes) { throw "PaddleOCR 압축파일 크기가 manifest와 다릅니다." }
 if ((Get-Sha256Hex $archivePath) -ne ([string]$record.sha256).ToLowerInvariant()) { throw "PaddleOCR 압축파일 SHA-256이 manifest와 다릅니다." }

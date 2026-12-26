@@ -86,7 +86,7 @@ foreach ($image in $expectedImages) {
 $secretFile = Join-Path $PSScriptRoot ".env.secret"
 if (-not (Test-Path -LiteralPath $secretFile -PathType Leaf)) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot ".env.secret.example") -Destination $secretFile
-    Write-Warning "Created LIG-Deployment\.env.secret from the example. Run install.ps1 or install-gpu.ps1 before using RAGFlow and replace its placeholder API key."
+    Write-Warning "Created LIG-Deployment\.env.secret from the example. Run install.ps1 before using RAGFlow and replace its placeholder API key."
 }
 
 & (Join-Path $PSScriptRoot "lig-ragflow.ps1") embedding-start

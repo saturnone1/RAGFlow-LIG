@@ -3,7 +3,6 @@ param(
     [Parameter(Mandatory)][ValidateSet('deepdoc','paddleocr-vl')][string]$Engine,
     [Parameter(Mandatory)][string]$ClientIP,
     [string]$ServerIP,
-    [switch]$DeepDocGPU,
     [int]$Workers = 1
 )
 $ErrorActionPreference = 'Stop'
@@ -17,8 +16,7 @@ if ($ServerIP) {
     $principal=New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
     if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'ServerIP 방화벽 설정은 관리자 PowerShell에서 실행하십시오.' }
 }
-if ($DeepDocGPU -and $Engine -ne 'deepdoc') { throw 'DeepDocGPU는 DeepDOC 전용입니다. PaddleOCR-VL은 기본적으로 GPU를 사용합니다.' }
-$image = if ($DeepDocGPU) { 'lig/ocr-client-gpu:v0.27.2-2' } else { 'lig/ocr-client:v0.27.2-2' }
+$image = 'lig/ocr-client:v0.27.2-2'
 function Invoke-Docker([string[]]$Arguments) { & docker @Arguments; if ($LASTEXITCODE -ne 0) { throw 'Docker 명령 실패. Docker Desktop/이미지 반입 상태를 확인하십시오.' } }
 Invoke-Docker @('image','inspect',$image,'--format','{{.Id}}')
 if($Engine -eq 'paddleocr-vl'){
@@ -55,14 +53,13 @@ $hashAlgorithm=[Security.Cryptography.SHA256]::Create()
 try{$projectHash=([BitConverter]::ToString($hashAlgorithm.ComputeHash([Text.Encoding]::UTF8.GetBytes($identitySeed+'|'+[IO.Path]::GetFullPath($PSScriptRoot))))).Replace('-','').ToLowerInvariant().Substring(0,12)}finally{$hashAlgorithm.Dispose()}
 $projectName='lig-private-ocr-'+$projectHash
 $existingSettings=@()
-if(Test-Path -LiteralPath $envPath){$existingSettings=@(Get-Content -LiteralPath $envPath | Where-Object {$_ -notmatch '^(OCR_ENGINE|OCR_CLIENT_IMAGE|OCR_DEEPDOC_GPU|OCR_CLIENT_IP|OCR_PROJECT_NAME)='})}
+if(Test-Path -LiteralPath $envPath){$existingSettings=@(Get-Content -LiteralPath $envPath | Where-Object {$_ -notmatch '^(OCR_ENGINE|OCR_CLIENT_IMAGE|OCR_CLIENT_IP|OCR_PROJECT_NAME)='})}
 if($PSBoundParameters.ContainsKey('Workers')){$existingSettings=@($existingSettings | Where-Object {$_ -notmatch '^OCR_WORKERS='})}
-$settings = @("OCR_ENGINE=$Engine","OCR_CLIENT_IMAGE=$image","OCR_CLIENT_IP=$ClientIP","OCR_PROJECT_NAME=$projectName","OCR_DEEPDOC_GPU=$(([bool]$DeepDocGPU).ToString().ToLowerInvariant())")+$existingSettings
+$settings = @("OCR_ENGINE=$Engine","OCR_CLIENT_IMAGE=$image","OCR_CLIENT_IP=$ClientIP","OCR_PROJECT_NAME=$projectName")+$existingSettings
 if(-not ($settings | Where-Object {$_ -match '^OCR_WORKERS='})){$settings+="OCR_WORKERS=$Workers"}
 if(-not ($settings | Where-Object {$_ -match '^OCR_BIND_IP='})){$settings+='OCR_BIND_IP=0.0.0.0'}
 [IO.File]::WriteAllLines((Join-Path $PSScriptRoot '.env'), $settings, (New-Object Text.UTF8Encoding($false)))
 $compose = @('compose','--project-name',$projectName,'--project-directory',$PSScriptRoot,'-f',(Join-Path $PSScriptRoot 'compose.yml'))
-if ($DeepDocGPU) { $compose += @('-f',(Join-Path $PSScriptRoot 'compose.gpu.yml')) }
 # 이 프로젝트의 OCR만 교체합니다. RAGFlow/다른 Docker 프로젝트와 볼륨은 건드리지 않습니다.
 Invoke-Docker ($compose + @('--profile','paddleocr-vl','down'))
 $profile = if ($Engine -eq 'paddleocr-vl') { @('--profile','paddleocr-vl') } else { @() }

@@ -16,19 +16,18 @@
 
 ## 1. 사전 준비와 이미지 반입
 
-Docker Desktop Linux 컨테이너 또는 Linux Docker Engine/Compose v2를 준비합니다. PaddleOCR-VL은 NVIDIA GPU와 정상적인 NVIDIA Container Toolkit/WSL GPU 전달이 필요합니다. 12 GiB라는 용량만으로 모든 GPU에서 기동/성능을 보장하지 않습니다. DeepDOC은 CPU 설치가 가능하고 GPU 설치는 선택입니다.
+Docker Desktop Linux 컨테이너 또는 Linux Docker Engine/Compose v2를 준비합니다. PaddleOCR-VL은 NVIDIA GPU와 정상적인 NVIDIA Container Toolkit/WSL GPU 전달이 필요합니다. 12 GiB라는 용량만으로 모든 GPU에서 기동/성능을 보장하지 않습니다. DeepDOC은 CPU 이미지만 제공하며 GPU 이미지는 없습니다.
 
-기본 UI 이미지 `lig/ragflow-ui:v0.27.2-4`가 있는 빌드 PC에서 이 폴더의 `Build.ps1`로 `lig/ocr-client:v0.27.2-2`를 만듭니다. UI 이미지 빌드 정의(LIG-UI/Dockerfile)와 GPU 이미지(`lig/ragflow-ui-gpu`, `Build.ps1 -DeepDocGPU`) 빌드는 삭제됐으므로 태그 `archive/ragflow-v0.27.2-9a3c29a`에서 복구합니다. PaddleOCR-VL은 기존 LIG 배포의 모델 이미지 준비 기능으로 아래 이미지들을 미리 확보합니다.
+기본 UI 이미지 `lig/ragflow-ui:v0.27.2-4`가 있는 빌드 PC에서 이 폴더의 `Build.ps1`로 `lig/ocr-client:v0.27.2-2`를 만듭니다. UI 이미지 빌드 정의(LIG-UI/Dockerfile)는 삭제됐으므로 태그 `archive/ragflow-v0.27.2-9a3c29a`에서 복구합니다. PaddleOCR-VL은 기존 LIG 배포의 모델 이미지 준비 기능으로 아래 이미지들을 미리 확보합니다.
 
 | 선택 | 반입할 이미지 |
 |---|---|
 | DeepDOC CPU | `lig/ocr-client:v0.27.2-2` |
-| DeepDOC GPU | `lig/ocr-client-gpu:v0.27.2-2` |
 | PaddleOCR-VL | CPU 클라이언트 이미지 + `lig/paddleocr-vl-vlm:1.6-2` + `lig/paddleocr-vl-pipeline-cpu:1.6-1` |
 
 이미지는 `docker save --output ocr-images.tar <해당 이미지들>`로 저장하고 폐쇄망 PC에서 `docker load --input ocr-images.tar`로 반입합니다. 이 폴더의 공개 파일도 복사합니다. **다른 PC의 `state/`, `.env`, 인증서 개인키, 장치 토큰은 복사하지 마십시오.** 이미지에 모델과 필수 의존성이 미리 포함되어 있어야 하며 클라이언트는 Hugging Face 오프라인 모드로 실행합니다. 원격 서버 기본 번들에는 이 모델 이미지를 섞지 않습니다.
 
-원본 저장소가 있는 빌드 PC에서는 `Export.ps1 -Engine paddleocr-vl -Destination D:\OCR-Client` 또는 `Export.ps1 -Engine deepdoc -Destination D:\OCR-Client`로 해당 엔진 이미지와 공개 설치 도구만 묶을 수 있습니다. DeepDOC GPU는 `-DeepDocGPU`를 추가합니다. 출력 폴더는 비어 있어야 합니다. 이미지는 비압축 tar 임시 파일 없이 `ocr-images.tar.gz`로 직접 압축합니다. 반입 후 `Import.ps1`이 이미지 아카이브의 SHA-256을 확인하고 가져옵니다. Docker는 압축된 아카이브를 직접 읽습니다. 이 과정은 운영 서버 기본 번들과 분리되어 있으며 개인 `state/`는 포함하지 않습니다.
+원본 저장소가 있는 빌드 PC에서는 `Export.ps1 -Engine paddleocr-vl -Destination D:\OCR-Client` 또는 `Export.ps1 -Engine deepdoc -Destination D:\OCR-Client`로 해당 엔진 이미지와 공개 설치 도구만 묶을 수 있습니다. 출력 폴더는 비어 있어야 합니다. 이미지는 비압축 tar 임시 파일 없이 `ocr-images.tar.gz`로 직접 압축합니다. 반입 후 `Import.ps1`이 이미지 아카이브의 SHA-256을 확인하고 가져옵니다. Docker는 압축된 아카이브를 직접 읽습니다. 이 과정은 운영 서버 기본 번들과 분리되어 있으며 개인 `state/`는 포함하지 않습니다.
 
 ## 2. 원격 개인 서버의 인증서 신뢰
 
@@ -52,8 +51,6 @@ PC에 고정 LAN IP/DHCP 예약을 설정합니다. 원격 서버에서 이 IP�
 # 둘 중 하나만 선택합니다. ServerIP 지정 시 방화벽 설정 때문에 관리자 권한이 필요합니다.
 .\Install.ps1 -Engine paddleocr-vl -ClientIP 192.168.0.25 -ServerIP 192.168.0.11
 .\Install.ps1 -Engine deepdoc -ClientIP 192.168.0.25 -ServerIP 192.168.0.11
-# DeepDOC CUDA 이미지도 반입한 경우
-.\Install.ps1 -Engine deepdoc -DeepDocGPU -ClientIP 192.168.0.25 -ServerIP 192.168.0.11
 ```
 
 최초에 이 PC 전용 IP SAN 인증서/개인키/무작위 토큰을 `state/`에 생성합니다. Windows ACL은 본인과 SYSTEM만 허용합니다. 다른 서비스/볼륨은 삭제하지 않습니다. 모델이 준비되기까지 시간이 걸립니다. `docker compose --profile paddleocr-vl logs --tail 100`으로 확인합니다. 기존 서버 OCR용 gateway 이미지는 필요하지 않습니다. Linux에서는 같은 Compose 파일을 사용하고 `docker run --rm --mount type=bind,source=<state 절대경로>,target=/state --entrypoint /ragflow/.venv/bin/python lig/ocr-client:v0.27.2-2 /opt/lig-ocr-client/certificates.py --host <PC IP>`로 인증서를 생성한 뒤 `.env`에 `OCR_ENGINE`을 지정합니다. PowerShell 7을 설치하면 동일 설치 스크립트도 사용할 수 있으나 Windows 방화벽/인증서 저장소 스크립트는 Windows 전용입니다.
@@ -76,10 +73,10 @@ PC에 고정 LAN IP/DHCP 예약을 설정합니다. 원격 서버에서 이 IP�
 - Kubernetes에서도 같은 DB의 장치 설정과 공개 인증서를 사용합니다. Pod→개인 PC TCP 42320 라우팅과 방화벽의 **실제 송신 IP(SNAT 포함)**를 허용해야 합니다. 서버가 보는 PC와 연결되는 네트워크가 다르면 연결되지 않습니다.
 - `OCR_WORKERS`는 클라이언트 `.env`에서 조정합니다. CPU/RAM 상한은 설정하지 않습니다. 동시 수를 늘리면 모델이 여러 개 적재되어 GPU OOM이 발생할 수 있으므로 측정 후 조정합니다.
 - 오프라인 PC를 기다리는 작업도 서버 작업 실행기 슬롯을 사용합니다. 실행기가 모두 대기하면 다른 문서의 큐 처리도 늦어집니다. 장시간 자리를 비울 때는 해당 작업을 취소하거나 개인 OCR PC를 계속 실행하십시오.
-- PaddleOCR-VL의 VLM만 GPU를 사용합니다. CPU 전처리 컨테이너에는 GPU를 노출하지 않습니다. DeepDOC GPU와 VL은 설치 스크립트로 동시에 시작하지 않습니다.
+- PaddleOCR-VL의 VLM만 GPU를 사용합니다. CPU 전처리 컨테이너에는 GPU를 노출하지 않습니다.
 - IP 변경/인증서 만료(기본 1년)/토큰 유출 시 OCR을 종료하고 기존 `state/`를 본인만 접근 가능한 별도 위치에 보관한 뒤 새 `state/`로 재설치·재등록합니다. 등록은 기존 개인 장치를 대체합니다. 기존 개인키를 타인에게 주지 마십시오.
 - `Stop.ps1`은 개인 OCR만 종료합니다. 등록 해제는 본인 인증으로 `DELETE /v1/client_ocr/devices/deepdoc` 또는 `/paddleocr-vl`을 호출합니다. 실행 중 서버는 등록 변경을 확인하면 처리를 중단합니다.
-- 다시 시작할 때는 `Start.ps1`을 사용하십시오. 설치 시 저장한 GPU 선택과 VL 프로필을 유지하고 인증서·개인키·SAN·토큰을 검사합니다. 수동 `docker compose up`은 GPU override를 누락할 수 있습니다.
+- 다시 시작할 때는 `Start.ps1`을 사용하십시오. 설치 시 저장한 VL 프로필을 유지하고 인증서·개인키·SAN·토큰을 검사합니다. 수동 `docker compose up`은 VL 프로필을 누락할 수 있습니다.
 - 설치 폴더와 사용자 식별자로 개인 Compose 프로젝트 이름을 만들고 `.env`의 `OCR_PROJECT_NAME`에 보관합니다. 다른 사용자/다른 폴더의 OCR 컨테이너를 임의 종료하지 않습니다. 같은 PC에서 42320을 다른 설치가 점유했다면 기존 설치를 확인해야 하며 강제로 빼앗지 않습니다. `.env`가 없는 상태에서 `Stop.ps1`은 종료 대상을 추측하지 않습니다.
 - `state/`에 인증서·개인키·토큰 일부만 남았거나 키/SAN/유효기간이 맞지 않으면 설치를 중단하고 기존 실행 컨테이너를 종료하지 않습니다. 해당 PC의 IPv4 고정 주소를 사용하십시오.
 - 원격 서버를 신뢰 해제하려면 `Install-RagflowCertificate.ps1 ... -Remove`, hosts 해제는 `Set-RagflowHosts.ps1 -Remove`를 사용합니다.

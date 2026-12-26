@@ -1,5 +1,5 @@
 ﻿param(
-    [ValidateSet("config", "pull", "build", "mcp-build", "ocr-build", "paddleocr-start", "paddleocr-stop", "paddleocr-status", "paddleocr-test", "paddleocr-vl-build", "paddleocr-vl-pull", "paddleocr-vl-start", "paddleocr-vl-stop", "paddleocr-vl-status", "paddleocr-vl-test", "embedding-build", "embedding-start", "embedding-stop", "embedding-status", "embedding-test", "start", "stop", "status", "diagnostics", "recovery-test", "logs")]
+    [ValidateSet("config", "pull", "build", "ragflow-build", "mcp-build", "ocr-build", "paddleocr-start", "paddleocr-stop", "paddleocr-status", "paddleocr-test", "paddleocr-vl-build", "paddleocr-vl-pull", "paddleocr-vl-start", "paddleocr-vl-stop", "paddleocr-vl-status", "paddleocr-vl-test", "embedding-build", "embedding-start", "embedding-stop", "embedding-status", "embedding-test", "start", "stop", "status", "diagnostics", "recovery-test", "logs")]
     [string]$Action = "status"
 )
 
@@ -16,6 +16,8 @@ $persistentStateDirectory = Join-Path ([Environment]::GetFolderPath("LocalApplic
 $persistentSecretFile = Join-Path $persistentStateDirectory ".env.secret"
 $logDirectory = Join-Path $deploymentDirectory "ragflow-logs"
 $mcpDataDirectory = Join-Path $deploymentDirectory "mcp-files"
+$ragflowDirectory = Join-Path $workspaceDirectory "RAGFlow"
+$ragflowDockerfile = Join-Path $ragflowDirectory "Dockerfile"
 $mcpDirectory = Join-Path $workspaceDirectory "RAGFlow-MCP-LIG"
 $mcpDockerfile = Join-Path $mcpDirectory "Dockerfile"
 $ocrDirectory = Join-Path $workspaceDirectory "LIG-PaddleOCR"
@@ -67,7 +69,6 @@ $allServiceProfileArguments = @(
     "--profile", "metadata-mysql",
     "--profile", "infinity",
     "--profile", "cpu",
-    "--profile", "gpu",
     "--profile", "deepdoc",
     "--profile", "paddleocr",
     "--profile", "paddleocr-vl",
@@ -188,7 +189,7 @@ function Get-ExistingContainerEnvValue([string]$Name) {
         "ps", "-a", "--filter", "label=com.docker.compose.project=lig-ragflow", "--format", "{{.Names}}"
     ) -AllowFailure
     if ($containers.ExitCode -ne 0) { return $null }
-    $orderedNames = @($containers.Lines | Where-Object { $_ -match 'ragflow-(worker-)?(cpu|gpu)' }) + @($containers.Lines)
+    $orderedNames = @($containers.Lines | Where-Object { $_ -match 'ragflow-(worker-)?cpu' }) + @($containers.Lines)
     foreach ($containerName in $orderedNames | Select-Object -Unique) {
         $environment = Invoke-DockerCapture -Arguments @(
             "inspect", "--format", "{{range .Config.Env}}{{println .}}{{end}}", $containerName
@@ -374,7 +375,7 @@ function Test-ComposeGpuReservation($Service) {
 
 function Assert-OcrDeviceTopology {
     $rendered = Invoke-ComposeCapture -Arguments @(
-        "--profile", "metadata-mysql", "--profile", "infinity", "--profile", "cpu", "--profile", "gpu", "--profile", "paddleocr", "--profile", "paddleocr-vl",
+        "--profile", "metadata-mysql", "--profile", "infinity", "--profile", "cpu", "--profile", "paddleocr", "--profile", "paddleocr-vl",
         "config", "--format", "json"
     )
     $compose = ($rendered.Lines -join "`n") | ConvertFrom-Json
@@ -401,7 +402,7 @@ function Assert-OcrDeviceTopology {
     if ($infinity.mem_limit -or $infinity.mem_reservation -or $infinity.cpus -or $infinity.deploy.resources.limits) {
         throw "Infinity에 CPU 또는 메모리 상한이 남아 있습니다. 데이터 손상 방지를 위해 상한 없이 실행해야 합니다."
     }
-    foreach ($serviceName in @("ragflow-cpu", "ragflow-gpu", "ragflow-worker-cpu", "ragflow-worker-gpu")) {
+    foreach ($serviceName in @("ragflow-cpu", "ragflow-worker-cpu")) {
         $entrypoint = @($compose.services.$serviceName.entrypoint)
         if (($entrypoint -join " ") -ne "/ragflow/.venv/bin/python -m lig_runtime.container_entrypoint") {
             throw "$serviceName 서비스가 Bash 없는 LIG 실행기를 사용하지 않습니다."
@@ -596,9 +597,9 @@ function Invoke-Diagnostics {
 
     $timingSamples = @()
     $recentErrors = @()
-    $ragflowContainer = $containerNames | Where-Object { $_ -match 'ragflow-worker-(cpu|gpu)' } | Select-Object -First 1
+    $ragflowContainer = $containerNames | Where-Object { $_ -match 'ragflow-worker-cpu' } | Select-Object -First 1
     if (-not $ragflowContainer) {
-        $ragflowContainer = $containerNames | Where-Object { $_ -match 'ragflow-(cpu|gpu)' } | Select-Object -First 1
+        $ragflowContainer = $containerNames | Where-Object { $_ -match 'ragflow-cpu' } | Select-Object -First 1
     }
     $ragflowHostname = $null
     $ragflowWorkerId = $null
@@ -647,7 +648,7 @@ function Invoke-Diagnostics {
                 CurrentContainer = [bool](
                     ($ragflowWorkerId -and $_.Name -match "_$([regex]::Escape($ragflowWorkerId))_") -or
                     ($ragflowHostname -and $_.Name -match [regex]::Escape($ragflowHostname)) -or
-                    $_.Name -match '^task_executor(?:_[a-z0-9-]+)*_lig-(cpu|gpu)-worker_'
+                    $_.Name -match '^task_executor(?:_[a-z0-9-]+)*_lig-cpu-worker_'
                 )
                 SamplesInLast30Minutes = $samples.Count
                 LastSeen = if ($latest) { $latest.now } else { $null }
@@ -690,7 +691,6 @@ function Invoke-Diagnostics {
             ManagementMcp = $managementMcpProbe
         }
         Configuration = [pscustomobject]@{
-            Device = Get-ConfigurationValue $configuration "DEVICE"
             ApiProxyScheme = Get-ConfigurationValue $configuration "API_PROXY_SCHEME" "python"
             DocumentEngine = Get-ConfigurationValue $configuration "DOC_ENGINE"
             Profiles = Get-ConfigurationValue $configuration "COMPOSE_PROFILES"
@@ -747,8 +747,7 @@ function Wait-ContainerHealthy([string]$ContainerId, [int]$TimeoutSeconds = 180)
 
 function Invoke-RecoveryTest {
     $configuration = Get-EnvFileValues $ligEnvFile
-    $device = (Get-ConfigurationValue $configuration "DEVICE" "cpu").Trim().ToLowerInvariant()
-    $worker = Get-ComposeServiceContainerId "ragflow-worker-$device"
+    $worker = Get-ComposeServiceContainerId "ragflow-worker-cpu"
     $infinity = Get-ComposeServiceContainerId "infinity"
     $migration = Get-ComposeServiceContainerId "ragflow-migrate"
     foreach ($required in @($worker, $infinity, $migration)) {
@@ -791,18 +790,26 @@ switch ($Action) {
     }
     "pull" {
         Assert-FreeSpace
-        Invoke-Docker @("pull", "infiniflow/ragflow:v0.27.2")
         Invoke-Compose @("pull", "infinity", "mysql", "minio", "redis")
+    }
+    "ragflow-build" {
+        Assert-FreeSpace
+        $configuration = Get-EnvFileValues $ligEnvFile
+        $ragflowImage = Get-ConfigurationValue $configuration "RAGFLOW_IMAGE"
+        if ([string]::IsNullOrWhiteSpace($ragflowImage)) { throw "RAGFLOW_IMAGE 설정이 없습니다." }
+        if (-not (Test-Path -LiteralPath $ragflowDockerfile -PathType Leaf)) { throw "RAGFlow v1.1.0 Dockerfile을 찾을 수 없습니다: $ragflowDockerfile" }
+        Invoke-Docker @("build", "--file", $ragflowDockerfile, "--tag", $ragflowImage, $ragflowDirectory)
+        Write-Host "Built $ragflowImage"
     }
     "mcp-build" {
         Assert-FreeSpace
-        Invoke-Docker @("build", "--file", $mcpDockerfile, "--tag", "lig/ragflow-mcp:v0.27.2-1", $mcpDirectory)
-        Write-Host "Built lig/ragflow-mcp:v0.27.2-1"
+        Invoke-Docker @("build", "--file", $mcpDockerfile, "--tag", "lig/ragflow-mcp:v1.1.0-lig.1", $mcpDirectory)
+        Write-Host "Built lig/ragflow-mcp:v1.1.0-lig.1"
     }
     "ocr-build" {
         Assert-FreeSpace
-        Invoke-Docker @("build", "--file", $ocrDockerfile, "--tag", "lig/paddleocr-ko:v0.27.2-1", $ocrDirectory)
-        Write-Host "Built lig/paddleocr-ko:v0.27.2-1"
+        Invoke-Docker @("build", "--file", $ocrDockerfile, "--tag", "lig/paddleocr-ko:v1.1.0-lig.1", $ocrDirectory)
+        Write-Host "Built lig/paddleocr-ko:v1.1.0-lig.1"
     }
     "embedding-build" {
         Assert-FreeSpace
@@ -838,8 +845,8 @@ switch ($Action) {
     }
     "build" {
         Assert-FreeSpace
-        Invoke-Docker @("build", "--file", $mcpDockerfile, "--tag", "lig/ragflow-mcp:v0.27.2-1", $mcpDirectory)
-        Invoke-Docker @("build", "--file", $ocrDockerfile, "--tag", "lig/paddleocr-ko:v0.27.2-1", $ocrDirectory)
+        Invoke-Docker @("build", "--file", $mcpDockerfile, "--tag", "lig/ragflow-mcp:v1.1.0-lig.1", $mcpDirectory)
+        Invoke-Docker @("build", "--file", $ocrDockerfile, "--tag", "lig/paddleocr-ko:v1.1.0-lig.1", $ocrDirectory)
         Write-Host "Built management MCP and Korean PaddleOCR images."
     }
     "start" {
@@ -847,26 +854,17 @@ switch ($Action) {
         Assert-OcrDeviceTopology
         Show-StartupDiskSpace
         $configuration = Get-EnvFileValues $ligEnvFile
-        $device = (Get-ConfigurationValue $configuration "DEVICE" "cpu").Trim().ToLowerInvariant()
-        if ($device -notin @("cpu", "gpu")) {
-            throw "DEVICE must be cpu or gpu. Current value: $device"
-        }
-
-        $ragflowImage = if ($device -eq "gpu") {
-            Get-ConfigurationValue $configuration "RAGFLOW_GPU_IMAGE"
-        } else {
-            Get-ConfigurationValue $configuration "RAGFLOW_IMAGE"
-        }
-        $mcpImage = Get-ConfigurationValue $configuration "RAGFLOW_MCP_LIG_IMAGE" "lig/ragflow-mcp:v0.27.2-1"
+        $ragflowImage = Get-ConfigurationValue $configuration "RAGFLOW_IMAGE"
+        $mcpImage = Get-ConfigurationValue $configuration "RAGFLOW_MCP_LIG_IMAGE" "lig/ragflow-mcp:v1.1.0-lig.1"
         foreach ($requiredImage in @($ragflowImage, $mcpImage)) {
             if ([string]::IsNullOrWhiteSpace($requiredImage)) {
-                throw "필수 이미지 설정이 없습니다. RAGFLOW_IMAGE, RAGFLOW_GPU_IMAGE, RAGFLOW_MCP_LIG_IMAGE를 확인하십시오."
+                throw "필수 이미지 설정이 없습니다. RAGFLOW_IMAGE, RAGFLOW_MCP_LIG_IMAGE를 확인하십시오."
             }
         }
 
         $ragflowImageInspect = Invoke-DockerCapture -Arguments @("image", "inspect", "--format", "{{.Id}}", $ragflowImage) -AllowFailure
         if ($ragflowImageInspect.ExitCode -ne 0) {
-            throw "Required RAGFlow image is missing: $ragflowImage. Import the air-gap bundle or load the image first."
+            throw "RAGFlow 서버 이미지가 없습니다: $ragflowImage. 이 이미지는 저장소에 포함되지 않습니다. 에어갭 번들을 가져오거나(airgap-import.ps1), 인터넷 연결 빌드 PC에서 ``lig-ragflow.ps1 ragflow-build``(RAGFlow\Dockerfile, infiniflow/ragflow_deps 필요)로 만든 뒤 다시 시작하십시오."
         }
 
         $mcpImageInspect = Invoke-DockerCapture -Arguments @("image", "inspect", "--format", "{{.Id}}", $mcpImage) -AllowFailure
