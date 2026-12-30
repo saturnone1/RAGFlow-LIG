@@ -1,0 +1,20 @@
+{
+  "repository": "https://github.com/infiniflow/ragflow",
+  "pull_request": 24395,
+  "head": "6fc17ec24c2fc34064efd816f810f3b8540300a4",
+  "merge_base": "2fcb20a1fc61f3d4d4ea98eee206e936562f1086",
+  "fetched_main": "f10c93883f2c076b12b9bc3140cfce6bac9f4e92",
+  "lig_base": "41a6c4938d0e8f15427ccc2e44713cb62a03d1ff",
+  "method": "Port the PR delta into RAGFlow; upstream and LIG Git histories have no common ancestor. Keep the pinned v1.1.0 baseline and LIG customizations.",
+  "omitted_changes": {
+    "internal/dao/database_test.go": "The refactored upstream migration test is absent from the LIG baseline; its unrelated SQLite helper cleanup is omitted.",
+    "web/src/hooks/use-document-list-state.ts": "The upstream document-list persistence feature is absent from LIG, so its SSO isolation adjustment does not apply.",
+    "web/src/hooks/__tests__/use-document-list-persistence.test.tsx": "The upstream document-list persistence feature and test are absent from LIG."
+  },
+  "supporting_files": [
+    "internal/testutil/sqlite.go",
+    "internal/testutil/db_logger.go"
+  ],
+  "conflict_resolution": "Keep the LIG user-creation transaction, tenant naming, Korean language and Seoul timezone defaults, branded login layout and existing tests; add the PR SSO flow and test mocks.",
+  "validation": "Builds, tests, linters, verification commands and manual CI execution were not run, as requested."
+}
