@@ -1,5 +1,5 @@
-#ifndef LIG_PDF_BUFFER_H
-#define LIG_PDF_BUFFER_H
+#ifndef RAGFLOW_PDF_BUFFER_H
+#define RAGFLOW_PDF_BUFFER_H
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -17,10 +17,10 @@ typedef struct {
     unsigned char* data;
     size_t size;
     size_t capacity;
-} lig_pdf_buffer;
+} ragflow_pdf_buffer;
 
-static int lig_pdf_write(FPDF_FILEWRITE* writer, const void* data, unsigned long size) {
-    lig_pdf_buffer* buffer = (lig_pdf_buffer*)writer;
+static int ragflow_pdf_write(FPDF_FILEWRITE* writer, const void* data, unsigned long size) {
+    ragflow_pdf_buffer* buffer = (ragflow_pdf_buffer*)writer;
     if ((size_t)size > SIZE_MAX - buffer->size) return 0;
     size_t required = buffer->size + (size_t)size;
     if (required > buffer->capacity) {
@@ -37,9 +37,9 @@ static int lig_pdf_write(FPDF_FILEWRITE* writer, const void* data, unsigned long
     return 1;
 }
 
-static int lig_pdf_save(FPDF_DOCUMENT document, lig_pdf_buffer* buffer, unsigned long flags) {
+static int ragflow_pdf_save(FPDF_DOCUMENT document, ragflow_pdf_buffer* buffer, unsigned long flags) {
     buffer->writer.version = 1;
-    buffer->writer.WriteBlock = lig_pdf_write;
+    buffer->writer.WriteBlock = ragflow_pdf_write;
     return FPDF_SaveAsCopy(document, &buffer->writer, flags);
 }
 

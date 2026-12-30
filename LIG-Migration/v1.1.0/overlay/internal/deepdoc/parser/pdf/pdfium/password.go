@@ -69,10 +69,10 @@ func PreparePDF(ctx context.Context, data []byte, password string) (prepared []b
 		if err = ctx.Err(); err != nil {
 			return
 		}
-		var buffer C.lig_pdf_buffer
+		var buffer C.ragflow_pdf_buffer
 		defer func() { C.free(unsafe.Pointer(buffer.data)) }()
 		// FPDF_REMOVE_SECURITY in the pinned PDFium 7809 fpdf_save.h.
-		if C.lig_pdf_save(doc, &buffer, 1<<2) == 0 || buffer.size == 0 || uint64(buffer.size) > uint64(^uint(0)>>1) {
+		if C.ragflow_pdf_save(doc, &buffer, 1<<2) == 0 || buffer.size == 0 || uint64(buffer.size) > uint64(^uint(0)>>1) {
 			err = ErrDecryptPDF
 			return
 		}

@@ -1,6 +1,6 @@
 # 세 갈래 브랜치 구조 (항목 #432)
 
-기준일 2026-12-30. 원격에는 올리지 않았다. 파일별 결과는 `branch-classification.tsv`에 있다.
+기준일 2026-12-31. 소유자의 최종 결정(2026-12-31)을 반영했다. 파일별 결과는 `branch-classification.tsv`에 있다.
 
 ## 브랜치
 
@@ -10,9 +10,9 @@
 | `improve/v1.1.0` | base 위에 업스트림 PR 이식분과 자체 개선 | 저장소 루트 |
 | `lig/v1.1.0` | 기존 `main` 전체 + improve를 부모로 연결 | `RAGFlow/` |
 
-`main`은 공식 저장소와 공통 조상이 없고 소스가 `RAGFlow/` 아래에 있다. 그래서 `main`의 이력을 고치지 않고, 내용이 `main`과 같은 병합 커밋 하나로 improve를 연결했다. 백업 태그는 `backup/main-before-branch-split-20261230`이다.
+`main`은 공식 저장소와 공통 조상이 없고 소스가 `RAGFlow/` 아래에 있다. 그래서 `main`의 이력을 고치지 않고, 내용이 `main`과 같은 병합 커밋 하나로 improve를 연결했다. 백업 태그는 `backup/main-before-branch-split-20261230`이다. 최종 결정을 반영하기 전의 세 브랜치는 `backup/*-v1.1.0-before-432-decisions-20261231` 태그에 있다(태그는 로컬에만 있다).
 
-확인 필요 항목은 아직 improve에 없고 lig에만 있다. 결정되면 improve로 옮긴다.
+확인 필요로 남은 항목은 없다.
 
 ## 작업 순서
 
@@ -24,47 +24,54 @@
 
 ## 분류 결과
 
-v1.1.0과 `RAGFlow/`의 차이는 748개 파일이다(내용 변경 722, 실행 권한만 26).
+처음 분류한 748개에 새로 바뀐 6개를 더한 754개 파일의 최종 상태다. B, B+C, C를 합친 595개가 v1.1.0과 `RAGFlow/`의 차이다.
 
 | 분류 | 파일 | 패치 | overlay | 기록 없음 |
 |---|---:|---:|---:|---:|
-| B. improve에 전부 있음 | 189 | 157 | 30 | 2 |
-| B와 C가 섞임(B 부분만 improve) | 8 | 6 | 2 | 0 |
-| B와 확인 필요가 섞임(B 부분만 improve) | 30 | 29 | 1 | 0 |
-| C. LIG 전용 | 129 | 68 | 45 | 16 |
-| 확인 필요 | 392 | 238 | 126 | 28 |
-| 합계 | 748 | 498 | 204 | 46 |
+| B. improve와 lig가 같음 | 412 | 329 | 81 | 2 |
+| B+C. 공용 부분은 improve, LIG 부분은 lig에만 있음 | 34 | 20 | 14 | 0 |
+| C. LIG 전용 | 149 | 77 | 56 | 16 |
+| 복원. v1.1.0과 같음 | 159 | - | - | - |
 
-patches.json 500건 중 나머지 2건은 `RAGFlow-MCP-LIG/src`의 파일이며 C다. overlay 204건은 모두 위 표에 있다. "기록 없음" 46개는 LIG-UI에서 복사하는 브랜드 파일 16개, 줄바꿈만 다른 4개, 실행 권한만 다른 26개다.
-`RAGFlow/` 밖의 LIG-*, RAGFlow-MCP-LIG, 루트 문서와 CI는 모두 C다. A는 base 브랜치이며 변경 파일이 없다.
+patches.json 428건 중 나머지 2건은 `RAGFlow-MCP-LIG/src`의 파일이며 C다. "기록 없음"은 LIG-UI에서 복사하는 브랜드 파일 16개와 실행 권한만 다른 2개다.
+`RAGFlow/` 밖의 LIG-*, RAGFlow-MCP-LIG, 루트 문서와 CI는 모두 C다.
 
-### LIG 전용(C)
+### 최종 결정
 
-| 묶음 | 파일 | 그중 B와 섞임 |
-|---|---:|---:|
-| C1 개인 PC OCR | 49 | 1 |
-| C2 LIG 브랜드·폐쇄망 화면 | 40 | 2 |
-| C3 한국어·서울 시간대 기본값 | 8 | 1 |
-| C4 HWP/HWPX | 3 | 0 |
-| C5 팀 읽기 전용 권한·직접 멤버 추가 | 12 | 1 |
-| C6 LIG DB·배포 설정 | 25 | 3 |
+| 묶음 | 결정 | 결과 |
+|---|---|---|
+| Q1 임베딩 모델 전환·색인 세대 | 삭제, 업스트림 동작을 따름 | lig에서 삭제. 섞인 파일은 Q1 부분만 되돌림 |
+| Q2 PDF 암호 처리 | B | PDF 엔진, 암호 저장, 입력 화면 순서로 improve에 커밋 |
+| Q3 Office 문서 암호 해제 | Office는 B, HWP/HWPX는 C | `hancom.go`와 그 시험은 lig에만 있음 |
+| Q4 PaddleOCR HTTP 드라이버 | 범용은 B, AIS는 C | `WithProviderMetadataOnly`(Q9)도 함께 B |
+| Q5 웹 요청 계층 통합·오류 처리 | B | 작은 커밋 여러 개로 나눔. `umi-request` 제거 포함 |
+| Q6 한국어 템플릿·번역 | 번역은 B, LIG 기능 문구는 C | `ko.ts`, `en.ts`에 LIG 문구만 차이로 남음 |
+| Q7 Jest 설정 | B | |
+| Q8 재전달 상한 | C | improve는 업스트림의 `TaskMaxDeliver`를 씀 |
+| Q9 업로드 크기 무제한 | C | |
+| N1, N2, N3 | 복원 | CRLF 파일 4개는 루트 `.gitattributes`의 `-text`로 보호 |
 
-### 확인 필요
+### 처음 분류에서 바로잡은 것
 
-| 묶음 | 파일 | 그중 B와 섞임 | 이유 | 제안 |
-|---|---:|---:|---|---|
-| Q1 임베딩 모델 전환·색인 세대 | 126 | 7 | 임베딩 모델 전환과 색인 세대 관리. 기능은 범용이나 DB 테이블·엔진·삭제 흐름까지 바꾼다. | 업스트림에 제안할 뜻이 있으면 B, 아니면 C |
-| Q2 PDF 암호 처리 | 48 | 3 | PDF 암호 저장·해제와 PDF 엔진 변경. 범용이나 Q3, C4와 같은 파일(parser.go)을 쓴다. | B로 옮기되 Office·HWP 호출부를 먼저 분리 |
-| Q3 Office 문서 암호 해제 | 12 | 0 | OOXML·레거시 Office 해제는 범용, 같은 패키지의 hancom.go는 HWP 전용. | Office 부분만 B, HWP는 C |
-| Q4 PaddleOCR HTTP 드라이버 | 23 | 0 | 외부 PaddleOCR HTTP 서버용 드라이버와 설정 화면. 사내 서버 규격에 맞춘 것인지 코드만으로 알 수 없다. | 공개 PaddleOCR 규격이면 B |
-| Q5 웹 요청 계층 통합·오류 처리 | 99 | 15 | request.ts를 next-request.ts로 통합하고 미리보기 취소·오류 표시를 고침. 범용이나 서로 의존해 한 번에 옮겨야 한다. | B(별도 작업으로 묶어서 이식) |
-| Q6 한국어 템플릿·번역 | 42 | 2 | 업스트림 템플릿 JSON에 ko 문구 추가, 나머지 ko.ts·en.ts 문구. 지시의 "한국어는 LIG 전용"과 업스트림의 다국어 지원이 겹친다. | 번역은 B, LIG 기능 문구는 C |
-| Q7 Jest 설정 | 5 | 0 | Jest 변환 설정과 umi-request 제거. Q5와 함께 움직인다. | Q5와 같은 쪽 |
-| Q8 미완료 작업 재전달 상한 | 6 | 3 | 30회 뒤 재전달을 끝내는 LIG 방식. 업스트림 #20958은 자체 상한(TaskMaxDeliver)을 쓴다. 개인 OCR PC 대기 때문에 LIG는 상한을 두지 않는다. | C |
-| Q9 업로드 크기 무제한 옵션 | 3 | 0 | 값 0이면 업로드 크기 제한을 끔. 범용이나 업스트림의 제한 정책과 반대다. | C, 원하면 B로 제안 |
-| N1 줄바꿈만 다름 | 4 | 0 | 내용은 같고 줄바꿈만 CRLF/LF로 다름. | 의도한 변경이 아니면 원본으로 되돌림 |
-| N2 업스트림 시험 자료 삭제 | 30 | 0 | 업스트림 비교 시험 자료와 시험이 빠짐. 이유가 문서에 없다. | 의도한 삭제가 아니면 되돌림 |
-| N3 실행 권한만 빠짐 | 24 | 0 | 스크립트의 실행 권한(755)이 644로 바뀜. Windows에서 가져올 때 빠진 것으로 추정. | 되돌림. restart_ingestor.sh 등은 Linux에서 바로 실행되지 않는다 |
+- `chat_pipeline.go`, `bootstrap/args.go`, `document_run_test.go`는 C가 아니라 Q1이어서 복원했다.
+- `service/chunk`의 시험 12개와 `dataset/metadata_config_test.go`는 Q1이 아니라 팀 권한 시험(C5)이어서 남겼다. `tenant_model_instance_test.go`는 C6, `retry.go`는 Q8이다.
+- `ingestion/component`의 시험 7개와 PaddleOCR 인스턴스를 정확히 고르는 코드는 C1이 아니라 Q2·Q4여서 improve로 옮겼다.
+- `pdf_parser_common.go`의 변경은 개인 PC OCR만 써서 C1로 남겼다.
+
+### Q1 삭제로 없어진 기능
+
+- 그림자 색인을 이용한 모델 전환과 진행률·취소, 전환 중 쓰기 대기
+- 사용 중인 모델의 변경·삭제 차단
+- 주인 없는 청크 테이블 조회·삭제 명령, 데이터셋을 지울 때 모든 색인 세대 삭제
+- 같은 묶음의 작은 수정: 모델 제공자 삭제·변경 트랜잭션, 생략된 `model_info`의 기존 모델 유지, 파일 이름 변경 트랜잭션, Infinity 삭제 실패 뒤 오류 처리, 설정 창 접근성·저장 중 비활성화
+
+앞의 세 가지는 업스트림 동작을 따른다는 결정의 결과다. 작은 수정은 색인 세대와 무관하므로 필요하면 improve에 따로 이식할 수 있다.
+
+`index_generation > 0`인 데이터셋은 올린 뒤 이전 테이블을 읽으므로 문서를 다시 처리해야 한다. 올리기 전 확인 질의는 `../../LIG-Release/SERVER.ko.md`에 있다.
+
+### improve와 lig가 일부러 다른 것
+
+문서 암호는 improve가 `document_secret` 테이블과 `DOCUMENT_PASSWORD_KEY*` 설정을, lig가 기존 `lig_document_secret` 테이블과 `LIG_*` 설정을 쓴다. 이미 저장된 암호를 옮기지 않기 위해서다. 그래서 이 파일들은 improve를 병합할 때 충돌할 수 있고, lig 쪽 이름을 유지한다.
 
 ## improve의 커밋
 
@@ -84,12 +91,38 @@ patches.json 500건 중 나머지 2건은 `RAGFlow-MCP-LIG/src`의 파일이며 
 | fix(web): validate dataflow results and open the selected timeline step | 충돌 있음 |
 | feat(web): translate control labels that were fixed in English | 충돌 많음. 화면별로 나눠야 함 |
 
+최종 결정으로 추가한 커밋(제목 기준):
+
+- `perf(pdf): reuse open PDFium documents and open encrypted PDFs in memory`
+- `feat(document): store document passwords and parse password-protected PDFs`
+- `feat(document): decrypt password-protected Office documents in memory`
+- `feat(i18n): complete the Korean translation of templates and settings`
+- `feat(models): support configurable PaddleOCR HTTP endpoints`
+- `test(web): transform ESM packages and hoist mocks after TypeScript stripping`
+- `fix(web): keep LaTeX rows and escaped equations when rendering answers`
+- `fix(web): correct nested forms and agent log rendering`
+- `fix(web): cancel stale document previews and show load failures`
+- `fix(web): bind requests and the model cache to the signed-in session`
+- `feat(web): ask for the password of protected documents`
+- `feat(web): distinguish loading, failure and empty states`
+- `refactor(web): remove unused parameters and tighten types`
+- `refactor(web): send every request through the axios client`
+- `chore: remove a tokenizer library committed by mistake`
+- `fix(models): select the exact PaddleOCR instance for PDF parsing`
+- `fix(web): fall back to the English title when searching templates`
+- `test(handler): cover dataset search past the server write timeout`
+- `fix(web): format GPUStack token counts when no page language is set`
+
+`chore: remove a tokenizer library committed by mistake`는 앞 커밋에 잘못 들어간 로컬 빌드 산출물(2.3MB)을 지운다. 이력을 고치지 않는 원칙에 따라 새 커밋으로 지웠다.
+
 ## 검증
 
-- improve의 Go 변경 패키지는 `go vet`(CGO 끔, 테스트 코드 포함)을 통과했다. CGO가 필요한 PDF 엔진 코드는 컴파일하지 않았다.
-- 단위 테스트는 base와 improve를 같은 PC에서 비교했다. improve에서만 실패한 테스트는 없다. `internal/entity/models`, `internal/service`, `internal/service/chunk`, `internal/handler`, `internal/ingestion/component`는 토크나이저 자료(cl100k_base)가 없어 base와 improve 모두 중간에 멈춘다. 앞의 네 패키지는 관련 테스트를 따로 골라 통과를 확인했고, `internal/ingestion/component`는 확인하지 못했다.
-- 웹은 바뀐 TypeScript 파일의 문법과 import 경로만 확인했다. 타입 검사, Jest, 빌드는 하지 않았다.
-- 전체 빌드와 Docker 빌드는 하지 않았다.
-- 병합 연결 직후 lig의 파일 내용은 `main`과 완전히 같았다. 그 뒤 추가한 것은 이 문서와 TSV뿐이다.
-- improve에 새 커밋이 생겼을 때 `-X subtree=RAGFlow` 병합이 `RAGFlow/` 아래에 충돌 없이 들어가는 것을 임시 커밋으로 확인했다.
-- improve에 `LIG_`, LIG 브랜드, 사내 주소, LIG 전용 패키지 참조가 없다.
+2026-12-31에 WSL에서 확인했다.
+
+- Go: improve와 lig 모두 `go vet`(CGO 포함, `cmd`와 `internal`)을 통과했다. 단위 테스트는 lig 162개 패키지가 모두 통과했다. improve는 전체 실행에서 `ingestion/component`만 실패해 고친 뒤 그 패키지와 `handler`를 다시 돌려 통과했다. N2로 복원한 비교 시험도 여기에 포함된다.
+- 타입 검사: 오류가 base 69건, improve 10건, lig 10건이다. improve와 lig에서 새로 생긴 오류 파일은 없다.
+- Jest: 전부 통과하지는 않는다. 실패한 시험은 base 50건(24개 모음), improve 50건(24개 모음), lig 70건(27개 모음)이었다. 그 뒤 improve와 lig에서 각각 12건을 고치고 해당 시험만 다시 돌렸다. improve와 lig에 남은 실패는 base나 이번 결정을 반영하기 전 브랜치에서도 실패하던 것이다.
+- 기록: 공식 v1.1.0에 patches.json과 overlay를 적용한 결과가 `RAGFlow/`와 같다.
+- 번역 키: 한국어 누락 0건. 배포 계약 테스트 18건 중 15건 통과, 3건은 환경이 없어 건너뜀.
+- improve에 LIG 이름·설정·AIS·HWP 코드가 새로 들어가지 않았고, 두 브랜치 모두 v1.1.0 대비 추가된 코드에 Q1 식별자가 없다.
+- 하지 않은 것: 웹·서버·Docker 전체 빌드, 실제 MySQL·Infinity·OCR 서버, 브라우저 확인, 기존 DB의 업그레이드.

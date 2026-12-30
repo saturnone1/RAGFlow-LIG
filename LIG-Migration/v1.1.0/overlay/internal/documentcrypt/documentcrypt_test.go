@@ -234,84 +234,12 @@ func TestSyntheticLegacyWord(t *testing.T) {
 	}
 }
 
-func TestHWPX(t *testing.T) {
-	want := "보안 문서 첫 문단\n\n줄바꿈\n이후 텍스트\n\n| 항목 | 값\\|1 |\n| --- | --- |\n| A | B |\n\n[Embedded object: BinData/image1.png]"
-	for _, c := range []struct{ name, password string }{{"plain", ""}, {"encrypted", "한글 암호 🔐"}} {
-		t.Run(c.name, func(t *testing.T) {
-			input := hwpxPackage(c.password)
-			out, err := Prepare("doc.HWPX", input, pw(c.password))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(out) != want {
-				t.Fatalf("text:\n%s\nwant:\n%s", out, want)
-			}
-			if c.password == "" {
-				return
-			}
-			if _, err := Prepare("doc.hwpx", input, pw("틀림")); !errors.Is(err, ErrIncorrectPassword) {
-				t.Fatalf("wrong password: %v", err)
-			}
-			if _, err := Prepare("doc.hwpx", input, nil); !errors.Is(err, ErrPasswordRequired) {
-				t.Fatalf("missing password: %v", err)
-			}
-		})
-	}
-}
-
-func TestHWPXRejectsUnsafeOrDamagedPackages(t *testing.T) {
-	for name, input := range map[string][]byte{
-		"not a zip":     []byte("PK\x03\x04 not really"),
-		"unsafe path":   zipFiles(map[string][]byte{"../evil.xml": []byte("x"), "Contents/section0.xml": []byte(sectionXML)}),
-		"no section":    zipFiles(map[string][]byte{"mimetype": []byte("x")}),
-		"broken xml":    zipFiles(map[string][]byte{"Contents/section0.xml": []byte("<a><b></a>")}),
-		"xml directive": zipFiles(map[string][]byte{"Contents/section0.xml": []byte(`<!DOCTYPE a [<!ENTITY x "y">]><a>&x;</a>`)}),
-		"empty":         zipFiles(map[string][]byte{"Contents/section0.xml": []byte("<a/>")}),
-	} {
-		if _, err := Prepare("d.hwpx", input, nil); !errors.Is(err, ErrCorrupt) {
-			t.Fatalf("%s: %v", name, err)
-		}
-	}
-}
-
-func TestHWP(t *testing.T) {
-	for _, compressed := range []bool{false, true} {
-		properties := uint32(0)
-		if compressed {
-			properties = hwpFlagCompressed
-		}
-		out, err := Prepare("doc.hwp", hwpDocument(properties, compressed), nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		text := string(out)
-		if !strings.HasPrefix(text, "한글 문서 본문\n긴 본문 긴 본문") || !strings.HasSuffix(text, "[Embedded object: BinData/BIN0001.png]") {
-			t.Fatalf("compressed=%v unexpected text %q", compressed, text[:min(len(text), 80)])
-		}
-	}
-	for name, properties := range map[uint32]string{hwpFlagPassword: "password", hwpFlagDistribution: "distribution", hwpFlagCertEncrypted: "certificate"} {
-		if _, err := Prepare("doc.hwp", hwpDocument(name, false), pw("anything")); !errors.Is(err, ErrUnsupported) {
-			t.Fatalf("%s: %v", properties, err)
-		}
-	}
-	for name, input := range map[string][]byte{
-		"not ole":     []byte("plain text"),
-		"no header":   buildCFB(map[string][]byte{"Other": []byte("x")}),
-		"bad deflate": buildCFB(map[string][]byte{"FileHeader": append([]byte("HWP Document File"), make([]byte, 240)...), "BodyText/Section0": []byte("garbage")}),
-	} {
-		if _, err := Prepare("doc.hwp", input, nil); err == nil {
-			t.Fatalf("%s: expected an error", name)
-		}
-	}
-}
-
 func TestErrorsNeverContainThePassword(t *testing.T) {
 	const secret = "Sup3r-S3cret-Pa55"
 	pkg := zipFiles(map[string][]byte{"a": []byte("x")})
 	inputs := map[string][]byte{
 		"a.docx": buildCFB(encryptAgile(pkg, "other", 10, true)),
 		"b.docx": buildCFB(encryptStandard(pkg, "other")),
-		"c.hwpx": hwpxPackage("other"),
 		"d.doc":  fixture(t, "rc4cryptoapi_password.doc"),
 		"e.ppt":  fixture(t, "rc4cryptoapi_password.ppt"),
 	}
@@ -328,7 +256,7 @@ func TestErrorsNeverContainThePassword(t *testing.T) {
 }
 
 func TestSupportsPassword(t *testing.T) {
-	for name, want := range map[string]bool{"a.PDF": true, "a.docx": true, "a.XLS": true, "a.pptx": true, "a.hwp": true, "a.hwpx": true, "a.txt": false, "a.rtf": false, "a": false} {
+	for name, want := range map[string]bool{"a.PDF": true, "a.docx": true, "a.XLS": true, "a.pptx": true, "a.txt": false, "a.rtf": false, "a": false} {
 		if SupportsPassword(name) != want {
 			t.Fatalf("%s: want %v", name, want)
 		}
