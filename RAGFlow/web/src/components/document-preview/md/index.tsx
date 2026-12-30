@@ -23,7 +23,6 @@ import request from '@/utils/next-request';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
-import type { PluggableList } from 'unified';
 
 interface MdProps {
   // filePath: string;
@@ -181,9 +180,7 @@ const MdContent: React.FC<MdProps> = ({ url, className }) => {
                 transform: `translateY(${virtualItem.start}px)`,
               }}
             >
-              <ReactMarkdown
-                remarkPlugins={MarkdownRemarkPluginsLite as PluggableList}
-              >
+              <ReactMarkdown remarkPlugins={MarkdownRemarkPluginsLite}>
                 {blocks[virtualItem.index]}
               </ReactMarkdown>
             </div>
@@ -192,9 +189,7 @@ const MdContent: React.FC<MdProps> = ({ url, className }) => {
       )}
       {!loading && !blocks && (
         <article className={PROSE_CLASSES}>
-          <ReactMarkdown
-            remarkPlugins={MarkdownRemarkPluginsLite as PluggableList}
-          >
+          <ReactMarkdown remarkPlugins={MarkdownRemarkPluginsLite}>
             {content}
           </ReactMarkdown>
         </article>

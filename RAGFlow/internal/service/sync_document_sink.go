@@ -32,6 +32,13 @@ const (
 	DocumentActionSkipped = "skipped"
 )
 
+// ErrInvalidDocumentParser reports a document whose stored built-in parser_id
+// is not recognized by the built-in ingestion registry. It describes one
+// document, not the sync: the runner skips it so checkpoint progress is not
+// blocked, while the document stays unacknowledged until its parser selection
+// is repaired.
+var ErrInvalidDocumentParser = errors.New("invalid document parser")
+
 // DocumentUpsertInput describes one normalized source document write.
 type DocumentUpsertInput struct {
 	TaskContext    SyncTaskContext

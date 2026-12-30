@@ -1,0 +1,60 @@
+{
+  "repository": "https://github.com/infiniflow/ragflow",
+  "baseline": "43ee1ef65c11b15f6979c7a487fed7cc47a3da98",
+  "lig_base": "9d9d546f89bec3a47446f6f8e1adf811a0a47f44",
+  "method": "Port each PR delta into RAGFlow with a 3-way apply; the pinned v1.1.0 baseline and LIG customizations stay.",
+  "ported": [
+    {
+      "pull_request": 24130,
+      "commit": "94985794c48dd83348b41100d78e13228ae69b75",
+      "omitted": "Iteration-alias tests; the feature is not in v1.1.0."
+    },
+    {
+      "pull_request": 24435,
+      "head": "6639e871a2e8d29992387b076a85b0a85b8da5fc",
+      "state": "open",
+      "omitted": "Everything except the nginx 403 for /api/v1/admin/reports. The Go changes are unmerged upstream."
+    },
+    { "pull_request": 23795, "commit": "7725e21e1a554a7581ada15bb6886e4e8a537d47" },
+    { "pull_request": 24078, "commit": "52992c5d1a49b7173244a1cdbd50e3ac1cb575cb" },
+    { "pull_request": 23618, "commit": "227740c2e1cae9f0c117e1cc4ca1f20b97cb85b2" },
+    { "pull_request": 24085, "commit": "19ef93dde09faff2d704af649729b42a464f6827" },
+    { "pull_request": 23364, "commit": "935c5caeaf58f736e028da93923c317933233ff6" },
+    { "pull_request": 23249, "commit": "ad6ef233ea9a466f7f04f07d085199c135dd3ef2" },
+    { "pull_request": 23355, "commit": "e978d9a75751564a3cf1b88d28413ad94cd5cd72" },
+    { "pull_request": 23553, "commit": "854707d6f1fd47043802c90f7889e4cf488ecc3a" },
+    {
+      "pull_request": 23330,
+      "head": "7e4a724e6ae4748fc0f489579164268c2141c6ab",
+      "state": "open",
+      "lig_change": "LIG_QWEN_QUERY_INSTRUCTION replaces the instruction or, when blank, turns it off."
+    },
+    {
+      "pull_request": 24087,
+      "commit": "ae508fc55ff7acfdd5b82a9ad78531ed79e06c82",
+      "includes": "The XML declaration rules of #23322 (360ff11280cb6ab76e241e7cf2051a7e0e2eaa96) and #23896 (aacf5dee473eec4896f14c0fabbdaeee483a11d9), which this change builds on."
+    },
+    {
+      "pull_request": 23370,
+      "commit": "446c9a7a26b141055690a480d608019ea741bc1f",
+      "omitted": "Bare-CR normalization in the CSV parser; it belongs to another upstream PR."
+    },
+    { "pull_request": 24146, "commit": "e5c6791e1d48c24559df0824dbf874914030e6c0" },
+    { "pull_request": 23505, "commit": "fd3ad51bc307a177ad13fe66a9a89d2f899e353d" },
+    {
+      "pull_request": 22189,
+      "commit": "ac1e38f0f20bd86f15eda0d5d12cb608677349d2",
+      "omitted": "Parser license checks, unsupported and oversized file skips, and the syncer test refactor; v1.1.0 does not have those features."
+    },
+    {
+      "pull_request": 23650,
+      "commit": "cc476cac6996e48739b42a72a43854c660daced6",
+      "omitted": "The task.NewEmbeddingEncoder wrapper and response dimension fields; the check uses the LIG embedding.Encoder."
+    },
+    {
+      "pull_request": 20958,
+      "commit": "ef30c109af6be73b476ea7c6d9bf106c550a8f21",
+      "omitted": "The TaskMaxDeliver cap; LIG keeps MaxDeliver -1 for offline personal OCR PCs."
+    }
+  ]
+}

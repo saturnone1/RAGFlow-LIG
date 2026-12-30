@@ -55,6 +55,8 @@ type CSVParser struct {
 	TCADPAPIKey                    string
 	TCADPTableResultType           string
 	TCADPMarkdownImageResponseType string
+
+	charsetLanguage
 }
 
 func NewCSVParser() *CSVParser {
@@ -112,7 +114,7 @@ func (p *CSVParser) ParseWithResult(ctx context.Context, filename string, data [
 		// for CSV processing.
 	}
 
-	decoded, encName := charset.DecodeToUTF8(data, "text/csv")
+	decoded, encName := charset.DecodeToUTF8(data, "text/csv", p.language)
 	text := string(decoded)
 	if strings.TrimSpace(text) == "" {
 		return ParseResult{

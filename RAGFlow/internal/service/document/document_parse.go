@@ -124,12 +124,24 @@ func (s *DocumentService) deletePreparedDocumentTask(ctx context.Context, docID 
 	return nil
 }
 
-// StartParseDocuments starts parsing a document via the DSL ingestion
-// pipeline. It optionally clears prior results (RerunWithDelete), applies
-// KB config (ApplyKB), validates storage, and enqueues an ingestion task.
-// Extracted from Ingest so other entry points (e.g. ChunkService.Parse)
-// can reuse the same start-parse flow.
-func (s *DocumentService) StartParseDocuments(ctx context.Context, doc *entity.Document, kb *entity.Knowledgebase, opts StartParseOptions) error {
+// ValidateDocumentParseSelection verifies that a document without a custom
+// pipeline has a parser the built-in registry can run.
+func ValidateDocumentParseSelection(doc *entity.Document) error {
+	if doc.PipelineID != nil && strings.TrimSpace(*doc.PipelineID) != "" {
+		return nil
+	}
+	parserID := strings.TrimSpace(doc.ParserID)
+	registry, err := ingestionpipeline.DefaultRegistry()
+	if err != nil {
+		return fmt.Errorf("builtin pipeline registry: %w", err)
+	}
+	if !registry.IsValid(parserID) {
+		return fmt.Errorf("%w: document %s: unknown builtin parser_id %q", service.ErrInvalidDocumentParser, doc.ID, parserID)
+	}
+	return nil
+}
+
+func (s *DocumentService) validateStartParsePreconditions(ctx context.Context, doc *entity.Document, kb *entity.Knowledgebase) error {
 	if permission.UserIDFromContext(ctx) == "" {
 		return permission.ErrUnauthenticated
 	}
@@ -142,8 +154,24 @@ func (s *DocumentService) StartParseDocuments(ctx context.Context, doc *entity.D
 	if _, _, err := s.GetDocumentStorageAddress(ctx, doc); err != nil {
 		return err
 	}
+	return nil
+}
+
+// StartParseDocuments starts parsing a document via the DSL ingestion
+// pipeline. It optionally clears prior results (RerunWithDelete), applies
+// KB config (ApplyKB), validates storage, and enqueues an ingestion task.
+// Extracted from Ingest so other entry points (e.g. ChunkService.Parse)
+// can reuse the same start-parse flow.
+func (s *DocumentService) StartParseDocuments(ctx context.Context, doc *entity.Document, kb *entity.Knowledgebase, opts StartParseOptions) error {
+	if err := s.validateStartParsePreconditions(ctx, doc, kb); err != nil {
+		return err
+	}
 	unlock := lockDocumentParse(doc.ID)
 	defer unlock()
+
+	if err := ValidateDocumentParseSelection(doc); err != nil {
+		return err
+	}
 
 	if opts.ApplyKB {
 		if err := s.applyKnowledgebaseParserConfig(ctx, doc, kb); err != nil {
@@ -152,6 +180,16 @@ func (s *DocumentService) StartParseDocuments(ctx context.Context, doc *entity.D
 	}
 
 	if opts.RerunWithDelete {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if opts.ContinueOnRequestCancel {
+			// The engine can delete chunks before acknowledging the operation.
+			// Keep cleanup and enqueue running if the HTTP client disconnects.
+			rerunCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
+			defer cancel()
+			ctx = rerunCtx
+		}
 		if err := s.clearDocumentParseResults(ctx, doc, kb.TenantID, taskTerminalMessageSuperseded); err != nil {
 			return err
 		}

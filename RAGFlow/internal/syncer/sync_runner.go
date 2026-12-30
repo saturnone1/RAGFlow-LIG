@@ -377,6 +377,14 @@ func (r *SyncRunner) processDocuments(ctx context.Context, taskContext dao.SyncT
 		}
 		result, err := r.processDocumentWithRetry(ctx, taskContext, sourceType, session, sourceDocument)
 		if err != nil {
+			// A document whose stored parser is unknown is skipped, never fatal:
+			// failing the task would stop every retry at the same document.
+			if errors.Is(err, service.ErrInvalidDocumentParser) {
+				stats.Skipped++
+				recordTaskEvent(taskContext.Task.ID, dao.EventTypeMessage, "file",
+					"[WARN] Skipped source document "+sourceDocument.SourceID+": "+err.Error())
+				continue
+			}
 			if firstErr == nil {
 				firstErr = err
 			}

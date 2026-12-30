@@ -27,7 +27,7 @@ func TestReembedStoredChunksPreservesEverythingExceptVectors(t *testing.T) {
 	rows := []map[string]any{{"id": "stable-id", "content_with_weight": "공개 시험 문장",
 		"q_2_vec": []float64{1, 2}, "title_tks": []any{"not", "a scalar"},
 		"available_int": 0, "chunk_order_int": 97, "position_int": [][]int{{2, 3, 4, 5, 6}},
-		"knowledge_graph_kwd": "entity", "parent_id": "parent", "custom": map[string]any{"keep": true}}}
+		"knowledge_graph_kwd": "entity", "parent_id": "parent", "extra": `{"embedding_input":{"title":"old.pdf","fields":["text"],"title_weight":0.1}}`, "custom": map[string]any{"keep": true}}}
 	original := make(map[string]any, len(rows[0]))
 	for key, value := range rows[0] {
 		original[key] = value
