@@ -43,6 +43,7 @@ const dataURIPrefix = "data:image/"
 const GoMarkdown = "go_markdown"
 
 type MarkdownParser struct {
+	charsetLanguage
 	libType     string
 	ParseMethod string
 	// FetchRemoteImages controls whether HTTP(S) Markdown images are
@@ -109,7 +110,7 @@ func (p *MarkdownParser) ParseWithResult(ctx context.Context, filename string, d
 // parseWithState keeps media identity and budget across fragments of one document.
 // Its warnings describe this fragment; the caller adds state.warnings once.
 func (p *MarkdownParser) parseWithState(ctx context.Context, filename string, data []byte, state *htmlWalkState) ParseResult {
-	decoded, _ := charset.DecodeToUTF8(data, "text/markdown")
+	decoded, _ := charset.DecodeToUTF8(data, "text/markdown", p.language)
 	// The final blank line also terminates a raw HTML block at EOF.
 	rawText := string(decoded) + "\n\n"
 	blockParser := markdownNew()

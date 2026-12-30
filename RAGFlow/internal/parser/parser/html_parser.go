@@ -36,6 +36,7 @@ import (
 var htmlImageProcessingBudget = 60 * time.Second
 
 type HTMLParser struct {
+	charsetLanguage
 	RemoveHeaderFooter bool
 	RemoveTOC          bool
 	textOnly           bool
@@ -73,10 +74,9 @@ func (p *HTMLParser) ConfigureFromSetup(setup map[string]any) {
 // and independent image items for valid inline image payloads.
 func (p *HTMLParser) ParseWithResult(ctx context.Context, filename string, data []byte) ParseResult {
 	// x/net/html assumes UTF-8 input, so a GBK/Big5/Shift-JIS page would
-	// otherwise surface as U+FFFD mojibake. Decode first, mirroring the
-	// Python dataflow path (RAGFlowHtmlParser decodes the blob via
-	// rag.nlp.find_codec before parsing). See decodeHTMLToUTF8.
-	data, encName := decodeHTMLToUTF8(data)
+	// otherwise surface as U+FFFD mojibake. Decode to UTF-8 before parsing;
+	// see decodeHTMLToUTF8.
+	data, encName := decodeHTMLToUTF8(data, p.language)
 	// remove_header_footer: pre-parse strip of <header>/<footer> tags
 	// and ARIA role=banner/contentinfo elements (mirrors Python
 	// parser.py:1083-1084 remove_header_footer_html_blob).
@@ -143,8 +143,8 @@ func (p *HTMLParser) ParseWithResult(ctx context.Context, filename string, data 
 
 // decodeHTMLToUTF8 converts non-UTF-8 HTML bytes to UTF-8 and reports the
 // encoding label used. It delegates to the shared DecodeToUTF8 helper.
-func decodeHTMLToUTF8(data []byte) ([]byte, string) {
-	return charset.DecodeToUTF8(data, "text/html")
+func decodeHTMLToUTF8(data []byte, language string) ([]byte, string) {
+	return charset.DecodeToUTF8(data, "text/html", language)
 }
 
 type htmlWalkState struct {
