@@ -185,7 +185,9 @@ function ModelRow({
       {model.kind !== 'asr' && model.kind !== 'tts' && (
         <span className="shrink-0 text-xs text-text-secondary">
           {t('gpustack.tokens', {
-            count: model.maxTokens.toLocaleString(document.documentElement.lang),
+            count: model.maxTokens.toLocaleString(
+              document.documentElement.lang || undefined,
+            ),
           })}
         </span>
       )}
