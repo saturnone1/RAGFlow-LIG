@@ -7,8 +7,9 @@ v1.0.0 디렉터리에는 v1.1.0 도구가 읽는 targets.json만 남겼다. 나
 - prepare-record.mjs  공식 v1.1.0 과 RAGFlow/ 를 비교해 targets.json, overlay/ 를 생성.
 - apply.mjs record|apply  patches.json(파일별 sha256 고정 패치) 기록/적용. 공식 소스와 작업 트리는 반드시 분리.
 - verify-patches.mjs  공식 v1.1.0 에서 patches.json+overlay+brand 를 적용해 RAGFlow/ 와 동일한지, 기록되지 않은 변경이 없는지 확인.
+공식 소스와 이 저장소는 모두 core.autocrlf=false 로 받고, 공식 소스에서는 .git 을 빼고 실행한다. 줄바꿈이 바뀐 PDF 나 .git 파일이 기록에 섞이지 않게 하기 위해서다.
 재현: node prepare-record.mjs <v1.1.0 소스> && node apply.mjs record <v1.1.0 소스> <RAGFlow> && node verify-patches.mjs <v1.1.0 소스>
-검증 결과: 428 패치, 174 overlay 모두 RAGFlow/ 와 일치, 기록 누락 변경 없음.
+검증 결과: 500 패치, 204 overlay 모두 RAGFlow/ 와 일치, 기록 누락 변경 없음.
 
 이식된 개선
 - DB: api_key 컬럼 TEXT 확장(internal/migration/lig_schema.go). 번호 순서 밖의 멱등 검사로 마이그레이션 시작·--migrate 때 실행하며 데이터는 그대로 둔다. 이전 LIG 빌드가 번호 v000002 로 남긴 database_version 기록은 제거한다(업스트림이 같은 번호를 쓰므로 번호는 업스트림 몫)
@@ -20,6 +21,14 @@ v1.0.0 디렉터리에는 v1.1.0 도구가 읽는 targets.json만 남겼다. 나
 - 사용자/팀/MCP/권한: 팀 구성원은 데이터셋 Read/Run/Use 만 허용
 - UI: LIG 브랜드 로그인 화면, 팀 설정 TeamAccessGuide, 직접 멤버 추가 흐름
 - 팀 멤버 목록 스크롤 결함 수정(setting-team, 50명 테스트 추가)
+
+v1.1.0 이후 업스트림 PR 이식 (커밋과 제외한 부분은 upstream-prs.json)
+- 보안: 캔버스 템플릿의 서버 파일 읽기 차단(#24130), 외부에서 오는 /api/v1/admin/reports 를 nginx 에서 403 처리(#24435 중 nginx 부분만). 하트비트는 설정의 admin 주소로 직접 보내므로 영향이 없다. admin 주소를 nginx 로 지정하면 막힌다.
+- 수집: 손상 PDF panic 격리(#23795), NATS pull 대기 시간 공유(#24078), 연결이 끊겨도 재파싱 완료(#23505), 삭제 전에 파서 이름 검사(#22189), 작업 consumer 를 durable 로 전환(#20958)
+- 검색: Infinity JSON 목록 필터(#23618), 벡터 컬럼은 요청할 때만 조회(#24085), 한 글자 한글 검색어 유지(#23364), Qwen3 질의 지시문(#23330)과 LIG_QWEN_QUERY_INSTRUCTION, 임베딩 호환 검사를 수집 때와 같은 본문으로 수행(#23650)
+- 한글 문서: 메일 헤더(#23249), HTML meta charset(#24087), 데이터셋 언어에 따른 옛 인코딩 판별(#23370), inline·이름 오류 첨부 파일(#24146)
+- 화면: 꺾쇠괄호가 있는 본문 표시(#23355, #23553)
+- LIG 유지: MaxDeliver -1(업스트림 TaskMaxDeliver 상한은 적용하지 않음), 종료 제한, LIG embedding.Encoder
 
 미이식 / 업스트림으로 대체
 - 소유자 결정으로 PR #13에서 복원한 홈 캐러셀, 슬라이드 조회, 배너 데이터와 전용 테스트를 제거했다. 홈 상단의 서명과 환영 제목도 제외한다. verify-locales.mjs에서 두 섹션 순서와 배너 재도입 여부를 검사한다.
