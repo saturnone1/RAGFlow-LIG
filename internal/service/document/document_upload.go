@@ -126,7 +126,11 @@ func (s *DocumentService) UploadLocalDocuments(ctx context.Context, kb *entity.K
 			errMsgs = append(errMsgs, fh.Filename+": "+err.Error())
 			continue
 		}
-		results = append(results, docToRawMap(doc))
+		result := docToRawMap(doc)
+		if strings.EqualFold(filepath.Ext(filename), ".pdf") {
+			result["pdf_status"] = inspectPDF(ctx, blob)
+		}
+		results = append(results, result)
 		changes = append(changes, documentVersionChange(entity.DatasetVersionChangeActionAdd, doc))
 	}
 

@@ -232,7 +232,7 @@ func TestDispatch_SupportedFamilyFailure_HardErrors(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	_, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("PDF payload as bytes (not a real PDF — stub test)\n"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 	})
 	if err == nil {
@@ -364,7 +364,7 @@ func TestDispatch_PDFUnsupportedParseMethod_HardErrors(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	_, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "bad.pdf",
 	})
@@ -433,7 +433,7 @@ func TestDispatch_PDFVisionJSON_UsesTenantAwareModel(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	out, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "vision.pdf",
 		"tenant_id": "tenant-1",
@@ -498,7 +498,7 @@ func TestDispatch_PDFVisionJSON_PreservesEmptyPages(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	out, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "vision.pdf",
 		"tenant_id": "tenant-1",
@@ -555,7 +555,7 @@ func TestDispatch_PDFVisionJSON_HonorsPageRanges(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	out, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "vision.pdf",
 		"tenant_id": "tenant-1",
@@ -594,7 +594,7 @@ func TestDispatch_PDFVisionJSON_RejectsInvalidPages(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	_, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "vision.pdf",
 		"tenant_id": "tenant-1",
@@ -638,7 +638,7 @@ func TestDispatch_PDFMinerUMarkdown_UsesConfiguredBackend(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	out, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "sample.pdf",
 		"tenant_id": "test-tenant",
@@ -682,7 +682,7 @@ func TestDispatch_PDFMinerUJSON_ParsesMarkdownToStructuredItems(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	out, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "sample.pdf",
 		"tenant_id": "test-tenant",
@@ -736,7 +736,7 @@ func TestDispatch_PDFMinerUMarkdown_SendsServerURLFromProviderConfig(t *testing.
 	c := &ParserComponent{setups: setups}
 
 	out, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "sample.pdf",
 		"tenant_id": "test-tenant",
@@ -774,7 +774,7 @@ func TestDispatch_PDFMinerUMarkdown_RequiresServerURLForHTTPClientBackend(t *tes
 	c := &ParserComponent{setups: setups}
 
 	_, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "sample.pdf",
 		"tenant_id": "test-tenant",
@@ -957,7 +957,7 @@ func TestDispatch_PDFMinerUV1_WiresParseAndExtract(t *testing.T) {
 		setups["pdf"]["mineru_backend"] = "standard"
 		c := &ParserComponent{setups: setups}
 		_, err := c.Invoke(t.Context(), nil, map[string]any{
-			"binary":    []byte("%PDF-1.4"),
+			"binary":    plainPasswordFixture(t),
 			"file_type": "pdf",
 			"name":      "sample.pdf",
 			"tenant_id": "test-tenant",
@@ -1015,7 +1015,7 @@ func TestDispatch_PDFMonkeyOCRv2Markdown_UsesNativeParseEndpoint(t *testing.T) {
 		t.Fatalf("NewParserComponent: %v", err)
 	}
 	out, err := component.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "sample.pdf",
 		"tenant_id": "test-tenant",
@@ -1078,7 +1078,7 @@ func TestDispatch_PDFMonkeyOCRMarkdown_UsesFileParseEndpoint(t *testing.T) {
 		t.Fatalf("NewParserComponent: %v", err)
 	}
 	out, err := component.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "sample.pdf",
 		"tenant_id": "test-tenant",
@@ -1139,7 +1139,7 @@ func TestDispatch_PDFMonkeyOCR_CompositeSelectorInParseMethod(t *testing.T) {
 		t.Fatalf("NewParserComponent: %v", err)
 	}
 	out, err := component.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "sample.pdf",
 		"tenant_id": "test-tenant",
@@ -1239,7 +1239,7 @@ func TestDispatch_PDFPaddleOCRMarkdown_UsesTenantModel(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	out, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "sample.pdf",
 		"tenant_id": "test-tenant",
@@ -1297,7 +1297,7 @@ func TestDispatch_PDFPaddleOCRMarkdown_UsesAPIKeyPayload(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	out, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "sample.pdf",
 		"tenant_id": "test-tenant",
@@ -1321,7 +1321,7 @@ func TestDispatch_PDFPaddleOCR_NoTenantModel_HardErrors(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	_, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "sample.pdf",
 		"tenant_id": "test-tenant",
@@ -1383,7 +1383,7 @@ func TestDispatch_PDFPaddleOCR_BareModelUUID_UsesExactModel(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	out, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "sample.pdf",
 		"tenant_id": "test-tenant",
@@ -1443,7 +1443,7 @@ func TestDispatch_PDFPaddleOCR_BareModelUUID_InParseMethod(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	out, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "sample.pdf",
 		"tenant_id": "test-tenant",
@@ -1514,7 +1514,7 @@ func TestDispatch_PDFMinerU_BareModelUUID_InParseMethod(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	out, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "scansmpl.pdf",
 		"tenant_id": "test-tenant",
@@ -1580,7 +1580,7 @@ func TestDispatch_PDFMinerU_LanguageChain(t *testing.T) {
 			c := &ParserComponent{setups: setups}
 
 			if _, err := c.Invoke(t.Context(), nil, map[string]any{
-				"binary":    []byte("%PDF-1.4"),
+				"binary":    plainPasswordFixture(t),
 				"file_type": "pdf",
 				"name":      "scansmpl.pdf",
 				"tenant_id": "test-tenant",
@@ -1650,7 +1650,7 @@ func TestDispatch_PDFMinerU_BareModelUUID_InLayoutRecognizer(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	out, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "scansmpl.pdf",
 		"tenant_id": "test-tenant",
@@ -1728,7 +1728,7 @@ func invokeMinerUDispatch(t *testing.T, db *gorm.DB, setups map[string]schema.Pa
 	t.Helper()
 	c := &ParserComponent{setups: setups}
 	out, err := c.Invoke(t.Context(), db, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "sample.pdf",
 		"tenant_id": "test-tenant",
@@ -1933,7 +1933,7 @@ func TestDispatch_PDFDoclingMarkdown_UsesConfiguredBackend(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	out, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "sample.pdf",
 	})
@@ -1964,7 +1964,7 @@ func TestDispatch_PDFOpenDataLoaderLegacyMarkdownEmitsJSON(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	out, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "sample.pdf",
 	})
@@ -1994,7 +1994,7 @@ func TestDispatch_PDFSoMarkLegacyMarkdownEmitsJSON(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	out, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "sample.pdf",
 	})
@@ -2026,7 +2026,7 @@ func TestDispatch_PDFTCADPLegacyMarkdownEmitsJSON(t *testing.T) {
 	c := &ParserComponent{setups: setups}
 
 	out, err := c.Invoke(t.Context(), nil, map[string]any{
-		"binary":    []byte("%PDF-1.4"),
+		"binary":    plainPasswordFixture(t),
 		"file_type": "pdf",
 		"name":      "sample.pdf",
 	})
@@ -2207,7 +2207,7 @@ func TestDispatchUsesRegisteredPDFMethod(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, err := component.Invoke(t.Context(), nil, map[string]any{
-		"name": "sample.pdf", "binary": []byte("%PDF-1.7\n"), "lang": "German",
+		"name": "sample.pdf", "binary": makeTestPDF(1), "lang": "German",
 	})
 	if err != nil {
 		t.Fatal(err)

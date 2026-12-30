@@ -88,6 +88,8 @@ import (
 
 	"ragflow/internal/agent/runtime"
 	"ragflow/internal/common"
+	"ragflow/internal/deepdoc/parser/pdf/pdfium"
+	"ragflow/internal/documentsecret"
 	"ragflow/internal/ingestion/component/globals"
 	"ragflow/internal/ingestion/component/progress"
 	"ragflow/internal/ingestion/component/schema"
@@ -477,6 +479,24 @@ func (c *ParserComponent) Invoke(ctx context.Context, db *gorm.DB, inputs map[st
 	//
 	requestedType := fileTypeFromInputs(inputs)
 	fileParser, fileTypeExt, selectionErr := selectParserForRequest(requestedType, binary, setups)
+	if fileTypeExt == utility.FileTypePDF {
+		// Decryption happens on an in-memory copy; the stored original is unchanged.
+		prepared, prepareErr := pdfium.PreparePDF(ctx, binary, "")
+		if errors.Is(prepareErr, pdfium.ErrPasswordRequired) {
+			password, passwordErr := documentsecret.Load(ctx, db, docID)
+			if passwordErr != nil {
+				return nil, fmt.Errorf("PDF password: %w", passwordErr)
+			}
+			if password != "" {
+				prepared, prepareErr = pdfium.PreparePDF(ctx, binary, password)
+			}
+		}
+		err = prepareErr
+		if err != nil {
+			return nil, err
+		}
+		binary = prepared
+	}
 	if selectionErr == nil && fileTypeExt != requestedType {
 		warning := fmt.Sprintf("file %q: requested format %s does not match detected format %s; continuing with the %s parser", filename, requestedType, fileTypeExt, fileTypeExt)
 		common.Warn(warning)

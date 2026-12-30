@@ -18,6 +18,8 @@ package router
 
 import (
 	"ragflow/internal/common"
+	"ragflow/internal/dao"
+	"ragflow/internal/documentsecret"
 	"ragflow/internal/handler"
 	"ragflow/internal/mcp"
 
@@ -134,6 +136,11 @@ func NewRouter(
 
 // Setup setup routes
 func (r *Router) Setup(engine *gin.Engine) {
+	if dao.DB != nil {
+		if err := documentsecret.RegisterRoutes(engine, r.authHandler.AuthMiddleware(), dao.DB); err != nil {
+			panic(err)
+		}
+	}
 	engine.Use(requestBodyLimitMiddleware())
 	SetupEERouter(engine)
 

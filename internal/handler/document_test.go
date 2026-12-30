@@ -469,6 +469,10 @@ func setGinContextSubject(c *gin.Context, userID, tenantID string) {
 
 func setupDocumentPermissionDB(t *testing.T, accessible bool) {
 	t.Helper()
+	creator := "owner-user"
+	if accessible {
+		creator = "user-1"
+	}
 
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{
 		TranslateError: true,
@@ -489,7 +493,7 @@ func setupDocumentPermissionDB(t *testing.T, accessible bool) {
 		TenantID:   "tenant-owner",
 		Name:       "owner-kb",
 		EmbdID:     "embd-1",
-		CreatedBy:  "owner-user",
+		CreatedBy:  creator,
 		Permission: string(entity.TenantPermissionTeam),
 		Status:     sptr(string(entity.StatusValid)),
 	}).Error; err != nil {
@@ -497,7 +501,7 @@ func setupDocumentPermissionDB(t *testing.T, accessible bool) {
 	}
 	if err := db.Create(&entity.Document{
 		ID: "doc-1", KbID: "kb-owner", ParserID: "naive", ParserConfig: entity.JSONMap{},
-		CreatedBy: "owner-user", Type: "pdf", Suffix: "pdf", Status: sptr(string(entity.StatusValid)),
+		CreatedBy: creator, Type: "pdf", Suffix: "pdf", Status: sptr(string(entity.StatusValid)),
 	}).Error; err != nil {
 		t.Fatalf("insert document: %v", err)
 	}

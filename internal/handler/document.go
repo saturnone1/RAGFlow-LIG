@@ -1088,6 +1088,10 @@ func (h *DocumentHandler) uploadLocalDocuments(c *gin.Context, kb *entity.Knowle
 	}
 	ctx := c.Request.Context()
 	data, errMsgs := h.documentService.UploadLocalDocuments(ctx, kb, files, c.PostForm("parent_path"), override)
+	respondLocalUpload(c, data, errMsgs, strings.EqualFold(c.Query("return_raw_files"), "true"))
+}
+
+func respondLocalUpload(c *gin.Context, data []map[string]interface{}, errMsgs []string, returnRaw bool) {
 	if len(data) == 0 {
 		if len(errMsgs) > 0 {
 			common.RespondError(c, common.CodeServerError, strings.Join(errMsgs, "\n"))
@@ -1104,7 +1108,7 @@ func (h *DocumentHandler) uploadLocalDocuments(c *gin.Context, kb *entity.Knowle
 		}
 	}
 	common.SetOperationResource(c, "result_ids", ids)
-	if !strings.EqualFold(c.Query("return_raw_files"), "true") {
+	if !returnRaw {
 		mapped := make([]map[string]interface{}, len(data))
 		for i, d := range data {
 			mapped[i] = mapDocKeysWithRunStatus(d)
@@ -1197,7 +1201,7 @@ func mapDocKeysWithRunStatus(raw map[string]interface{}) map[string]interface{} 
 		"parser_id":        raw["parser_id"],
 		"ingestion_status": ingestionStatus,
 	}
-	for _, k := range []string{"id", "name", "type", "size", "suffix", "source_type", "created_by", "parser_config", "location", "pipeline_id", "content_hash"} {
+	for _, k := range []string{"id", "name", "type", "size", "suffix", "source_type", "created_by", "parser_config", "location", "pipeline_id", "content_hash", "pdf_status"} {
 		if v, ok := raw[k]; ok {
 			out[k] = v
 		}
