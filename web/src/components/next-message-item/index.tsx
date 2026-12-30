@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -238,7 +239,7 @@ function MessageItem({
                           }
                         />
                       </div>
-                      Thinking
+                      {controlLocale.t('controls.thinking')}
                       {showThinking ? <ChevronUp /> : <ChevronDown />}
                     </div>
                   </Button>

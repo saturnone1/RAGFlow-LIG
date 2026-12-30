@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useId } from 'react';
@@ -76,7 +77,7 @@ const BooleanEditor: React.FC<TypeEditorProps> = ({ schema, onChange }) => {
   return (
     <div className="space-y-4">
       <div className="space-y-2 pt-2">
-        <Label>Allowed Values</Label>
+        <Label>{controlLocale.t('controls.allowedValues')}</Label>
 
         <div className="space-y-3">
           <div className="flex items-center space-x-2">

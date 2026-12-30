@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { AgentGlobals, AgentStructuredOutputField } from '@/constants/agent';
 import { useFetchAgent } from '@/hooks/use-agent-request';
 import { DefaultOptionType } from '@/interfaces/antd-compat';
@@ -437,7 +438,7 @@ export function useBuildComponentIdOptions(nodeId?: string, parentId?: string) {
 
   return [
     {
-      label: <span>Component Output</span>,
+      label: <span>{controlLocale.t('controls.componentOutput')}</span>,
       title: 'Component Output',
       options: componentIdOptions,
     },

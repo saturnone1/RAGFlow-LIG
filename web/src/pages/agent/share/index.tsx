@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { EmbedContainer } from '@/components/embed-container';
 import { FileUploadProps } from '@/components/file-upload';
 import { LoadingDots } from '@/components/loading-dots';
@@ -119,7 +120,7 @@ const ChatContainer = () => {
     showBeginParameterDialog();
   };
   if (!conversationId) {
-    return <div>empty</div>;
+    return <div>{controlLocale.t('controls.empty')}</div>;
   }
 
   return (

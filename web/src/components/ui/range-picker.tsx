@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 'use client';
 
 import { Button } from '@/components/ui/button';
@@ -39,7 +40,7 @@ export function DatePickerWithRange({
               format(selected.from, 'yyyy-MM-dd')
             )
           ) : (
-            <span>Pick a date</span>
+            <span>{controlLocale.t('controls.pickADate')}</span>
           )}
         </Button>
       </PopoverTrigger>

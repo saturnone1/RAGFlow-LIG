@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 'use client';
 
 import { cn } from '@/lib/utils';
@@ -252,7 +253,7 @@ export function ToggleList<V = unknown>({
               {query && !searchLoading && (
                 <button
                   type="button"
-                  aria-label="Clear search"
+                  aria-label={controlLocale.t('controls.clearSearch')}
                   onClick={() => handleQueryChange('')}
                   className="text-text-secondary hover:text-text-primary"
                 >
@@ -318,7 +319,7 @@ export function ToggleList<V = unknown>({
                 >
                   {loadMore.loading ? (
                     <span className="inline-flex items-center justify-center gap-2">
-                      <Loader2 className="size-3.5 animate-spin" /> Loading…
+                      <Loader2 className="size-3.5 animate-spin" /> {controlLocale.t('controls.loadingLabel')}
                     </span>
                   ) : (
                     (loadMore.text ?? 'Load more')

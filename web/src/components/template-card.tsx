@@ -77,8 +77,8 @@ export function WorkflowTemplateCard({
 
   return (
     <TemplateCard
-      name={template.title[language]}
-      description={template.description[language]}
+      name={template.title[language] ?? template.title.en}
+      description={template.description[language] ?? template.description.en}
       avatar={template.avatar}
       onUse={handleUse}
       layout={TemplateCardLayout.FooterAction}

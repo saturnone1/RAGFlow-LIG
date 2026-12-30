@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import './css/cloud9_night.less';
@@ -191,7 +192,7 @@ const JsonEditor: React.FC<JsonEditorProps> = ({
     >
       {isLoading && (
         <div className="flex items-center justify-center h-full">
-          <div className="text-text-secondary">Loading editor...</div>
+          <div className="text-text-secondary">{controlLocale.t('controls.loadingEditor')}</div>
         </div>
       )}
     </div>

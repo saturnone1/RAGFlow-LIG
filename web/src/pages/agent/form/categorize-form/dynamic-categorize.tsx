@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { Button } from '@/components/ui/button';
 import {
   Collapsible,
@@ -225,7 +226,7 @@ const DynamicCategorize = ({ nodeId }: IProps) => {
                   </Button>
                   <Button variant="ghost" size="sm" className="w-9 p-0">
                     <ChevronsUpDown className="h-4 w-4" />
-                    <span className="sr-only">Toggle</span>
+                    <span className="sr-only">{controlLocale.t('controls.toggle')}</span>
                   </Button>
                 </div>
               </CollapsibleTrigger>

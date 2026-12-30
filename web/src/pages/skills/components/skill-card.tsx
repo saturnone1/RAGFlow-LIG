@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -89,7 +90,7 @@ const SkillCard: React.FC<SkillCardProps> = ({
                       <Eye className="size-4" />
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>View</TooltipContent>
+                  <TooltipContent>{controlLocale.t('controls.view')}</TooltipContent>
                 </Tooltip>
 
                 <AlertDialog>
@@ -105,18 +106,18 @@ const SkillCard: React.FC<SkillCardProps> = ({
                         </Button>
                       </AlertDialogTrigger>
                     </TooltipTrigger>
-                    <TooltipContent>Delete</TooltipContent>
+                    <TooltipContent>{controlLocale.t('controls.delete')}</TooltipContent>
                   </Tooltip>
                   <AlertDialogContent>
                     <AlertDialogHeader>
-                      <AlertDialogTitle>Delete Skill</AlertDialogTitle>
+                      <AlertDialogTitle>{controlLocale.t('controls.deleteSkill')}</AlertDialogTitle>
                       <AlertDialogDescription>
                         Are you sure you want to delete this skill? This action
                         cannot be undone.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogCancel>{controlLocale.t('controls.cancel')}</AlertDialogCancel>
                       <AlertDialogAction
                         onClick={() =>
                           onDelete(
@@ -127,7 +128,7 @@ const SkillCard: React.FC<SkillCardProps> = ({
                         }
                         className="bg-state-error hover:bg-state-error/90"
                       >
-                        Delete
+                        {controlLocale.t('controls.delete')}
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>

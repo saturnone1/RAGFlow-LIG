@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -147,22 +148,22 @@ const AddChatChannelModal = ({
                 {runtimeQr && runtimeStatus !== 'connected' ? (
                   <img
                     src={runtimeQr}
-                    alt="WhatsApp QR"
+                    alt={controlLocale.t('controls.whatsappQr')}
                     className="mx-auto w-56 max-w-full rounded-lg border border-border-button bg-white"
                   />
                 ) : runtimeStatus === 'connected' ? (
                   <div className="text-sm text-state-success">
-                    Channel is connected.
+                    {controlLocale.t('controls.channelIsConnected')}
                   </div>
                 ) : !runtimeStatus ? (
                   <div className="text-sm text-text-secondary">
-                    QR will appear after the channel starts.
+                    {controlLocale.t('controls.qrWillAppearAfterTheChannel')}
                   </div>
                 ) : null}
               </div>
             ) : (
               <div className="text-sm text-text-secondary">
-                Save this WhatsApp channel first, then scan the QR code here.
+                {controlLocale.t('controls.saveThisWhatsappChannelFirstThen')}
               </div>
             )}
           </div>

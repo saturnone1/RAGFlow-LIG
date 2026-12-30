@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -305,8 +306,8 @@ window.addEventListener('message',e=>{
             <form className="space-y-5">
               <Tabs defaultValue="embed" className="w-full">
                 <TabsList className="grid w-full grid-cols-2">
-                  <TabsTrigger value="embed">Embed Setup</TabsTrigger>
-                  <TabsTrigger value="widget">Widget Customization</TabsTrigger>
+                  <TabsTrigger value="embed">{controlLocale.t('controls.embedSetup')}</TabsTrigger>
+                  <TabsTrigger value="widget">{controlLocale.t('controls.widgetCustomization')}</TabsTrigger>
                 </TabsList>
                 <TabsContent value="embed" className="space-y-5">
                   <FormField
@@ -423,20 +424,20 @@ window.addEventListener('message',e=>{
                 </TabsContent>
                 <TabsContent value="widget" className="space-y-5">
                   <div className="rounded-md border border-border p-3 text-xs text-text-secondary">
-                    These settings apply to the floating widget embed.
+                    {controlLocale.t('controls.theseSettingsApplyToTheFloating')}
                   </div>
                   <div className="grid gap-4 md:grid-cols-2">
                     <RAGFlowFormItem name="widgetTitle" label="Widget title">
-                      <Input placeholder="Chat Support"></Input>
+                      <Input placeholder={controlLocale.t('controls.chatSupport')}></Input>
                     </RAGFlowFormItem>
                     <RAGFlowFormItem name="widgetSubtitle" label="Subtitle">
-                      <Input placeholder="We typically reply instantly"></Input>
+                      <Input placeholder={controlLocale.t('controls.weTypicallyReplyInstantly')}></Input>
                     </RAGFlowFormItem>
                     <RAGFlowFormItem
                       name="widgetFooterText"
                       label="Footer text"
                     >
-                      <Input placeholder="Powered by RAGFlow"></Input>
+                      <Input placeholder={controlLocale.t('controls.poweredByRagflow')}></Input>
                     </RAGFlowFormItem>
                     <RAGFlowFormItem
                       name="widgetFooterLink"
@@ -449,7 +450,7 @@ window.addEventListener('message',e=>{
                       name="widgetAccentColor"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Widget accent color</FormLabel>
+                          <FormLabel>{controlLocale.t('controls.widgetAccentColor')}</FormLabel>
                           <FormControl>
                             <div className="flex items-center gap-3">
                               <Input
@@ -473,7 +474,7 @@ window.addEventListener('message',e=>{
                       name="widgetBackgroundColor"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Background color</FormLabel>
+                          <FormLabel>{controlLocale.t('controls.backgroundColor')}</FormLabel>
                           <FormControl>
                             <div className="flex items-center gap-3">
                               <Input
@@ -497,7 +498,7 @@ window.addEventListener('message',e=>{
                       name="widgetTextColor"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Text color</FormLabel>
+                          <FormLabel>{controlLocale.t('controls.textColor')}</FormLabel>
                           <FormControl>
                             <div className="flex items-center gap-3">
                               <Input
@@ -521,7 +522,7 @@ window.addEventListener('message',e=>{
                       name="widgetHeaderTextColor"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Header text color</FormLabel>
+                          <FormLabel>{controlLocale.t('controls.headerTextColor')}</FormLabel>
                           <FormControl>
                             <div className="flex items-center gap-3">
                               <Input
@@ -545,7 +546,7 @@ window.addEventListener('message',e=>{
                       name="widgetFooterTextColor"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Footer text color</FormLabel>
+                          <FormLabel>{controlLocale.t('controls.footerTextColor')}</FormLabel>
                           <FormControl>
                             <div className="flex items-center gap-3">
                               <Input
@@ -593,7 +594,7 @@ window.addEventListener('message',e=>{
                 className="flex-1"
                 variant="secondary"
               >
-                {t('flow.save')} widget settings
+                {t('flow.save')} {controlLocale.t('controls.widgetSettings')}
               </ButtonLoading>
             )}
             <Button

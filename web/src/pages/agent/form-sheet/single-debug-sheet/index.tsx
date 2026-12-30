@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import CopyToClipboard from '@/components/copy-to-clipboard';
 import { Sheet, SheetContent, SheetHeader } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
@@ -263,19 +264,19 @@ const SingleDebugSheet = ({
                   </div>
                   {!isEmpty(businessOutputPreview) && (
                     <DebugJsonCard
-                      title="Business Output Value"
+                      title={controlLocale.t('controls.businessOutputValue')}
                       value={businessOutputPreview}
                       error={hasError}
                     />
                   )}
                   <DebugJsonCard
-                    title="Raw Result"
+                    title={controlLocale.t('controls.rawResult')}
                     value={grouped.rawResult}
                     error={hasError}
                   />
-                  <DebugTextCard title="Content" value={grouped.content} />
+                  <DebugTextCard title={controlLocale.t('controls.contentLabel')} value={grouped.content} />
                   <DebugJsonCard
-                    title="System Outputs"
+                    title={controlLocale.t('controls.systemOutputs')}
                     value={grouped.systemOutputs}
                     error={hasError}
                   />

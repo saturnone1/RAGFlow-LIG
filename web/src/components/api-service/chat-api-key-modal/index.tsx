@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -54,12 +55,12 @@ const ChatApiKeyModal = ({
           </DialogHeader>
           <div className="space-y-4 flex flex-col min-h-0">
             {listLoading ? (
-              <div className="flex justify-center py-8">Loading...</div>
+              <div className="flex justify-center py-8">{controlLocale.t('controls.loadingLabelText')}</div>
             ) : (
               <Table rootClassName="min-h-0 shrink">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Token</TableHead>
+                    <TableHead>{controlLocale.t('controls.token')}</TableHead>
                     <TableHead>{t('created')}</TableHead>
                     <TableHead>{t('action')}</TableHead>
                   </TableRow>

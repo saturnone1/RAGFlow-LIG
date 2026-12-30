@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { SelectWithSearch } from '@/components/originui/select-with-search';
 import { RAGFlowFormItem } from '@/components/ragflow-form';
 import { useIsDarkTheme } from '@/components/theme-provider';
@@ -56,7 +57,7 @@ const RadioButton = forwardRef<HTMLDivElement, RadioButtonProps>(
       >
         <div className="flex items-center gap-3">
           <RadioGroupItem value="yes" id="r1" />
-          <Label htmlFor="r1">Yes</Label>
+          <Label htmlFor="r1">{controlLocale.t('controls.yes')}</Label>
         </div>
         <div className="flex items-center gap-3">
           <RadioGroupItem value="no" id="r2" />

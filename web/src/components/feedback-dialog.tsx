@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -67,7 +68,7 @@ const FeedbackDialog = ({
     <Dialog open={visible} onOpenChange={hideModal}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Feedback</DialogTitle>
+          <DialogTitle>{controlLocale.t('controls.feedback')}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form

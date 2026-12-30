@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 // https://originui.com/r/comp-23.json
 
 'use client';
@@ -17,7 +18,7 @@ export default React.forwardRef<HTMLInputElement, InputProps>(
           <Input
             id={id}
             className="pe-9"
-            placeholder="Password"
+            placeholder={controlLocale.t('controls.password')}
             type={isVisible ? 'text' : 'password'}
             ref={ref}
             {...props}

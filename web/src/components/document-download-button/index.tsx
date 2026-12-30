@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -97,7 +98,7 @@ export function DocumentDownloadButton({
         className="flex items-center gap-2"
       >
         <Download className="w-4 h-4" />
-        Download
+        {controlLocale.t('controls.download')}
       </Button>
     </div>
   );

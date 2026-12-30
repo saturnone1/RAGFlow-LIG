@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { Calendar, DateRange } from '@/components/originui/calendar';
 import { Button } from '@/components/ui/button';
 import {
@@ -88,7 +89,7 @@ const CalendarComp = ({
                     onSelect?.(newDateRange);
                   }}
                 >
-                  Today
+                  {controlLocale.t('controls.today')}
                 </Button>
                 {dateRangeList.map((dateRange) => (
                   <Button

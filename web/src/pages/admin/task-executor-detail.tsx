@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import dayjs from 'dayjs';
 import { isPlainObject } from 'lodash';
 import JsonView from 'react18-json-view';
@@ -94,8 +95,8 @@ function TaskExecutorDetail({ content }: TaskExecutorDetailProps) {
               <CardTitle>{name}</CardTitle>
 
               <div className="text-sm text-text-secondary space-x-4">
-                <span>Lag: {lastItem?.lag}</span>
-                <span>Pending: {lastItem?.pending}</span>
+                <span>{controlLocale.t('controls.lag')} {lastItem?.lag}</span>
+                <span>{controlLocale.t('controls.pending')} {lastItem?.pending}</span>
               </div>
             </CardHeader>
 

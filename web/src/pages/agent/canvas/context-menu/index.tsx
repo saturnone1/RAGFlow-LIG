@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { NodeMouseHandler, useReactFlow } from '@xyflow/react';
 import { useCallback, useRef, useState } from 'react';
 
@@ -53,13 +54,13 @@ export function NodeContextMenu({
       {...props}
     >
       <p style={{ margin: '0.5em' }}>
-        <small>node: {id}</small>
+        <small>{controlLocale.t('controls.node')} {id}</small>
       </p>
       <button onClick={duplicateNode} type={'button'}>
-        duplicate
+        {controlLocale.t('controls.duplicate')}
       </button>
       <button onClick={deleteNode} type={'button'}>
-        delete
+        {controlLocale.t('controls.deleteLabel')}
       </button>
     </div>
   );

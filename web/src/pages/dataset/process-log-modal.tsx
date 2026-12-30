@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import FileStatusBadge from '@/components/file-status-badge';
 import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal/modal';
@@ -142,7 +143,7 @@ export const ProcessLogContent: React.FC<ProcessLogContentProps> = ({
   const eventCount = logInfo.events?.length ?? 0;
   const missingStorageFileHint = hasMissingStorageFile && (
     <div className="text-state-error font-medium">
-      File not found in object storage.
+      {controlLocale.t('controls.fileNotFoundInObjectStorage')}
     </div>
   );
   useEffect(() => {

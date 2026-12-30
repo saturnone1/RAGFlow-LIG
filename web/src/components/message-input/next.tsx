@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -280,9 +281,9 @@ export function NextMessageInput({
           <div className="flex items-center justify-center rounded-full border p-2.5">
             <Upload className="size-6 text-muted-foreground" />
           </div>
-          <p className="font-medium text-sm">Drag & drop files here</p>
+          <p className="font-medium text-sm">{controlLocale.t('controls.dragDropFilesHere')}</p>
           <p className="text-muted-foreground text-xs">
-            Upload max 5 files each up to 5MB
+            {controlLocale.t('controls.uploadMax5FilesEachUp')}
           </p>
         </div>
       </FileUploadDropzone>
@@ -299,7 +300,7 @@ export function NextMessageInput({
           <button
             type="button"
             onMouseDown={handleResizeStart}
-            aria-label="Drag to resize height"
+            aria-label={controlLocale.t('controls.dragToResizeHeight')}
             className="absolute -top-0.5 left-1/2 z-10 flex h-1 w-12 -translate-x-1/2 cursor-ns-resize items-center justify-center rounded-full border border-border-default bg-bg-card transition-colors hover:border-accent-primary"
           >
             <span className="h-0.5 w-full rounded-full bg-border-button" />
@@ -469,7 +470,7 @@ export function NextMessageInput({
                   data-testid="chat-detail-send"
                 >
                   <ArrowUp className="size-5" />
-                  <span className="sr-only">Send message</span>
+                  <span className="sr-only">{controlLocale.t('controls.sendMessage')}</span>
                 </Button>
               </>
             )}

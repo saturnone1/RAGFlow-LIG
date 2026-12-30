@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 'use client';
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
@@ -94,7 +95,7 @@ const DialogContent = React.forwardRef<
       "
             >
               <X className="h-4 w-4" />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">{controlLocale.t('controls.close')}</span>
             </DialogPrimitive.Close>
           )}
         </DialogPrimitive.Content>

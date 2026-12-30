@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -183,7 +184,7 @@ const FloatingChatWidgetMarkdown = ({
       if (!info) {
         return (
           <div className="p-2 text-xs text-red-500">
-            Error: Missing document information.
+            {controlLocale.t('controls.errorMissingDocumentInformation')}
           </div>
         );
       }

@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import {
   ConfirmDeleteDialog,
   ConfirmDeleteDialogNode,
@@ -339,7 +340,7 @@ export function MemoryTable({
                 variant={'delete'}
                 disabled={disabledRowFunc(row)}
                 className="bg-transparent"
-                aria-label="Edit"
+                aria-label={controlLocale.t('controls.edit')}
                 onClick={() => {
                   handleClickDeleteMessage(row.original);
                 }}

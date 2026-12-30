@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { RAGFlowNodeType } from '@/interfaces/database/agent';
@@ -51,7 +52,7 @@ export function TitleInput({ node, readOnly = false }: TitleInputProps) {
   }, [isEditingMode]);
 
   if (isMcp) {
-    return <div className="flex-1 text-base">MCP Config</div>;
+    return <div className="flex-1 text-base">{controlLocale.t('controls.mcpConfig')}</div>;
   }
 
   return (

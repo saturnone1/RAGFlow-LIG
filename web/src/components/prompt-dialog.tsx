@@ -1,3 +1,4 @@
+import controlLocale from 'i18next';
 /*
  *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
  *
@@ -36,7 +37,7 @@ export function PromptDialog({
           <DialogTitle>
             <div className="space-x-2">
               <SvgIcon name={`prompt`} width={18}></SvgIcon>
-              <span> Prompt</span>
+              <span> {controlLocale.t('controls.prompt')}</span>
             </div>
           </DialogTitle>
         </DialogHeader>
