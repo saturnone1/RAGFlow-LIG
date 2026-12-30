@@ -213,6 +213,7 @@ export function ParseCell({
               disabled={isStopping || documentEditButtonDisabled}
               onClick={handleParseClick}
               data-testid="document-parse-toggle"
+              aria-label={isRunning ? t('common.cancel') : t('knowledgeDetails.run')}
             >
               {operationIcon}
             </Button>

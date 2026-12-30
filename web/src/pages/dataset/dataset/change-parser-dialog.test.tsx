@@ -47,6 +47,19 @@ let mockVersions: { id: string; title: string; created_at: string }[] = [
   { id: 'version-1', title: 'v1', created_at: '' },
 ];
 
+jest.mock('@/hooks/use-pipeline-version-request', () => ({
+  useFetchPipelineVersionCatalog: () => ({
+    data: [{ id: 'pipeline', versions: mockVersions }],
+    loading: false,
+    isError: false,
+  }),
+  useFetchPipelineVersionList: (pipelineId?: string) => ({
+    data: pipelineId ? mockVersions : undefined,
+    loading: false,
+    isError: false,
+  }),
+}));
+
 jest.mock('@/hooks/use-agent-request', () => ({
   useFetchPipelineDslByPipelineId: (
     _id: string,

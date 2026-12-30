@@ -6,6 +6,7 @@ describe('supportsSourceLocate', () => {
     expect(supportsSourceLocate('docx')).toBe(true);
     expect(supportsSourceLocate('XLSX')).toBe(true);
     expect(supportsSourceLocate('xls')).toBe(true);
+    expect(supportsSourceLocate('DOCX')).toBe(true);
   });
 
   it('rejects unsupported or missing extensions', () => {
