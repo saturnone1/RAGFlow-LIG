@@ -62,6 +62,25 @@ type tierStreamSpec struct {
 // budget while the caller's context bounds the whole scan.
 const tierFetchWindow = 1 * time.Second
 
+// laneFetchWindow divides a caller's remaining deadline among the lanes still
+// waiting to be drained, while preserving the per-lane upper bound.
+func laneFetchWindow(ctx context.Context, lanesLeft int) time.Duration {
+	window := tierFetchWindow
+	deadline, ok := ctx.Deadline()
+	if !ok {
+		return window
+	}
+	remaining := time.Until(deadline)
+	share := remaining
+	if lanesLeft > 1 {
+		share = remaining / time.Duration(lanesLeft)
+	}
+	if share < window {
+		window = share
+	}
+	return window
+}
+
 type NatsEngine struct {
 	host      string
 	port      int
@@ -459,12 +478,12 @@ func nackAll(handles []common.TaskHandle) {
 // short independent window derived from ctx, so an empty lane cannot eat the
 // whole budget before the others get a turn. If the lane's consumer handle has
 // gone stale, only that lane is rebuilt and retried.
-func (n *NatsEngine) pullLane(ctx context.Context, tier common.Tier, messageCount int) ([]common.TaskHandle, error) {
+func (n *NatsEngine) pullLane(ctx context.Context, tier common.Tier, messageCount int, lanesLeft int) ([]common.TaskHandle, error) {
 	consumer, err := n.consumerHandle(tier)
 	if err != nil {
 		return nil, err
 	}
-	laneCtx, cancel := context.WithTimeout(ctx, tierFetchWindow)
+	laneCtx, cancel := context.WithTimeout(ctx, laneFetchWindow(ctx, lanesLeft))
 	defer cancel()
 
 	resultMessages, pullErr := n.fetchOnce(laneCtx, consumer, messageCount)
@@ -484,7 +503,7 @@ func (n *NatsEngine) pullLane(ctx context.Context, tier common.Tier, messageCoun
 		return nil, fmt.Errorf("failed to fetch messages from tier %s: %w (recreate consumer: %v)", tier, pullErr, recreateErr)
 	}
 	for attempt := 1; attempt <= consumerRepairPullAttempts; attempt++ {
-		retryCtx, retryCancel := context.WithTimeout(ctx, tierFetchWindow)
+		retryCtx, retryCancel := context.WithTimeout(ctx, laneFetchWindow(ctx, lanesLeft))
 		resultMessages, pullErr = n.fetchOnce(retryCtx, consumer, messageCount)
 		retryCancel()
 		if !isConsumerGoneErr(pullErr) || attempt == consumerRepairPullAttempts {
@@ -518,7 +537,7 @@ func (n *NatsEngine) pullMessagesFromLanes(ctx context.Context, lanes []common.T
 	}
 
 	result := make([]common.TaskHandle, 0, messageCount)
-	for _, lane := range lanes {
+	for i, lane := range lanes {
 		if err := ctx.Err(); err != nil {
 			if errors.Is(err, context.Canceled) {
 				nackAll(result)
@@ -527,7 +546,7 @@ func (n *NatsEngine) pullMessagesFromLanes(ctx context.Context, lanes []common.T
 			break // DeadlineExceeded: budget spent, return what we have
 		}
 		remaining := messageCount - len(result)
-		handles, err := n.pullLane(ctx, lane, remaining)
+		handles, err := n.pullLane(ctx, lane, remaining, len(lanes)-i)
 		if err != nil {
 			if errors.Is(err, context.Canceled) {
 				nackAll(result)
