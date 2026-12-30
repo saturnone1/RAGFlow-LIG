@@ -8,14 +8,18 @@ import {
 } from '@/hooks/use-document-request';
 import { IDocumentInfo } from '@/interfaces/database/document';
 import { getUnSupportedFilesCount } from '@/utils/document-util';
+import { getAuthorization } from '@/utils/authorization-util';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buildUploadGapModalContent } from './parser-gap-content';
 import { useParserGapValidation } from './use-parser-gap-validation';
 import { hasUnsupportedTypeGap } from './utils';
 
-export const useHandleUploadDocument = (pipelineId?: string) => {
+export const useHandleUploadDocument = (
+  pipelineId?: string,
+  datasetId?: string,
+) => {
   const { t } = useTranslation();
   const {
     visible: documentUploadVisible,
@@ -26,6 +30,67 @@ export const useHandleUploadDocument = (pipelineId?: string) => {
   const { runDocumentByIds } = useRunDocument();
   const { findParseGaps, findDocumentParseGaps } = useParserGapValidation();
   const queryClient = useQueryClient();
+  const identity = getAuthorization();
+  const uploadContext = useMemo(
+    () => ({ active: false, identity, datasetId }),
+    [identity, datasetId],
+  );
+  const [passwordQueue, setPasswordQueue] = useState<
+    Array<{
+      document: IDocumentInfo;
+      parse: boolean;
+      context: typeof uploadContext;
+    }>
+  >([]);
+  const handledPasswords = useRef(new WeakSet<object>());
+  useEffect(() => {
+    uploadContext.active = true;
+    setPasswordQueue([]);
+    return () => {
+      uploadContext.active = false;
+    };
+  }, [uploadContext]);
+  const isCurrentUpload = useCallback(
+    () => uploadContext.active && getAuthorization() === identity,
+    [uploadContext, identity],
+  );
+  const pendingPassword =
+    passwordQueue[0]?.context === uploadContext ? passwordQueue[0] : undefined;
+  const skipPassword = useCallback(() => {
+    if (
+      !isCurrentUpload() ||
+      !pendingPassword ||
+      handledPasswords.current.has(pendingPassword)
+    )
+      return;
+    handledPasswords.current.add(pendingPassword);
+    setPasswordQueue((queue) =>
+      queue[0] === pendingPassword ? queue.slice(1) : queue,
+    );
+  }, [isCurrentUpload, pendingPassword]);
+  const completePassword = useCallback(() => {
+    if (
+      !isCurrentUpload() ||
+      !pendingPassword ||
+      handledPasswords.current.has(pendingPassword)
+    )
+      return;
+    handledPasswords.current.add(pendingPassword);
+    if (
+      pendingPassword.parse &&
+      findDocumentParseGaps([pendingPassword.document]).length === 0
+    ) {
+      runDocumentByIds({ documentIds: [pendingPassword.document.id], run: 1 });
+    }
+    setPasswordQueue((queue) =>
+      queue[0] === pendingPassword ? queue.slice(1) : queue,
+    );
+  }, [
+    isCurrentUpload,
+    pendingPassword,
+    findDocumentParseGaps,
+    runDocumentByIds,
+  ]);
 
   // The dataset's version list only feeds the parse-on-creation warning, so
   // fetch it at submit time instead of on page entry — a dataset whose bound
@@ -52,6 +117,7 @@ export const useHandleUploadDocument = (pipelineId?: string) => {
       tableColumnMode,
       tableColumnRoles,
     }: UploadFormSchemaType) => {
+      if (!isCurrentUpload()) return;
       // Build parser_config if column roles are configured
       let parserConfig: Record<string, any> | undefined;
       if (
@@ -66,13 +132,27 @@ export const useHandleUploadDocument = (pipelineId?: string) => {
       }
 
       const ret = await uploadDocument(fileList as File[], parserConfig);
+      if (!isCurrentUpload()) return;
 
       // Check for success (code === 0) or partial success (code === 500 with some files)
       const isSuccess = ret?.code === 0;
-      const isPartialSuccess = ret?.code === 500 && ret?.message;
+      const isPartialSuccess = ret?.code === 500 && (ret.data?.length ?? 0) > 0;
 
       if (!isSuccess && !isPartialSuccess) {
         return;
+      }
+      const required = (ret.data ?? []).filter(
+        (doc) => doc.pdf_status === 'password_required',
+      );
+      if (required.length > 0) {
+        setPasswordQueue((queue) => [
+          ...queue,
+          ...required.map((document) => ({
+            document,
+            parse: !!parseOnCreation,
+            context: uploadContext,
+          })),
+        ]);
       }
 
       // Auto-parse is decided from each uploaded document's own parser_config —
@@ -86,7 +166,9 @@ export const useHandleUploadDocument = (pipelineId?: string) => {
         (ret.data?.length ?? 0) > 0
       ) {
         const runnableDocuments = (ret.data as IDocumentInfo[]).filter(
-          (doc) => findDocumentParseGaps([doc]).length === 0,
+          (doc) =>
+            doc.pdf_status !== 'password_required' &&
+            findDocumentParseGaps([doc]).length === 0,
         );
         if (runnableDocuments.length > 0) {
           runDocumentByIds({
@@ -115,11 +197,14 @@ export const useHandleUploadDocument = (pipelineId?: string) => {
       runDocumentByIds,
       findDocumentParseGaps,
       hideDocumentUploadModal,
+      isCurrentUpload,
+      uploadContext,
     ],
   );
 
   const validateGapsAndUpload = useCallback(
     async (values: UploadFormSchemaType) => {
+      if (!isCurrentUpload()) return;
       const names = values.fileList.map((file) =>
         file instanceof File ? file.name : file.file.name,
       );
@@ -149,11 +234,12 @@ export const useHandleUploadDocument = (pipelineId?: string) => {
 
       return proceedUpload(values);
     },
-    [findParseGaps, proceedUpload, t],
+    [findParseGaps, proceedUpload, t, isCurrentUpload],
   );
 
   const onDocumentUploadOk = useCallback(
     async (values: UploadFormSchemaType) => {
+      if (!isCurrentUpload()) return;
       if (values.fileList.length === 0) {
         return;
       }
@@ -162,7 +248,10 @@ export const useHandleUploadDocument = (pipelineId?: string) => {
       // would silently do nothing. Confirm first; on "Continue upload" the
       // parsing is dropped. The gap check still runs because the backend
       // reseeds parser configs at upload regardless.
-      if (values.parseOnCreation && (await checkPipelineMissing())) {
+      const pipelineMissing =
+        values.parseOnCreation && (await checkPipelineMissing());
+      if (!isCurrentUpload()) return;
+      if (pipelineMissing) {
         Modal.warning({
           title: t('knowledgeDetails.uploadPipelineDeletedTitle'),
           content: t('knowledgeDetails.uploadPipelineDeletedContent'),
@@ -178,10 +267,14 @@ export const useHandleUploadDocument = (pipelineId?: string) => {
 
       return validateGapsAndUpload(values);
     },
-    [checkPipelineMissing, validateGapsAndUpload, t],
+    [checkPipelineMissing, validateGapsAndUpload, t, isCurrentUpload],
   );
 
   return {
+    passwordDocument: pendingPassword?.document,
+    passwordParseOnSave: pendingPassword?.parse ?? false,
+    completePassword,
+    skipPassword,
     documentUploadLoading: loading,
     onDocumentUploadOk,
     documentUploadVisible,

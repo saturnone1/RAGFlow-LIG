@@ -35,6 +35,7 @@ import { Download, Eye, PenLine, Trash2 } from 'lucide-react';
 import { omit } from 'lodash';
 import { MouseEvent, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DocumentPasswordButton } from './document-password-button';
 import { UseRenameDocumentShowType } from './use-rename-document';
 import { isDocumentProcessing } from './utils';
 
@@ -140,6 +141,9 @@ export function DatasetActionCell({
           !hasManagePermissionPermission(record.operator_permission ?? 0)
         }
       />
+      {/\.(pdf|docx?|xlsx?|pptx?)$/i.test(record.name) && (
+        <DocumentPasswordButton documentId={id} disabled={actionDisabled} />
+      )}
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger asChild>
           <MoreButton aria-label={t('knowledgeDetails.action')} />

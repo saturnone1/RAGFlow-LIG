@@ -40,6 +40,7 @@ import {
   useShowPrivilegeDialog,
 } from '@/ee/pages/dataset/dataset/use-show-privilege-dialog';
 import { useHandleUploadDocument } from './use-upload-document';
+import { DocumentPasswordDialog } from './document-password-button';
 
 export default function Dataset() {
   const datasetEditButtonDisabled = useDatasetEditButtonDisabled();
@@ -52,7 +53,11 @@ export default function Dataset() {
     showDocumentUploadModal,
     onDocumentUploadOk,
     documentUploadLoading,
-  } = useHandleUploadDocument(knowledgeBase?.pipeline_id);
+    passwordDocument,
+    passwordParseOnSave,
+    completePassword,
+    skipPassword,
+  } = useHandleUploadDocument(knowledgeBase?.pipeline_id, knowledgeBase?.id);
   const {
     searchString,
     documents,
@@ -228,6 +233,16 @@ export default function Dataset() {
             showParseOnCreation
             isTableParser={knowledgeBase?.chunk_method === 'table'}
           ></FileUploadDialog>
+        )}
+        {passwordDocument && (
+          <DocumentPasswordDialog
+            key={passwordDocument.id}
+            documentId={passwordDocument.id}
+            documentName={passwordDocument.name}
+            parseOnSave={passwordParseOnSave}
+            onSaved={completePassword}
+            close={skipPassword}
+          />
         )}
         {createVisible && (
           <RenameDialog

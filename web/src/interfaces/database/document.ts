@@ -9,6 +9,11 @@ export interface IApplyDatasetParserConfigResult {
 }
 
 export interface IDocumentInfo {
+  pdf_status?:
+    | 'readable'
+    | 'password_required'
+    | 'invalid_pdf'
+    | 'inspection_unavailable';
   // chunk_num: number;
   create_date: string;
   create_time: number;

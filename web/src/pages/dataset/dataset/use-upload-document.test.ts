@@ -25,6 +25,10 @@ let mockDocumentGaps: Record<string, Array<Record<string, unknown>>> = {};
 // The warning mock auto-confirms by default so the pre-existing gap tests
 // keep flowing into the upload; cancellation tests flip this off.
 let mockAutoConfirmWarning = true;
+let mockIdentity = 'Bearer public-alice-session';
+jest.mock('@/utils/authorization-util', () => ({
+  getAuthorization: () => mockIdentity,
+}));
 
 // The pipeline-missing check runs imperatively at submit time through
 // queryClient.fetchQuery, so the suite stubs the client plus the query
@@ -79,6 +83,7 @@ function uploadOkResponse(docs: Doc[]) {
 }
 
 beforeEach(() => {
+  mockIdentity = 'Bearer public-alice-session';
   jest.clearAllMocks();
   mockUploadGaps = [];
   mockDocumentGaps = {};
@@ -86,6 +91,160 @@ beforeEach(() => {
   mockUpload.mockResolvedValue(uploadOkResponse([makeDoc()]));
   // Default to a live pipeline: the version list resolves non-empty.
   mockFetchQuery.mockResolvedValue([{ id: 'version-1' }]);
+});
+
+it('holds encrypted PDFs until saved, while parsing ordinary uploads immediately', async () => {
+  mockUpload.mockResolvedValue(
+    uploadOkResponse([
+      makeDoc({ id: 'plain', name: 'plain.pdf', pdf_status: 'readable' }),
+      makeDoc({
+        id: 'locked-a',
+        name: 'a.pdf',
+        pdf_status: 'password_required',
+      }),
+      makeDoc({
+        id: 'locked-b',
+        name: 'b.pdf',
+        pdf_status: 'password_required',
+      }),
+    ]),
+  );
+  const { result } = renderHook(() => useHandleUploadDocument());
+  await act(async () => {
+    await result.current.onDocumentUploadOk({
+      fileList: [new File(['x'], 'a.pdf')],
+      parseOnCreation: true,
+    });
+  });
+  expect(mockRun).toHaveBeenCalledWith({ documentIds: ['plain'], run: 1 });
+  expect(result.current.passwordDocument?.id).toBe('locked-a');
+  expect(result.current.passwordParseOnSave).toBe(true);
+  act(() => {
+    result.current.completePassword();
+    result.current.completePassword();
+  });
+  expect(mockRun).toHaveBeenCalledTimes(2);
+  expect(mockRun).toHaveBeenLastCalledWith({
+    documentIds: ['locked-a'],
+    run: 1,
+  });
+  expect(result.current.passwordDocument?.id).toBe('locked-b');
+  act(() => {
+    result.current.skipPassword();
+  });
+  expect(result.current.passwordDocument).toBeUndefined();
+  expect(mockRun).toHaveBeenCalledTimes(2);
+});
+
+it('collects passwords without parsing when parse-on-creation is off', async () => {
+  mockUpload.mockResolvedValue(
+    uploadOkResponse([
+      makeDoc({ id: 'locked', pdf_status: 'password_required' }),
+    ]),
+  );
+  const { result } = renderHook(() => useHandleUploadDocument());
+  await act(async () => {
+    await result.current.onDocumentUploadOk({
+      fileList: [new File(['x'], 'a.pdf')],
+      parseOnCreation: false,
+    });
+  });
+  act(() => {
+    result.current.completePassword();
+  });
+  expect(mockRun).not.toHaveBeenCalled();
+  expect(result.current.passwordDocument).toBeUndefined();
+});
+
+it('keeps a completely failed upload dialog open instead of pretending partial success', async () => {
+  mockUpload.mockResolvedValue({
+    code: 500,
+    data: [],
+    message: 'Upload failed',
+  });
+  const { result } = renderHook(() => useHandleUploadDocument());
+  act(() => {
+    result.current.showDocumentUploadModal();
+  });
+  await act(async () => {
+    await result.current.onDocumentUploadOk({
+      fileList: [new File(['x'], 'a.pdf')],
+      parseOnCreation: true,
+    });
+  });
+  expect(result.current.documentUploadVisible).toBe(true);
+  expect(result.current.passwordDocument).toBeUndefined();
+  expect(mockRun).not.toHaveBeenCalled();
+});
+
+it('retains the password prompt for successful PDFs in a partial upload', async () => {
+  mockUpload.mockResolvedValue({
+    code: 500,
+    message: 'another file failed',
+    data: [makeDoc({ id: 'locked', pdf_status: 'password_required' })],
+  });
+  const { result } = renderHook(() => useHandleUploadDocument());
+  await act(async () => {
+    await result.current.onDocumentUploadOk({
+      fileList: [new File(['x'], 'a.pdf'), new File(['x'], 'b.bad')],
+      parseOnCreation: true,
+    });
+  });
+  expect(result.current.passwordDocument?.id).toBe('locked');
+  expect(mockRun).not.toHaveBeenCalled();
+});
+
+it('does not parse or show password details from an upload completed after an account switch', async () => {
+  let finish!: (value: unknown) => void;
+  mockUpload.mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  const { result } = renderHook(() => useHandleUploadDocument());
+  let upload!: Promise<unknown>;
+  act(() => {
+    upload = result.current.onDocumentUploadOk({
+      fileList: [new File(['x'], 'a.pdf')],
+      parseOnCreation: true,
+    });
+  });
+  mockIdentity = 'Bearer public-bob-session';
+  await act(async () => {
+    finish(
+      uploadOkResponse([
+        makeDoc({ id: 'old-owner', pdf_status: 'password_required' }),
+      ]),
+    );
+    await upload;
+  });
+  expect(result.current.passwordDocument).toBeUndefined();
+  expect(mockRun).not.toHaveBeenCalled();
+});
+
+it('clears password work when navigating to another dataset and fences old callbacks', async () => {
+  mockUpload.mockResolvedValue(
+    uploadOkResponse([
+      makeDoc({ id: 'locked', pdf_status: 'password_required' }),
+    ]),
+  );
+  const { result, rerender } = renderHook(
+    ({ id }) => useHandleUploadDocument(undefined, id),
+    { initialProps: { id: 'dataset-a' } },
+  );
+  await act(async () => {
+    await result.current.onDocumentUploadOk({
+      fileList: [new File(['x'], 'a.pdf')],
+      parseOnCreation: true,
+    });
+  });
+  const oldComplete = result.current.completePassword;
+  rerender({ id: 'dataset-b' });
+  act(() => {
+    oldComplete();
+  });
+  expect(result.current.passwordDocument).toBeUndefined();
+  expect(mockRun).not.toHaveBeenCalled();
 });
 
 // The regression case for the auto-parse bug: an unsupported file type (here

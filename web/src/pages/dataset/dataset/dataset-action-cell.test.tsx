@@ -9,7 +9,8 @@ const mockShowInfo = jest.fn();
 const mockSetRowSelection = jest.fn();
 
 jest.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  initReactI18next: { type: '3rdParty', init: () => undefined },
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }));
 
 jest.mock('@/hooks/use-document-request', () => ({
