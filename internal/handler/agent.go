@@ -436,6 +436,7 @@ func (h *AgentHandler) ListTemplates(c *gin.Context) {
 // @Success 200 {string} string "SSE: data: {...}\\n\\n"
 // @Router /api/v1/agents/{canvas_id}/run [post]
 func (h *AgentHandler) RunAgent(c *gin.Context) {
+	clearResponseWriteDeadline(c)
 	common.StartOperationLog(c, "request_agent_run")
 	defer common.FinishOperationLog(c)
 
@@ -1090,6 +1091,7 @@ func userInputMeta(userInput any) []zap.Field {
 // the whole response rather than idle time, so a long agent run would otherwise
 // be cut off mid-stream (issue #21649).
 func (h *AgentHandler) AgentChatCompletions(c *gin.Context) {
+	clearResponseWriteDeadline(c)
 	common.StartOperationLog(c, "request_agent_chat_completion")
 	defer common.FinishOperationLog(c)
 

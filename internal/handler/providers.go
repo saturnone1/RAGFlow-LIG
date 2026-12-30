@@ -516,6 +516,7 @@ func (h *ProviderHandler) ShowModel(c *gin.Context) {
 }
 
 func (h *ProviderHandler) CreateProviderInstance(c *gin.Context) {
+	clearResponseWriteDeadline(c)
 	common.StartOperationLog(c, "create_provider_instance")
 	defer common.FinishOperationLog(c)
 	if id := c.Param("provider_id_or_name"); id != "" {
@@ -632,6 +633,7 @@ func (h *ProviderHandler) ShowInstanceBalance(c *gin.Context) {
 }
 
 func (h *ProviderHandler) CheckConnection(c *gin.Context) {
+	clearResponseWriteDeadline(c)
 	common.StartOperationLog(c, "test_provider_connection")
 	defer common.FinishOperationLog(c)
 	if id := c.Param("provider_id_or_name"); id != "" {
@@ -664,6 +666,7 @@ func (h *ProviderHandler) CheckConnection(c *gin.Context) {
 }
 
 func (h *ProviderHandler) CheckInstanceConnection(c *gin.Context) {
+	clearResponseWriteDeadline(c)
 	common.StartOperationLog(c, "test_provider_connection")
 	defer common.FinishOperationLog(c)
 	if id := c.Param("provider_id_or_name"); id != "" {
@@ -759,6 +762,7 @@ func (h *ProviderHandler) ShowTask(c *gin.Context) {
 }
 
 func (h *ProviderHandler) AlterProviderInstance(c *gin.Context) {
+	clearResponseWriteDeadline(c)
 	common.StartOperationLog(c, "update_provider_instance")
 	defer common.FinishOperationLog(c)
 	if id := c.Param("provider_id_or_name"); id != "" {
@@ -868,6 +872,7 @@ func (h *ProviderHandler) ListInstanceModels(c *gin.Context) {
 }
 
 func (h *ProviderHandler) AlterModel(c *gin.Context) {
+	clearResponseWriteDeadline(c)
 	common.StartOperationLog(c, "update_provider_model")
 	defer common.FinishOperationLog(c)
 	if id := c.Param("provider_id_or_name"); id != "" {
@@ -966,6 +971,7 @@ func prepareProviderInstance(providerName, instanceName, reqProviderName, reqIns
 }
 
 func (h *ProviderHandler) AddModel(c *gin.Context) {
+	clearResponseWriteDeadline(c)
 	common.StartOperationLog(c, "add_provider_model")
 	defer common.FinishOperationLog(c)
 	if id := c.Param("provider_id_or_name"); id != "" {
@@ -1065,6 +1071,7 @@ type ChatToModelRequest struct {
 }
 
 func (h *ProviderHandler) ChatToModel(c *gin.Context) {
+	clearResponseWriteDeadline(c)
 	ctx := c.Request.Context()
 	var req ChatToModelRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -1147,7 +1154,6 @@ func (h *ProviderHandler) ChatToModel(c *gin.Context) {
 	// Check if it's a stream request
 	if req.Stream {
 		// Set SSE headers
-		clearResponseWriteDeadline(c)
 		c.Header("Content-Type", "text/event-stream")
 		c.Header("Cache-Control", "no-cache")
 		c.Header("Connection", "keep-alive")
@@ -1243,6 +1249,7 @@ type EmbedTextRequest struct {
 }
 
 func (h *ProviderHandler) EmbedText(c *gin.Context) {
+	clearResponseWriteDeadline(c)
 	ctx := c.Request.Context()
 	var req EmbedTextRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -1309,6 +1316,7 @@ type RerankDocumentRequest struct {
 }
 
 func (h *ProviderHandler) RerankDocument(c *gin.Context) {
+	clearResponseWriteDeadline(c)
 	ctx := c.Request.Context()
 	var req RerankDocumentRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -1376,6 +1384,7 @@ type TranscribeAudioRequest struct {
 }
 
 func (h *ProviderHandler) TranscribeAudio(c *gin.Context) {
+	clearResponseWriteDeadline(c)
 	ctx := c.Request.Context()
 	var req TranscribeAudioRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -1421,7 +1430,6 @@ func (h *ProviderHandler) TranscribeAudio(c *gin.Context) {
 	// Check if it's a stream request
 	if req.Stream {
 		// Set SSE headers
-		clearResponseWriteDeadline(c)
 		c.Header("Content-Type", "text/event-stream")
 		c.Header("Cache-Control", "no-cache")
 		c.Header("Connection", "keep-alive")
@@ -1484,6 +1492,7 @@ type AudioSpeechRequest struct {
 }
 
 func (h *ProviderHandler) AudioSpeech(c *gin.Context) {
+	clearResponseWriteDeadline(c)
 	ctx := c.Request.Context()
 	var req AudioSpeechRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -1529,7 +1538,6 @@ func (h *ProviderHandler) AudioSpeech(c *gin.Context) {
 	// Check if it's a stream request
 	if req.Stream {
 		// Set SSE headers
-		clearResponseWriteDeadline(c)
 		c.Header("Content-Type", "text/event-stream")
 		c.Header("Cache-Control", "no-cache")
 		c.Header("Connection", "keep-alive")
@@ -1591,6 +1599,7 @@ type OCRFileRequest struct {
 }
 
 func (h *ProviderHandler) OCRFile(c *gin.Context) {
+	clearResponseWriteDeadline(c)
 	ctx := c.Request.Context()
 	var req OCRFileRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -1657,6 +1666,7 @@ type ParseFileRequest struct {
 }
 
 func (h *ProviderHandler) ParseFile(c *gin.Context) {
+	clearResponseWriteDeadline(c)
 	ctx := c.Request.Context()
 	var req ParseFileRequest
 	if err := c.ShouldBindJSON(&req); err != nil {

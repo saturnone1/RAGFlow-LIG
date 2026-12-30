@@ -127,6 +127,7 @@ func (h *BotHandler) AgentbotInputs(c *gin.Context) {
 // The server write deadline is cleared before the first frame so an agent run
 // longer than http.Server.WriteTimeout is not cut off mid-stream (issue #21649).
 func (h *BotHandler) AgentbotCompletion(c *gin.Context) {
+	clearResponseWriteDeadline(c)
 	common.StartOperationLog(c, "request_agentbot_completion")
 	defer common.FinishOperationLog(c)
 
@@ -193,6 +194,7 @@ func (h *BotHandler) AgentbotCompletion(c *gin.Context) {
 // http.Server.WriteTimeout covers the whole response, so a slow answer would be
 // truncated without it (issue #21649).
 func (h *BotHandler) ChatbotCompletion(c *gin.Context) {
+	clearResponseWriteDeadline(c)
 	common.StartOperationLog(c, "request_chatbot_completion")
 	defer common.FinishOperationLog(c)
 	common.SetOperationResource(c, "chat_id", c.Param("dialog_id"))
