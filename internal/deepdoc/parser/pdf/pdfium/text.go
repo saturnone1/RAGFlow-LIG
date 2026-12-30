@@ -18,7 +18,7 @@ typedef struct FS_RECTF_ {
 } FS_RECTF;
 
 extern void          FPDF_InitLibrary(void);
-extern FPDF_DOCUMENT FPDF_LoadMemDocument(const void* data_buf, int size, const char* password);
+extern FPDF_DOCUMENT FPDF_LoadMemDocument64(const void* data_buf, size_t size, const char* password);
 extern void          FPDF_CloseDocument(FPDF_DOCUMENT document);
 extern int           FPDF_GetPageCount(FPDF_DOCUMENT document);
 extern FPDF_PAGE     FPDF_LoadPage(FPDF_DOCUMENT document, int page_index);
@@ -90,7 +90,7 @@ func OpenDocument(pdfData []byte) (*Document, error) {
 	pdfsync.With(func() {
 		Init()
 		d.buffer = C.CBytes(pdfData)
-		d.handle = C.FPDF_LoadMemDocument(d.buffer, C.int(len(pdfData)), nil)
+		d.handle = C.FPDF_LoadMemDocument64(d.buffer, C.size_t(len(pdfData)), nil)
 		if d.handle == nil {
 			C.free(d.buffer)
 			d.buffer = nil

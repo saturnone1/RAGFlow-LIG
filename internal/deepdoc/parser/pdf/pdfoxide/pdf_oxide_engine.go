@@ -4,6 +4,7 @@ package pdfoxide
 
 import (
 	"context"
+	"errors"
 	"image"
 	"math"
 	"sync"
@@ -33,6 +34,8 @@ type Engine struct {
 	rawData []byte
 
 	mu         sync.Mutex
+	renderer   *pdfium.Source
+	closed     bool
 	directives map[int]pageDirectives
 	// pageDims caches the page sizes pdfium has reported so far; dimsAttempted
 	// records that the document-wide pass already ran, so a page missing from
@@ -281,7 +284,22 @@ func (e *Engine) ExtractChars(pageNum int) ([]Char, error) {
 // There is no pdf_oxide fallback because pdf_oxide does not apply
 // /Rotate, producing images in a different coordinate space.
 func (e *Engine) RenderPageImage(pageNum int, dpi float64) (image.Image, error) {
-	return pdfium.RenderPage(e.rawData, pageNum, dpi)
+	e.mu.Lock()
+	if e.closed {
+		e.mu.Unlock()
+		return nil, errors.New("PDF engine is closed")
+	}
+	if e.renderer == nil {
+		renderer, err := pdfium.Open(context.Background(), e.rawData)
+		if err != nil {
+			e.mu.Unlock()
+			return nil, err
+		}
+		e.renderer = renderer
+	}
+	renderer := e.renderer
+	e.mu.Unlock()
+	return renderer.RenderPage(context.Background(), pageNum, dpi)
 }
 
 func (e *Engine) RenderPage(pageNum int, dpi float64) ([]byte, error) {
@@ -304,4 +322,15 @@ func (e *Engine) PageSize(pageNum int) (float64, float64, error) {
 	return e.doc.PageSize(pageNum)
 }
 func (e *Engine) PageCount() (int, error) { return e.doc.PageCount() }
-func (e *Engine) Close() error            { e.doc.Close(); return nil }
+func (e *Engine) Close() error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.closed {
+		e.closed = true
+		if e.renderer != nil {
+			e.renderer.Close()
+		}
+		e.doc.Close()
+	}
+	return nil
+}
