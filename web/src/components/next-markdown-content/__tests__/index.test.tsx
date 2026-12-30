@@ -23,7 +23,7 @@ jest.mock('@/utils/file-util', () => ({
   downloadFileFromBlob: jest.fn(),
 }));
 
-jest.mock('@/utils/request', () => ({
+jest.mock('@/utils/next-request', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
@@ -244,18 +244,14 @@ describe('MarkdownContent citations', () => {
   });
 
   it('downloads artifacts marked as attachments instead of opening their blob', async () => {
-    const request = jest.requireMock('@/utils/request').default as jest.Mock;
+    const request = jest.requireMock('@/utils/next-request')
+      .default as jest.Mock;
     const { downloadFileFromBlob } = jest.requireMock('@/utils/file-util');
     request.mockResolvedValue({
       data: new Blob(['<script>window.pwned = true</script>'], {
         type: 'text/html',
       }),
-      response: {
-        headers: {
-          get: (name: string) =>
-            name === 'content-disposition' ? 'attachment' : null,
-        },
-      },
+      headers: { 'content-disposition': 'attachment' },
     });
     const open = jest.spyOn(window, 'open').mockImplementation(() => null);
 

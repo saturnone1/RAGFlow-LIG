@@ -3,30 +3,7 @@ import React from 'react';
 
 import HighLightMarkdown from '..';
 
-jest.mock('@/constants/markdown-remark-plugins', () => ({
-  MarkdownRemarkPlugins: [],
-}));
-
-// Coderabbit MAJOR #3486038797: the previous mock rendered react-markdown's
-// output as a plain <div> containing `children` as text, so the spec never
-// exercised rehypeRaw or the post-preprocessLaTeX sanitization path. With
-// that mock, `<b>safe</b>` was just text inside a div, and an entity-encoded
-// `<img onerror=...>` payload would never reach the DOM no matter what the
-// component did — masking the exact bypass DOMPurify is meant to catch.
-//
-// We mock react-markdown to render `children` as raw HTML (via
-// dangerouslySetInnerHTML). This mimics the real pipeline: if the component
-// fails to sanitize (e.g. sanitizes BEFORE preprocessLaTeX), the unsafe HTML
-// will reach this mock and be inserted into the DOM, failing the assertions.
-jest.mock('react-markdown', () => ({
-  __esModule: true,
-  default: ({ children }: any) => {
-    const ReactLib = jest.requireActual('react');
-    return ReactLib.createElement('div', {
-      dangerouslySetInnerHTML: { __html: children },
-    });
-  },
-}));
+// Exercise the actual Markdown -> raw HAST -> sanitizer -> KaTeX pipeline.
 
 jest.mock('react-syntax-highlighter', () => ({
   Prism: ({ children }: any) => {
@@ -39,9 +16,6 @@ jest.mock('react-syntax-highlighter/dist/esm/styles/prism', () => ({
   oneDark: {},
   oneLight: {},
 }));
-
-jest.mock('rehype-katex', () => jest.fn());
-jest.mock('rehype-raw', () => jest.fn());
 
 jest.mock('../../theme-provider', () => ({
   useIsDarkTheme: () => false,
@@ -57,15 +31,12 @@ describe('HighLightMarkdown', () => {
       ),
     );
 
-    // <b>safe</b> is allowed by DOMPurify default profile, so it should
-    // render as a real <b> element with text "safe".
+    // Safe HTML remains real HTML, rather than being escaped by a mock.
     expect(container.querySelector('b')?.textContent).toBe('safe');
 
-    // <script> is removed entirely by DOMPurify.
     expect(container.querySelector('script')).toBeNull();
 
-    // <img> is kept but its dangerous handler attribute must be stripped.
-    // (DOMPurify default profile removes on* event attributes.)
+    // Event handlers cannot survive sanitization.
     const imgs = container.querySelectorAll('img');
     imgs.forEach((img) => {
       expect(img.getAttribute('onerror')).toBeNull();
@@ -92,5 +63,18 @@ describe('HighLightMarkdown', () => {
     });
     // The literal word "safe" should still be visible.
     expect(container.textContent).toContain('safe');
+  });
+
+  it('removes unsafe links while preserving rendered math and safe links', () => {
+    const { container } = render(
+      <HighLightMarkdown>
+        {String.raw`[unsafe](javascript:alert%281%29) [safe](https://example.com) \(x < y\)`}
+      </HighLightMarkdown>,
+    );
+    expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
+    expect(
+      container.querySelector('a[href="https://example.com"]'),
+    ).not.toBeNull();
+    expect(container.querySelector('.katex')).not.toBeNull();
   });
 });

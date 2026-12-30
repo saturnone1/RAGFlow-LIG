@@ -25,7 +25,7 @@ import { IReferenceChunk, IReferenceObject } from '@/interfaces/database/chat';
 import { getExtension } from '@/utils/document-util';
 import { supportsSourceLocate } from '@/utils/source-locate';
 import { downloadFileFromBlob } from '@/utils/file-util';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 import DOMPurify from 'dompurify';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import Markdown, { defaultUrlTransform } from 'react-markdown';
@@ -109,9 +109,7 @@ function ArtifactLink({
       try {
         const response = await fetchArtifactResponse(href);
         const blob = response.data as Blob;
-        const contentDisposition = response.response.headers.get(
-          'content-disposition',
-        );
+        const contentDisposition = response.headers['content-disposition'];
         if (
           typeof contentDisposition === 'string' &&
           /^\s*attachment(?:;|$)/i.test(contentDisposition)
