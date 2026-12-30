@@ -70,7 +70,7 @@ export default function AgentTemplates() {
   }, [selectMenuItem, list]);
 
   const templateSearchFields = useMemo(
-    () => [(item: IFlowTemplate) => item.title[language]],
+    () => [(item: IFlowTemplate) => item.title[language] ?? item.title.en],
     [language],
   );
   const { filteredData, searchKeyword, handleSearchChange } =
