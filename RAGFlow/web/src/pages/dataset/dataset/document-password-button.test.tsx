@@ -17,9 +17,15 @@ jest.mock('@/hooks/use-document-password', () => ({
     save: mockSave,
   }),
 }));
-jest.mock('react-i18next', () => ({
-  useTranslation: () => ({ i18n: { resolvedLanguage: 'ko', language: 'ko' } }),
-}));
+jest.mock('react-i18next', () => {
+  const { knowledgeDetails } =
+    jest.requireActual('@/locales/ko').default.translation;
+  return {
+    useTranslation: () => ({
+      t: (key: string) => knowledgeDetails.documentPassword[key],
+    }),
+  };
+});
 
 import {
   DocumentPasswordButton,

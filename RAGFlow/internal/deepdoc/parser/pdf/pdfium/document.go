@@ -103,10 +103,10 @@ func (s *Source) Extract(ctx context.Context, pages []int) (data []byte, err err
 		if err = ctx.Err(); err != nil {
 			return
 		}
-		var buffer C.lig_pdf_buffer
+		var buffer C.ragflow_pdf_buffer
 		defer func() { C.free(unsafe.Pointer(buffer.data)) }()
 		// FPDF_NO_INCREMENTAL in the pinned PDFium 7809 fpdf_save.h.
-		if C.lig_pdf_save(output, &buffer, 1<<1) == 0 || buffer.size == 0 || uint64(buffer.size) > uint64(^uint(0)>>1) {
+		if C.ragflow_pdf_save(output, &buffer, 1<<1) == 0 || buffer.size == 0 || uint64(buffer.size) > uint64(^uint(0)>>1) {
 			err = errors.New("PDF page extraction could not serialize the document")
 			return
 		}

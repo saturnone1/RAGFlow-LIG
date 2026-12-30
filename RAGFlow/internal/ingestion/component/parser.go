@@ -484,7 +484,7 @@ func (c *ParserComponent) Invoke(ctx context.Context, db *gorm.DB, inputs map[st
 		return nil, err
 	}
 	requestedType := fileTypeFromInputs(inputs)
-	fileParser, fileTypeExt, selectionErr :=selectParserForRequest(requestedType, binary, setups)
+	fileParser, fileTypeExt, selectionErr := selectParserForRequest(requestedType, binary, setups)
 	if fileTypeExt == utility.FileTypePDF {
 		// Identity belongs to the original upload. Native decryption may rewrite
 		// PDF metadata on each retry, without changing the selected source pages.
