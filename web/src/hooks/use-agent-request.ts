@@ -1173,6 +1173,14 @@ export const useFetchBuiltinPipelines = (requestedAccessUserId?: string) => {
     isError,
   } = useQuery<IBuiltinPipelineListResponse>({
     queryKey: BuiltinPipelineKeys.list('builtin', accessUserId),
+    select: (result) => i18n.language !== 'ko' ? result : ({
+      ...result,
+      canvas: result.canvas.map((item) => ({
+        ...item,
+        title: i18n.t(`builtin.pipeline.${item.id}.name`, { defaultValue: item.title }),
+        description: i18n.t(`builtin.pipeline.${item.id}.description`, { defaultValue: item.description ?? '' }),
+      })),
+    }),
     enabled: accessUserId !== null && accessUserId !== '',
     initialData: { canvas: [], total: 0 },
     gcTime: 0,

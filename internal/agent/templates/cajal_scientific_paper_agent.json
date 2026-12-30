@@ -1,11 +1,13 @@
 {
     "id": "41",
     "title": {
+        "ko": "과학 논문 작성 도우미",
         "en": "CAJAL scientific paper agent",
         "de": "CAJAL-Agent für wissenschaftliche Arbeiten",
         "zh": "CAJAL 科学论文助手"
     },
     "description": {
+        "ko": "로컬 자료를 바탕으로 CAJAL 과학 논문 초안을 작성합니다.",
         "en": "A local-first scientific paper generation agent for RAGFlow. It is preconfigured for Agnuxo/CAJAL-4B-P2PCLAW through Ollama, retrieves knowledge-base evidence, and drafts citation-grounded LaTeX-ready academic sections.",
         "de": "Ein lokal ausgerichteter Agent zur Erstellung wissenschaftlicher Arbeiten in RAGFlow. Er ist für Agnuxo/CAJAL-4B-P2PCLAW über Ollama vorkonfiguriert, ruft Evidenz aus der Wissensdatenbank ab und erstellt zitationsgestützte, LaTeX-fähige akademische Abschnitte.",
         "zh": "面向 RAGFlow 的本地优先科学论文生成助手。该模板预配置 Agnuxo/CAJAL-4B-P2PCLAW（Ollama），可检索知识库证据，并生成带引用依据、适合 LaTeX 的学术章节。"

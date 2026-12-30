@@ -1,11 +1,13 @@
 {
     "id": 43,
     "title": {
+        "ko": "발표 자료",
         "en": "Presentation",
         "de": "Präsentation",
         "zh": "演示文稿"
     },
     "description": {
+        "ko": "발표 자료를 슬라이드 단위로 나눕니다.",
         "en": "This template segments parsed slide content. Best for presentation files such as PowerPoint slides, keynote files, and lecture materials organized slide by slide.",
         "de": "Diese Vorlage segmentiert den Inhalt von Präsentationsfolien. Sie eignet sich für Präsentationsdateien wie PowerPoint-Folien, Keynote-Dateien und folienweise organisiertes Vorlesungsmaterial.",
         "zh": "此模板将解析后的幻灯片内容进行切片，适用于演示文稿文件，如PowerPoint幻灯片、Keynote文件以及按幻灯片组织的讲座材料。"

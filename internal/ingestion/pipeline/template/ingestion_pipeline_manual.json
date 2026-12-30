@@ -1,11 +1,13 @@
 {
     "id": 35,
     "title": {
+        "ko": "사용 설명서",
         "en": "Manual",
         "de": "Handbuch",
         "zh": "手册"
     },
     "description": {
+        "ko": "설명서의 구조에 따라 내용을 나눕니다.",
         "en": "This template segments parsed files by manual structure. Best for technical documents with clearly defined sections and operational guidance, such as product manuals, user guides, and installation instructions.",
         "de": "Diese Vorlage segmentiert die geparste Datei anhand der Struktur eines Handbuchs. Sie eignet sich für Dokumente mit klar definierten Abschnitten und Handlungsanweisungen, wie Produkthandbücher, Benutzerhandbücher, Installationsanleitungen und technische Dokumentationen.",
         "zh": "此模板将解析后的文件按手册结构进行切片，适用于具有清晰章节层级和操作说明的文档类型，如产品手册、用户指南、安装说明和技术文档。"

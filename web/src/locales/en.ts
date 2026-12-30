@@ -155,6 +155,18 @@ export default {
       "whatsappQrCode": "WhatsApp QR Code",
       "refresh": "Refresh",
       "qrIsNotReadyYet": "QR is not ready yet.",
+      "authorized": "Authorized",
+      "configured": "Configured",
+      "enterBoxClientId": "Enter Box Client ID",
+      "enterBoxClientSecret": "Enter Box Client Secret",
+      "browserAuthorization": "Browser authorization",
+      "refreshStatus": "Refresh status",
+      "submitAuthorize": "Submit & Authorize",
+      "verified": "Verified",
+      "needsAuthorization": "Needs authorization",
+      "uploadedPending": "Uploaded (pending)",
+      "authorizeInBrowser": "Authorize in browser",
+      "authorizeWithGoogle": "Authorize with Google",
       "all": "All",
       "configuredLabel": "configured",
       "allowedValues": "Allowed Values",
@@ -164,6 +176,119 @@ export default {
       "security": "Security",
       "response": "Response",
       "view": "View"
+    },
+    "builtin": {
+      "pipeline": {
+        "qa": {
+          "name": "Q&A",
+          "description": "This template segments parsed files by Q&A pairs. Best for documents structured as questions and answers, such as FAQ pages, interview transcripts, and knowledge bases organized in a question-answer format."
+        },
+        "audio": {
+          "name": "Audio",
+          "description": "This template transcribes audio files into text using a speech-to-text model. Supports .wav, .mp3, .aac, .flac, .ogg and other common audio formats."
+        },
+        "presentation": {
+          "name": "Presentation",
+          "description": "This template segments parsed slide content. Best for presentation files such as PowerPoint slides, keynote files, and lecture materials organized slide by slide."
+        },
+        "laws": {
+          "name": "Laws",
+          "description": "This template segments parsed files by legal provision hierarchy. Best for documents with clearly defined articles, such as laws, regulations, judicial interpretations, and compliance policies."
+        },
+        "enriched": {
+          "name": "Enriched",
+          "description": "This template demonstrates how to use an LLM to generate summaries, keywords, Q&A, and metadata for each chunk to support diverse retrieval needs."
+        },
+        "summary": {
+          "name": "Summary",
+          "description": "This template uses an LLM to generate chunk summaries for building text and vector indexes. During retrieval, summaries enhance matching, and the original chunks are returned as results."
+        },
+        "outline": {
+          "name": "Outline",
+          "description": "This template slices the parsed file based on its title structure. It is ideal for documents with well-defined headings, such as product manuals, legal contracts, research reports, and academic papers."
+        },
+        "picture": {
+          "name": "Picture",
+          "description": "This template extracts text from images via OCR and describes video content using vision models. Supports .jpg, .png, .gif image formats and .mp4, .avi, .mkv video formats."
+        },
+        "paper": {
+          "name": "Paper",
+          "description": "This template segments parsed files by paper structure. Best for documents with clearly defined sections, such as scholarly works, conference articles, and research studies."
+        },
+        "book": {
+          "name": "Book",
+          "description": "This template segments parsed files by book structure. Best for books, long-form manuscripts, literary works, and other documents with defined chapters and sections."
+        },
+        "general": {
+          "name": "General",
+          "description": "This general-purpose template segments parsed files by token count. Ideal for unstructured documents that lack a fixed layout."
+        },
+        "one": {
+          "name": "One",
+          "description": "This template treats the entire parsed file as one segment. Best for short documents or highly coherent text where maintaining full context is critical."
+        },
+        "email": {
+          "name": "Email",
+          "description": "This template parses email files, extracting headers, body content, and attachments. Best for .eml and .msg files."
+        },
+        "manual": {
+          "name": "Manual",
+          "description": "This template segments parsed files by manual structure. Best for technical documents with clearly defined sections and operational guidance, such as product manuals, user guides, and installation instructions."
+        },
+        "table": {
+          "name": "Table",
+          "description": "This template extracts and segments tables from parsed documents. Best for spreadsheet files, financial reports, statistical documents, and any content organized in tabular format."
+        }
+      },
+      "compilation": {
+        "knowledge_graph": {
+          "name": "Knowledge graph",
+          "description": "Connect entities and relationships extracted from documents."
+        },
+        "mind_map": {
+          "name": "Mind map - Radial concept hierarchy",
+          "description": "Organize concepts around a central topic."
+        },
+        "page_index": {
+          "name": "PageIndex — Hierarchical table of contents",
+          "description": "Index document sections and page locations hierarchically."
+        },
+        "tree": {
+          "name": "Tree — RAPTOR-based document tree",
+          "description": "Group and summarize document sections using RAPTOR."
+        },
+        "wiki": {
+          "name": "Wiki — Graph-based wiki",
+          "description": "Connect related documents and concepts in a wiki."
+        },
+        "timeline": {
+          "name": "List (Timeline) — Chronological events / Graph",
+          "description": "Arrange events in chronological order."
+        },
+        "session_essence": {
+          "name": "Session Essence — Cross-source entity synopses from conversations",
+          "description": "Extract key points from a conversation."
+        },
+        "session_graph": {
+          "name": "Session Graph — Knowledge graph from conversations",
+          "description": "Connect entities and relationships in conversations."
+        }
+      }
+    },
+    "interfaceText": {
+      "authorizationToken": "Authorization Token",
+      "googleVerification": "Complete Google verification",
+      "gmailVerification": "Complete Gmail verification",
+      "redirect": "Redirect URI",
+      "box": "Configure Box OAuth credentials",
+      "clientId": "Client ID",
+      "secret": "Client Secret",
+      "host": "Host",
+      "invalidEmail": "Enter a valid email address.",
+      "credentials": "Invalid email or password.",
+      "currentPassword": "Incorrect current password.",
+      "disabled": "Registration is disabled.",
+      "duplicate": "Email already registered."
     },
     common: {
       confirm: 'Confirm',
@@ -1396,8 +1521,6 @@ This auto-tagging feature enhances retrieval by adding another layer of domain-s
       knowledgeBases: 'Datasets',
       knowledgeBasesPlaceholder: 'Select value',
       knowledgeBasesMessage: 'Please select',
-      datasetUnavailable:
-        'The selected dataset is unavailable (deleted or has no chunks), please re-select',
       knowledgeBasesTip:
         'Select the datasets to associate with this chat assistant. An empty dataset will not appear in the dropdown list.',
       system: 'System prompt',

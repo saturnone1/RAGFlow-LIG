@@ -1,10 +1,12 @@
 {
     "id": 13,
     "title": {
+        "ko": "사진 속 글자 번역",
         "en": "Photo text translator",
         "de": "Bild-Dolmetscher",
         "zh": "图片文字快译"},
     "description": {
+        "ko": "사진에서 글자를 인식해 원하는 언어로 번역합니다.",
         "en": "Photo text translator lets you snap any photo containing text—menus, signs, or documents—and instantly recognize and translate it into your language of choice using advanced AI-powered translation technology.",
         "de": "Bild-Dolmetscher ermöglicht es Ihnen, jedes Foto mit Text – Menüs, Schilder oder Dokumente – zu fotografieren und es sofort in Ihre gewünschte Sprache zu erkennen und zu übersetzen, unter Verwendung fortschrittlicher KI-gestützter Übersetzungstechnologie.",
         "zh": "图片文字快译允许您拍摄任何包含文本的照片——菜单、标志或文档——立即识别并转换成您选择的语言。"},

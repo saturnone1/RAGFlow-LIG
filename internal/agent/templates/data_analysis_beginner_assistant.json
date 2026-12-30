@@ -1,11 +1,13 @@
 {
   "id": 37,
   "title": {
+    "ko": "데이터 분석 입문 도우미",
     "en": "Beginner's data analytics assistant",
     "de": "Datenanalyse-Assistent für Einsteiger",
     "zh": "数据分析入门助手"
   },
   "description": {
+    "ko": "데이터를 탐색하고 분석하는 과정을 단계별로 안내합니다.",
     "en": "A beginner-friendly data analysis assistant that guides you through exploring datasets step-by-step, automatically generating code and visualizations while explaining the logic behind each insight. ",
     "de": "Ein anfängerfreundlicher Datenanalyse-Assistent, der Sie Schritt für Schritt durch die Erkundung von Datensätzen führt, automatisch Code und Visualisierungen erstellt und die Logik hinter jedem Einblick erklärt.",
     "zh": "一个面向初学者的数据分析助手，指导您逐步探索数据集，自动生成代码和可视化，同时解释每个洞察背后的逻辑。"

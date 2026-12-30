@@ -1,11 +1,13 @@
 {
     "id": 44,
     "title": {
+        "ko": "이메일",
         "en": "Email",
         "de": "E-Mail",
         "zh": "邮件"
     },
     "description": {
+        "ko": "이메일의 본문과 주요 정보를 추출합니다.",
         "en": "This template parses email files, extracting headers, body content, and attachments. Best for .eml and .msg files.",
         "de": "Diese Vorlage analysiert E-Mail-Dateien und extrahiert Kopfzeilen, Nachrichtentext und Anhänge. Geeignet für .eml- und .msg-Dateien.",
         "zh": "此模板解析电子邮件文件，提取标题、正文内容和附件。适用于 .eml 和 .msg 文件。"

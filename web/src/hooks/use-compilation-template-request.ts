@@ -147,6 +147,11 @@ export const useFetchBuiltinCompilationTemplates = () => {
   const { data, isFetching: loading } = useQuery<ICompilationTemplateBuiltin[]>(
     {
       queryKey: CompilationTemplateKeys.builtins(),
+      select: (items) => i18n.language !== 'ko' ? items : items.map((item) => ({
+        ...item,
+        display_name: i18n.t(`builtin.compilation.${item.kind}.name`, { defaultValue: item.display_name }),
+        description: i18n.t(`builtin.compilation.${item.kind}.description`, { defaultValue: item.description ?? '' }),
+      })),
       initialData: [],
       gcTime: 0,
       queryFn: async () => {

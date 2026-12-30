@@ -1,11 +1,13 @@
 {
     "id": 36,
     "title": {
+        "ko": "문서 전체",
         "en": "One",
         "de": "Ganzes Dokument",
         "zh": "全文"
     },
     "description": {
+        "ko": "파일 전체를 하나의 청크로 처리합니다.",
         "en": "This template treats the entire parsed file as one segment. Best for short documents or highly coherent text where maintaining full context is critical.",
         "de": "Diese Vorlage behandelt die gesamte geparste Datei als ein einzelnes Segment, ohne sie weiter aufzuteilen. Sie eignet sich für kurze Dokumente, stark zusammenhängende Texte oder Fälle, in denen der vollständige Kontext erhalten bleiben soll.",
         "zh": "此模板将解析后的文件作为一个完整片段处理，不再进一步切分，适用于篇幅较短、内容连贯性较强，或需要保留全文上下文的文档。"

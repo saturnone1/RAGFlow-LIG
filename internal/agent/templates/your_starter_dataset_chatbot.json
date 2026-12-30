@@ -1,11 +1,13 @@
 {
     "id": 9,
     "title": {
+        "ko": "데이터셋 챗봇 시작하기",
         "en": "Your starter dataset chatbot",
         "de": "Dein Starter-Datensatz-Chatbot",
         "zh": "入门级知识库聊天助手"
     },
     "description": {
+        "ko": "데이터셋에서 관련 문서를 찾아 질문에 답합니다.",
         "en": "This is a document question-and-answer system based on a knowledge base. When a user asks a question, it retrieves relevant document content to provide accurate answers.",
         "de": "Dies ist ein dokumentenbasiertes Frage-und-Antwort-System auf Basis einer Wissensdatenbank. Wenn ein Benutzer eine Frage stellt, werden relevante Dokumenteninhalte abgerufen, um genaue Antworten zu liefern.",
         "zh": "基于知识库的入门级知识库聊天助手，当用户提出问题时，会检索相关本地文档并提供准确回答。"
