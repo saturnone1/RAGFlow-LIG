@@ -5,8 +5,11 @@ const config: Config = {
   transform: {
     // Local wrapper around esbuild-jest that also defines import.meta.env;
     // see jest-esbuild-transformer.cjs
-    '^.+\\.(ts|tsx|js|jsx)$': '<rootDir>/jest-esbuild-transformer.cjs',
+    '^.+\\.(ts|tsx|js|jsx|mjs)$': '<rootDir>/jest-esbuild-transformer.cjs',
   },
+  transformIgnorePatterns: [
+    '/node_modules/(?!(?:react-markdown|remark-[^/]+|rehype-[^/]+|hast[^/]*|mdast-[^/]+|unist-[^/]+|micromark[^/]*|unified|vfile[^/]*|bail|trough|devlop|is-plain-obj|property-information|space-separated-tokens|comma-separated-tokens|zwitch|ccount|character-[^/]+|decode-named-character-reference|trim-lines|longest-streak|parse5|entities|html-[^/]+|web-namespaces|markdown-[^/]+|inline-style-parser|estree-[^/]+|escape-string-regexp)/)',
+  ],
   moduleNameMapper: {
     // Asset/style stubs must precede the `@/` alias — the alias rewrites
     // `@/assets/x.png` to a real path and only the first matching mapper runs.

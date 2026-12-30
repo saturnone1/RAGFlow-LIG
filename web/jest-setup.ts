@@ -1,6 +1,18 @@
 import '@testing-library/jest-dom';
 import React from 'react';
 
+// Keep DOM Blob/FileReader interoperability while filling jsdom's missing API.
+if (typeof Blob.prototype.arrayBuffer !== 'function') {
+  Blob.prototype.arrayBuffer = function () {
+    return new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(this);
+    });
+  };
+}
+
 // esbuild-jest compiles JSX with the classic runtime (React.createElement),
 // while source files rely on the automatic runtime and never import React.
 // Expose React globally so rendering components in tests works.
