@@ -17,17 +17,10 @@
 package models
 
 import (
-	"bytes"
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
 
 	"ragflow/internal/common"
-
-	"go.uber.org/zap"
 )
 
 type PaddleOCRLocalModel struct {
@@ -85,99 +78,7 @@ func (p *PaddleOCRLocalModel) AudioSpeechWithSender(ctx context.Context, modelNa
 }
 
 func (p *PaddleOCRLocalModel) OCRFile(ctx context.Context, modelName *string, content []byte, fileURL *string, apiConfig *APIConfig, ocrConfig *OCRConfig, modelUsage *common.ModelUsage) (*OCRFileResponse, error) {
-	if len(content) == 0 {
-		return nil, fmt.Errorf("local PaddleOCR requires file content, but content is empty")
-	}
-
-	apiConfig = paddleOCRResolvedAPIConfig(apiConfig)
-
-	url, err := p.baseModel.EndpointURL(apiConfig, p.baseModel.URLSuffix.OCR)
-	if err != nil {
-		return nil, err
-	}
-
-	base64Str := base64.StdEncoding.EncodeToString(content)
-	fileType := paddleOCRDetectFileType(content, fileURL)
-
-	reqData := map[string]interface{}{
-		"file":                      base64Str,
-		"fileType":                  fileType,
-		"useDocOrientationClassify": false,
-		"useDocUnwarping":           false,
-	}
-
-	jsonData, err := json.Marshal(reqData)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal local PaddleOCR request: %w", err)
-	}
-
-	ctx, cancel := context.WithTimeout(ctx, paddleOCRCallTimeout(ocrConfig))
-	defer cancel()
-
-	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewBuffer(jsonData))
-	if err != nil {
-		return nil, fmt.Errorf("failed to create request: %w", err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	if auth := BearerAuth(apiConfig); auth != "" {
-		req.Header.Set("Authorization", auth)
-	}
-
-	model := ""
-	if modelName != nil {
-		model = *modelName
-	}
-	common.Info("paddleocr local submit: sending",
-		zap.String("driver", p.Name()),
-		zap.String("url", url),
-		zap.String("model", model),
-		zap.Int("content_bytes", len(content)))
-
-	// The service answers only when OCR is done, so a configured timeout must
-	// not be cut short by the shared client's response-header timeout.
-	client := p.baseModel.httpClient
-	if ocrConfig != nil && ocrConfig.Timeout > 0 {
-		client = common.GetSchemeSafeLongCallHTTPClient()
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		common.Error("paddleocr local submit: request failed",
-			err,
-			zap.String("driver", p.Name()),
-			zap.String("url", url))
-		return nil, fmt.Errorf("failed to send request to local PaddleOCR: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		errBody := readErrorBody(resp.Body)
-		common.Error("paddleocr local submit: non-200",
-			fmt.Errorf("status %d", resp.StatusCode),
-			zap.String("driver", p.Name()),
-			zap.String("url", url),
-			zap.Int("status", resp.StatusCode),
-			zap.String("body", errBody))
-		return nil, fmt.Errorf("local PaddleOCR failed with status %d: %s", resp.StatusCode, errBody)
-	}
-
-	respBody, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read response body: %w", err)
-	}
-
-	response, err := parsePaddleOCRResultBody(respBody)
-	if err != nil {
-		common.Error("paddleocr local result: parse failed", err,
-			zap.String("driver", p.Name()), zap.String("url", url),
-			zap.Int("body_bytes", len(respBody)))
-		return nil, fmt.Errorf("local PaddleOCR result: %w", err)
-	}
-	if len(response.Warnings) > 0 {
-		common.Warn("paddleocr local result: partial failure", zap.String("driver", p.Name()), zap.Strings("warnings", response.Warnings))
-	}
-	common.Info("paddleocr local submit: ok", zap.String("driver", p.Name()), zap.String("url", url), zap.Int("status", resp.StatusCode))
-	return response, nil
+	return p.callHTTP(ctx, modelName, content, apiConfig, ocrConfig)
 }
 
 func (p *PaddleOCRLocalModel) ParseFile(ctx context.Context, modelName *string, content []byte, url *string, apiConfig *APIConfig, parseFileConfig *ParseFileConfig, modelUsage *common.ModelUsage) (*ParseFileResponse, error) {

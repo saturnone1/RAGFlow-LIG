@@ -49,36 +49,26 @@ func paddleOCRDetectFileType(content []byte, fileURL *string) int {
 	return 1
 }
 
-// paddleOCRConfigFromAPIKey parses the tenant PaddleOCR api_key payload:
-// the api_key can be a JSON object carrying the server endpoint and access token,
-// either with lower-case keys or upper-case env-style keys, optionally nested
-// under an "api_key" key. A non-JSON api_key (such as the PaddleOCR.local plain
-// bearer token) yields zero values and the caller falls back to plain-text semantics.
-// base_url prefers paddleocr_base_url over paddleocr_api_url.
-func paddleOCRConfigFromAPIKey(apiKey string) (baseURL, accessToken string) {
+// paddleOCRConfigFromAPIKey reads endpoint, token and algorithm from stored
+// provider settings. Both OCR protocols share the same settings decoder.
+func paddleOCRConfigFromAPIKey(apiKey string) (baseURL, accessToken, algorithm string) {
 	if strings.TrimSpace(apiKey) == "" {
-		return "", ""
+		return "", "", ""
 	}
-	var raw map[string]interface{}
-	if err := json.Unmarshal([]byte(apiKey), &raw); err != nil {
-		return "", ""
-	}
-	if nested, ok := raw["api_key"].(map[string]interface{}); ok {
-		raw = nested
+	raw, err := paddleOCRConfigValues(apiKey)
+	if err != nil {
+		return "", "", ""
 	}
 	get := func(key string) string {
-		for _, k := range []string{key, strings.ToUpper(key)} {
-			if value, _ := raw[k].(string); strings.TrimSpace(value) != "" {
-				return strings.TrimSpace(value)
-			}
-		}
-		return ""
+		var value string
+		_ = json.Unmarshal(raw[key], &value)
+		return strings.TrimSpace(value)
 	}
 	baseURL = get("paddleocr_base_url")
 	if baseURL == "" {
 		baseURL = get("paddleocr_api_url")
 	}
-	return baseURL, get("paddleocr_access_token")
+	return baseURL, get("paddleocr_access_token"), get("paddleocr_algorithm")
 }
 
 // paddleOCRResolvedAPIConfig resolves the wire config for the PaddleOCR
@@ -99,9 +89,15 @@ func paddleOCRResolvedAPIConfig(apiConfig *APIConfig) *APIConfig {
 	if apiConfig.BaseURL != nil {
 		baseURL = strings.TrimSpace(*apiConfig.BaseURL)
 	}
-	keyBaseURL, keyAccessToken := paddleOCRConfigFromAPIKey(apiKey)
+	keyBaseURL, keyAccessToken, _ := paddleOCRConfigFromAPIKey(apiKey)
 	if keyAccessToken != "" {
 		apiKey = keyAccessToken
+	} else if values, err := paddleOCRConfigValues(apiKey); err == nil {
+		apiKey = ""
+		_ = json.Unmarshal(values["api_key"], &apiKey)
+	}
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(apiKey)), "bearer ") {
+		apiKey = strings.TrimSpace(strings.TrimSpace(apiKey)[7:])
 	}
 	if baseURL == "" {
 		baseURL = keyBaseURL
@@ -113,4 +109,26 @@ func paddleOCRResolvedAPIConfig(apiConfig *APIConfig) *APIConfig {
 		baseURL = strings.TrimSpace(common.GetEnv(common.EnvPaddleOCRAPIURL))
 	}
 	return &APIConfig{ApiKey: &apiKey, Region: apiConfig.Region, BaseURL: &baseURL}
+}
+
+// paddleOCRAlgorithm resolves the OCR algorithm the drivers advertise: an
+// explicit OCRConfig override (parser setup) wins, then the api_key payload,
+// then the PADDLEOCR_ALGORITHM env var, then the PaddleOCR-VL default.
+func paddleOCRAlgorithm(ocrConfig *OCRConfig, apiConfig *APIConfig) string {
+	if ocrConfig != nil {
+		if algorithm := strings.TrimSpace(ocrConfig.Algorithm); algorithm != "" {
+			return algorithm
+		}
+	}
+	apiKey := ""
+	if apiConfig != nil && apiConfig.ApiKey != nil {
+		apiKey = *apiConfig.ApiKey
+	}
+	if _, _, algorithm := paddleOCRConfigFromAPIKey(apiKey); strings.TrimSpace(algorithm) != "" {
+		return strings.TrimSpace(algorithm)
+	}
+	if algorithm := strings.TrimSpace(common.GetEnv(common.EnvPaddleOCRAlgorithm)); algorithm != "" {
+		return algorithm
+	}
+	return "PaddleOCR-VL"
 }

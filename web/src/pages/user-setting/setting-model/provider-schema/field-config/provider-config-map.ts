@@ -40,6 +40,29 @@ const buildMineruApiKey = (values: Record<string, any>) => {
 export const SCALEWAY_BASE_URL_TEMPLATE =
   'https://api.scaleway.ai/<project_id>/v1';
 
+const BuildPaddleHttpConfig = (values: Record<string, any>) => ({
+  paddleocr_endpoint_mode: values.paddleocr_endpoint_mode ?? 'endpoint',
+  paddleocr_input_mode: values.paddleocr_input_mode ?? 'images',
+  paddleocr_request_format: values.paddleocr_request_format ?? 'json',
+  paddleocr_render_dpi: values.paddleocr_render_dpi ?? 144,
+  paddleocr_algorithm: values.paddleocr_algorithm ?? 'PaddleOCR-VL',
+  paddleocr_request_template: values.paddleocr_request_template ?? '',
+  paddleocr_response_pointer: values.paddleocr_response_pointer ?? '',
+  paddleocr_response_format: values.paddleocr_response_format ?? 'paddle',
+  paddleocr_file_field: values.paddleocr_file_field || 'file',
+  ...(values.paddleocr_access_token
+    ? { paddleocr_access_token: values.paddleocr_access_token }
+    : {}),
+});
+
+const BuildPaddleHttpModels = (values: Record<string, any>) => [
+  {
+    model_name: values.paddleocr_algorithm ?? 'PaddleOCR-VL',
+    model_type: ['ocr'],
+    max_tokens: 16384,
+  },
+];
+
 /**
  * Factory configuration mapping table
  * key: LLMFactory value
@@ -563,7 +586,7 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
   // ============ PaddleOCR ============
   [LLMFactory.PaddleOCR]: {
     llmFactory: LLMFactory.PaddleOCR,
-    title: 'PaddleOCR',
+    title: 'PaddleOCR · AI Studio Jobs',
     fields: [
       {
         name: 'instance_name',
@@ -631,7 +654,7 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
   // ============ PaddleOCR.local ============
   [LLMFactory.PaddleOCRLocal]: {
     llmFactory: LLMFactory.PaddleOCRLocal,
-    title: 'PaddleOCR.local',
+    title: 'PaddleOCR · HTTP (PaddleOCR / VL)',
     fields: [
       {
         name: 'instance_name',
@@ -653,30 +676,138 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
       },
       {
         name: 'paddleocr_api_url',
-        label: 'paddleocrApiUrl',
+        label: 'paddleocrHttpEndpoint',
+        tooltip: 'paddleocrHttpEndpointTip',
         type: 'inputSelect',
         required: true,
         placeholder: 'paddleocrApiUrlPlaceholder',
         autoComplete: 'new-password',
         validation: { message: 'paddleocrApiUrlMessage' },
       },
+      {
+        name: 'paddleocr_endpoint_mode',
+        label: 'paddleocrHttpUrlMode',
+        type: FormFieldType.Select,
+        required: true,
+        defaultValue: 'endpoint',
+        options: [
+          { label: 'Exact POST URL', value: 'endpoint' },
+          { label: 'Base URL + /layout-parsing', value: 'base' },
+        ],
+      },
+      {
+        name: 'paddleocr_algorithm',
+        label: 'paddleocrAlgorithm',
+        type: FormFieldType.Select,
+        required: true,
+        defaultValue: 'PaddleOCR-VL',
+        options: [
+          { label: 'PaddleOCR (CPU)', value: 'PaddleOCR' },
+          { label: 'PaddleOCR-VL', value: 'PaddleOCR-VL' },
+          { label: 'PP-StructureV3', value: 'PP-StructureV3' },
+        ],
+      },
+      {
+        name: 'paddleocr_input_mode',
+        label: 'paddleocrHttpInputMode',
+        tooltip: 'paddleocrHttpInputModeTip',
+        type: FormFieldType.Select,
+        required: true,
+        defaultValue: 'images',
+        options: [
+          { label: 'Page PNG images', value: 'images' },
+          { label: 'PDF', value: 'pdf' },
+        ],
+      },
+      {
+        name: 'paddleocr_request_format',
+        label: 'paddleocrHttpRequestFormat',
+        type: FormFieldType.Select,
+        required: true,
+        defaultValue: 'json',
+        options: [
+          { label: 'JSON (Base64)', value: 'json' },
+          { label: 'Multipart (file)', value: 'multipart' },
+        ],
+      },
+      {
+        name: 'paddleocr_render_dpi',
+        label: 'paddleocrHttpDpi',
+        type: FormFieldType.Number,
+        required: true,
+        defaultValue: 144,
+        validation: { min: 1 },
+      },
+      {
+        name: 'paddleocr_request_template',
+        label: 'paddleocrHttpTemplate',
+        tooltip: 'paddleocrHttpTemplateTip',
+        type: FormFieldType.Textarea,
+        required: false,
+        defaultValue: '',
+      },
+      {
+        name: 'paddleocr_file_field',
+        label: 'paddleocrHttpFileField',
+        tooltip: 'paddleocrHttpFileFieldTip',
+        type: FormFieldType.Text,
+        required: false,
+        defaultValue: 'file',
+      },
+      {
+        name: 'paddleocr_response_pointer',
+        label: 'paddleocrHttpResponsePointer',
+        tooltip: 'paddleocrHttpResponsePointerTip',
+        type: FormFieldType.Text,
+        required: false,
+        defaultValue: '',
+      },
+      {
+        name: 'paddleocr_response_format',
+        label: 'paddleocrHttpResponseFormat',
+        tooltip: 'paddleocrHttpResponseFormatTip',
+        type: FormFieldType.Select,
+        required: true,
+        defaultValue: 'paddle',
+        options: [
+          { label: 'Paddle JSON (result wrapper)', value: 'paddle' },
+          { label: 'Paddle result object', value: 'paddle_result' },
+          { label: 'Text / Markdown', value: 'text' },
+        ],
+      },
     ],
     verifyTransform: (values) => ({
-      apiKey: values.paddleocr_access_token ?? '',
+      apiKey: BuildPaddleHttpConfig(values),
       baseUrl: values.paddleocr_api_url,
-      modelInfo: [],
+      modelInfo: BuildPaddleHttpModels(values),
     }),
     submitTransform: (values) => ({
       instance_name: values.instance_name,
       llm_factory: LLMFactory.PaddleOCRLocal,
-      api_key: values.paddleocr_access_token ?? '',
+      api_key: BuildPaddleHttpConfig(values),
       base_url: values.paddleocr_api_url,
-      model_info: [],
+      model_info: BuildPaddleHttpModels(values),
     }),
-    echoTransform: (instance) => ({
-      paddleocr_api_url: instance.base_url ?? '',
-      paddleocr_access_token: '',
-    }),
+    echoTransform: (instance) => {
+      const cfg = parseApiKeyAsObject(instance.api_key_config) ?? {};
+      return {
+        paddleocr_api_url: instance.base_url ?? '',
+        paddleocr_access_token: '',
+        paddleocr_endpoint_mode: cfg.paddleocr_endpoint_mode ?? 'base',
+        paddleocr_input_mode: cfg.paddleocr_input_mode ?? 'pdf',
+        paddleocr_request_format: cfg.paddleocr_request_format ?? 'json',
+        paddleocr_render_dpi: cfg.paddleocr_render_dpi ?? 144,
+        paddleocr_algorithm: cfg.paddleocr_algorithm ?? 'PaddleOCR-VL',
+        paddleocr_request_template:
+          typeof cfg.paddleocr_request_template === 'object' &&
+          cfg.paddleocr_request_template !== null
+            ? JSON.stringify(cfg.paddleocr_request_template, null, 2)
+            : (cfg.paddleocr_request_template ?? ''),
+        paddleocr_response_pointer: cfg.paddleocr_response_pointer ?? '',
+        paddleocr_response_format: cfg.paddleocr_response_format ?? 'paddle',
+        paddleocr_file_field: cfg.paddleocr_file_field ?? 'file',
+      };
+    },
   },
 
   // ============ MinerU ============

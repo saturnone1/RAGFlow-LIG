@@ -97,26 +97,17 @@ type paddlePollResponse struct {
 	Data struct {
 		State         string `json:"state"`
 		ResultJSONURL string `json:"resultJsonUrl"`
-		ErrorMsg      string `json:"errorMsg"`
 		ResultUrl     struct {
 			JsonUrl string `json:"jsonUrl"`
 		} `json:"resultUrl"`
 	} `json:"data"`
 }
 
-// maxErrorBodyBytes caps how much of a failed HTTP response body is read and
-// logged so an oversized or erroneous payload cannot consume unbounded memory
-// or produce unbounded log lines / error strings.
-const maxErrorBodyBytes = 64 * 1024
-
-// readErrorBody drains at most maxErrorBodyBytes of an error response body for
-// logging. It must be called before the body is otherwise consumed.
-func readErrorBody(body io.Reader) string {
-	data, _ := io.ReadAll(io.LimitReader(body, maxErrorBodyBytes))
-	return string(data)
-}
-
 func (p *PaddleOCRModel) OCRFile(ctx context.Context, modelName *string, content []byte, fileURL *string, apiConfig *APIConfig, ocrConfig *OCRConfig, modelUsage *common.ModelUsage) (*OCRFileResponse, error) {
+	ctx = common.WithProviderMetadataOnly(ctx)
+	if modelName == nil || strings.TrimSpace(*modelName) == "" {
+		return nil, fmt.Errorf("PaddleOCR job model name is required")
+	}
 	if err := p.baseModel.APIConfigCheck(apiConfig); err != nil {
 		return nil, err
 	}
@@ -151,6 +142,8 @@ func (p *PaddleOCRModel) OCRFile(ctx context.Context, modelName *string, content
 	// result download), so the poll loop below can no longer spin forever.
 	ctx, cancel := context.WithTimeout(ctx, paddleOCRCallTimeout(ocrConfig))
 	defer cancel()
+	httpClient := *p.baseModel.httpClient
+	httpClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 	var req *http.Request
 
@@ -197,30 +190,19 @@ func (p *PaddleOCRModel) OCRFile(ctx context.Context, modelName *string, content
 
 	common.Info("paddleocr submit: sending job",
 		zap.String("driver", p.Name()),
-		zap.String("url", url),
+		zap.String("url", paddleEndpointLabel(url)),
 		zap.String("model", model),
 		zap.Int("content_bytes", len(content)),
 		zap.Bool("by_url", fileURL != nil && strings.HasPrefix(*fileURL, "http")))
 
-	resp, err := p.baseModel.httpClient.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
-		common.Error("paddleocr submit: request failed",
-			err,
-			zap.String("driver", p.Name()),
-			zap.String("url", url))
-		return nil, fmt.Errorf("failed to submit job: %w", err)
+		return nil, fmt.Errorf("submit job: %w", paddleHTTPTransportError(ctx, url, err))
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		errBody := readErrorBody(resp.Body)
-		common.Error("paddleocr submit: non-200",
-			fmt.Errorf("status %d", resp.StatusCode),
-			zap.String("driver", p.Name()),
-			zap.String("url", url),
-			zap.Int("status", resp.StatusCode),
-			zap.String("body", errBody))
-		return nil, fmt.Errorf("submit job failed: %s", errBody)
+		return nil, fmt.Errorf("submit job: %w", paddleHTTPStatusError(url, resp.StatusCode))
 	}
 	respBody, _ := io.ReadAll(resp.Body)
 
@@ -229,7 +211,7 @@ func (p *PaddleOCRModel) OCRFile(ctx context.Context, modelName *string, content
 		common.Error("paddleocr submit: parse failed",
 			err,
 			zap.String("driver", p.Name()),
-			zap.String("url", url))
+			zap.String("url", paddleEndpointLabel(url)))
 		return nil, fmt.Errorf("failed to parse submit response: %w", err)
 	}
 
@@ -240,7 +222,7 @@ func (p *PaddleOCRModel) OCRFile(ctx context.Context, modelName *string, content
 
 	common.Info("paddleocr submit: ok",
 		zap.String("driver", p.Name()),
-		zap.String("url", url),
+		zap.String("url", paddleEndpointLabel(url)),
 		zap.String("job_id", jobId))
 
 	pollUrl := fmt.Sprintf("%s/%s", url, jobId)
@@ -262,25 +244,14 @@ func (p *PaddleOCRModel) OCRFile(ctx context.Context, modelName *string, content
 		}
 		pollReq.Header.Set("Client-Platform", "ragflow")
 
-		pollResp, err := p.baseModel.httpClient.Do(pollReq)
+		pollResp, err := httpClient.Do(pollReq)
 		if err != nil {
-			common.Error("paddleocr poll: request failed",
-				err,
-				zap.String("job_id", jobId),
-				zap.Int("attempt", attempt))
-			return nil, fmt.Errorf("failed to poll job status: %w", err)
+			return nil, fmt.Errorf("poll job: %w", paddleHTTPTransportError(ctx, pollUrl, err))
 		}
 
 		if pollResp.StatusCode != http.StatusOK {
-			errBody := readErrorBody(pollResp.Body)
 			pollResp.Body.Close()
-			common.Error("paddleocr poll: non-200",
-				fmt.Errorf("status %d", pollResp.StatusCode),
-				zap.String("job_id", jobId),
-				zap.Int("attempt", attempt),
-				zap.Int("status", pollResp.StatusCode),
-				zap.String("body", errBody))
-			return nil, fmt.Errorf("poll job failed: %s", errBody)
+			return nil, fmt.Errorf("poll job: %w", paddleHTTPStatusError(pollUrl, pollResp.StatusCode))
 		}
 		pollBody, _ := io.ReadAll(pollResp.Body)
 		pollResp.Body.Close()
@@ -307,13 +278,7 @@ func (p *PaddleOCRModel) OCRFile(ctx context.Context, modelName *string, content
 			}
 			break
 		} else if state == "failed" {
-			common.Error("paddleocr poll: failed",
-				fmt.Errorf("job failed on server"),
-				zap.String("job_id", jobId),
-				zap.Int("attempt", attempt),
-				zap.String("state", state),
-				zap.String("error_msg", pollData.Data.ErrorMsg))
-			return nil, fmt.Errorf("ocr job failed on server: %s", pollData.Data.ErrorMsg)
+			return nil, fmt.Errorf("PaddleOCR job inference failed (%s)", paddleEndpointLabel(pollUrl))
 		}
 
 		common.Debug("paddleocr poll: in progress",
@@ -343,20 +308,16 @@ func (p *PaddleOCRModel) OCRFile(ctx context.Context, modelName *string, content
 
 	common.Info("paddleocr result: downloading",
 		zap.String("job_id", jobId),
-		zap.String("jsonl_url", jsonlUrl))
+		zap.String("jsonl_url", paddleEndpointLabel(jsonlUrl)))
 
 	resReq, err := http.NewRequestWithContext(ctx, "GET", jsonlUrl, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request for jsonl: %w", err)
 	}
 
-	resResp, err := p.baseModel.httpClient.Do(resReq)
+	resResp, err := httpClient.Do(resReq)
 	if err != nil {
-		common.Error("paddleocr result: download request failed",
-			err,
-			zap.String("job_id", jobId),
-			zap.String("jsonl_url", jsonlUrl))
-		return nil, fmt.Errorf("failed to download jsonl result: %w", err)
+		return nil, fmt.Errorf("download job result: %w", paddleHTTPTransportError(ctx, jsonlUrl, err))
 	}
 	defer resResp.Body.Close()
 
@@ -364,14 +325,14 @@ func (p *PaddleOCRModel) OCRFile(ctx context.Context, modelName *string, content
 		common.Error("paddleocr result: non-200",
 			fmt.Errorf("status %d", resResp.StatusCode),
 			zap.String("job_id", jobId),
-			zap.String("jsonl_url", jsonlUrl),
+			zap.String("jsonl_url", paddleEndpointLabel(jsonlUrl)),
 			zap.Int("status", resResp.StatusCode))
 		return nil, fmt.Errorf("failed to download jsonl, status: %d", resResp.StatusCode)
 	}
 
 	common.Info("paddleocr result: downloaded",
 		zap.String("job_id", jobId),
-		zap.String("jsonl_url", jsonlUrl))
+		zap.String("jsonl_url", paddleEndpointLabel(jsonlUrl)))
 
 	rawBody, err := io.ReadAll(resResp.Body)
 	if err != nil {
@@ -380,28 +341,15 @@ func (p *PaddleOCRModel) OCRFile(ctx context.Context, modelName *string, content
 
 	response, err := parsePaddleOCRResultBody(rawBody)
 	if err != nil {
-		common.Error("paddleocr result: parse failed", err,
-			zap.String("driver", p.Name()), zap.String("job_id", jobId),
-			zap.Int("body_bytes", len(rawBody)))
-		return nil, err
+		return nil, fmt.Errorf("PaddleOCR job returned an invalid or failed inference result")
 	}
 	if len(response.Warnings) > 0 {
-		common.Warn("paddleocr result: partial failure", zap.String("job_id", jobId), zap.Strings("warnings", response.Warnings))
+		return nil, fmt.Errorf("PaddleOCR job returned partial page failures")
 	}
 	extractedText := *response.Text
 	common.Info("paddleocr result: parsed",
 		zap.String("job_id", jobId), zap.Int("body_bytes", len(rawBody)),
 		zap.Int("text_len", len(extractedText)), zap.Int("page_count", len(response.Pages)))
-
-	// OCR text can contain sensitive document content; keep any preview out of
-	// default (Info) logs and only surface it when debug logging is enabled.
-	preview := extractedText
-	if len(preview) > 200 {
-		preview = preview[:200]
-	}
-	common.Debug("paddleocr result: text preview",
-		zap.String("job_id", jobId),
-		zap.String("text_preview", preview))
 
 	return response, nil
 }

@@ -416,6 +416,8 @@ type OCRConfig struct {
 	// Timeout bounds the whole OCR call. Zero keeps the driver default.
 	// Drivers without a configurable deadline ignore it.
 	Timeout time.Duration
+	// Algorithm selects the PaddleOCR request dialect; empty uses the driver default.
+	Algorithm string
 }
 
 type ParseFileConfig struct {

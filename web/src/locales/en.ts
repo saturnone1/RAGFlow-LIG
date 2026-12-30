@@ -2663,6 +2663,27 @@ Example: Virtual Hosted Style`,
       providerOrder: 'Provider order',
       paddleocrApiUrl: 'PaddleOCR API URL',
       paddleocrApiUrlMessage: 'Please input the PaddleOCR API URL!',
+      paddleocrHttpEndpoint: 'OCR POST endpoint',
+      paddleocrHttpEndpointTip:
+        'Enter the complete POST URL from your gateway. Create separate instances for PaddleOCR and PaddleOCR-VL. Exact URL mode never adds a job or layout path.',
+      paddleocrHttpUrlMode: 'URL mode',
+      paddleocrHttpInputMode: 'PDF input mode',
+      paddleocrHttpInputModeTip:
+        'Page PNG images renders each PDF page locally and merges OCR results in source-page order. PDF mode requires a service that accepts PDF files.',
+      paddleocrHttpRequestFormat: 'HTTP request format',
+      paddleocrHttpDpi: 'PDF rendering DPI',
+      paddleocrHttpTemplate: 'Custom JSON request (optional)',
+      paddleocrHttpTemplateTip:
+        'Leave blank for standard Paddle JSON. JSON only: use file_base64, file_type, algorithm and model inside double braces as data placeholders, not executable code. Do not put access tokens in this template.',
+      paddleocrHttpFileField: 'Multipart file field',
+      paddleocrHttpFileFieldTip:
+        'File field name for multipart requests, normally file. This does not change JSON requests.',
+      paddleocrHttpResponsePointer: 'Response JSON Pointer (optional)',
+      paddleocrHttpResponsePointerTip:
+        'Leave blank for the complete response. For a wrapped gateway response use /data, /data/output or /results/0. In a key, ~1 means / and ~0 means ~.',
+      paddleocrHttpResponseFormat: 'Selected response format',
+      paddleocrHttpResponseFormatTip:
+        'Paddle JSON includes the result wrapper. Paddle result object wraps the selected object once. Text/Markdown requires page-image input; select a text field, not the entire gateway JSON.',
       paddleocrApiUrlPlaceholder:
         'e.g. https://paddleocr-server.com/layout-parsing',
       paddleocrAccessToken: 'AI Studio Access Token',

@@ -190,10 +190,20 @@ type providerLoggingTransport struct {
 	debug bool
 }
 
+type providerMetadataOnlyKey struct{}
+
+// WithProviderMetadataOnly suppresses document/response payloads even when
+// provider debug logging is enabled. Slow-call timing metadata is retained.
+func WithProviderMetadataOnly(ctx context.Context) context.Context {
+	return context.WithValue(ctx, providerMetadataOnlyKey{}, true)
+}
+
 func (t *providerLoggingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	metadataOnly, _ := req.Context().Value(providerMetadataOnlyKey{}).(bool)
+	debug := t.debug && !metadataOnly
 	providerURL := redactProviderURL(req.URL)
 	logPayload := ""
-	if t.debug {
+	if debug {
 		payload, err := readAndRestoreRequestBody(req)
 		if err != nil {
 			return nil, err
@@ -204,13 +214,13 @@ func (t *providerLoggingTransport) RoundTrip(req *http.Request) (*http.Response,
 	startedAt := t.now()
 	resp, err := t.base.RoundTrip(req)
 	if err != nil {
-		if t.debug {
+		if debug {
 			logProviderCall(providerURL, logPayload, 0, "", t.now().Sub(startedAt), 0, err)
 		}
 		return nil, err
 	}
 	if resp.Body == nil {
-		if t.debug {
+		if debug {
 			logProviderCall(providerURL, logPayload, resp.StatusCode, "", t.now().Sub(startedAt), 0, nil)
 		}
 		return resp, nil
@@ -225,9 +235,9 @@ func (t *providerLoggingTransport) RoundTrip(req *http.Request) (*http.Response,
 		ReadCloser: resp.Body,
 		startedAt:  startedAt,
 		now:        t.now,
-		capture:    t.debug,
+		capture:    debug,
 		log: func(body []byte, took, firstToken time.Duration) {
-			if t.debug {
+			if debug {
 				logProviderCall(providerURL, logPayload, resp.StatusCode, redactProviderBody(body), took, firstToken, nil)
 				return
 			}

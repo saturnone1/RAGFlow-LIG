@@ -2610,6 +2610,27 @@ export default {
       providerOrder: '제공업체 순서',
       paddleocrApiUrl: 'PaddleOCR API URL',
       paddleocrApiUrlMessage: 'PaddleOCR API URL을 입력해 주세요',
+      paddleocrHttpEndpoint: 'OCR POST 전체 주소',
+      paddleocrHttpEndpointTip:
+        '게이트웨이에서 제공한 POST 전체 주소를 입력하세요. 일반 PaddleOCR과 PaddleOCR-VL은 각각 별도 인스턴스로 등록합니다. Exact POST URL은 작업·레이아웃 경로를 덧붙이지 않습니다.',
+      paddleocrHttpUrlMode: '주소 해석 방식',
+      paddleocrHttpInputMode: 'PDF 전송 방식',
+      paddleocrHttpInputModeTip:
+        'Page PNG images는 PDF를 페이지별 PNG로 변환해 전송하고 원래 페이지 순서로 합칩니다. PDF는 PDF 파일을 직접 받는 서비스에만 사용하세요.',
+      paddleocrHttpRequestFormat: 'HTTP 요청 형식',
+      paddleocrHttpDpi: 'PDF 이미지 변환 DPI',
+      paddleocrHttpTemplate: '사용자 지정 JSON 요청 (선택)',
+      paddleocrHttpTemplateTip:
+        '비워두면 표준 Paddle JSON을 사용합니다. JSON 전용이며 변수명 file_base64, file_type, algorithm, model의 양쪽을 중괄호 두 개씩 감싸 사용합니다. 데이터 치환으로 코드 실행이 아닙니다. 액세스 토큰을 여기에 입력하지 마세요.',
+      paddleocrHttpFileField: 'Multipart 파일 필드명',
+      paddleocrHttpFileFieldTip:
+        'Multipart에서 파일을 넣을 필드명이며 보통 file입니다. JSON 요청에는 영향을 주지 않습니다.',
+      paddleocrHttpResponsePointer: '응답 JSON Pointer (선택)',
+      paddleocrHttpResponsePointerTip:
+        '비워두면 전체 응답을 사용합니다. 게이트웨이가 감싼 응답은 /data, /data/output, /results/0처럼 지정합니다. 키 안의 /는 ~1, ~는 ~0으로 씁니다.',
+      paddleocrHttpResponseFormat: '선택한 응답의 형식',
+      paddleocrHttpResponseFormatTip:
+        'Paddle JSON은 result를 포함한 응답입니다. Paddle result object는 선택한 객체에 result를 한 번 감쌉니다. Text/Markdown은 페이지 이미지 전송에서만 사용하고 전체 게이트웨이 JSON이 아닌 텍스트 필드를 선택하세요.',
       paddleocrApiUrlPlaceholder:
         '예: https://paddleocr-server.com/layout-parsing',
       paddleocrAccessToken: 'PaddleOCR 액세스 토큰',

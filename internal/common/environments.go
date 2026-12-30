@@ -294,6 +294,7 @@ const (
 	EnvPaddleOCRAPIURL                   = "PADDLEOCR_API_URL"
 	EnvPaddleOCRAccessToken              = "PADDLEOCR_ACCESS_TOKEN"
 	EnvPaddleOCRTimeout                  = "PADDLEOCR_TIMEOUT"
+	EnvPaddleOCRAlgorithm                = "PADDLEOCR_ALGORITHM"
 	EnvSOMarkBaseUrl                     = "SOMARK_BASE_URL"
 	EnvSOMarkAPIKey                      = "SOMARK_API_KEY"
 	EnvSOMarkImageFormat                 = "SOMARK_IMAGE_FORMAT"

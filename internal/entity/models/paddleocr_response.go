@@ -127,7 +127,9 @@ func parsePaddleOCRResultBody(body []byte) (*OCRFileResponse, error) {
 		if len(response.Warnings) > 0 {
 			return nil, fmt.Errorf("paddleocr result: no usable text; %s", response.Warnings[0])
 		}
-		return nil, fmt.Errorf("paddleocr result: parsed empty text")
+		if len(response.Pages) == 0 {
+			return nil, fmt.Errorf("paddleocr result: parsed empty text")
+		}
 	}
 	// A response that only carries media regions has no text; Text stays
 	// non-nil and empty so callers can dereference it, while Pages still feeds

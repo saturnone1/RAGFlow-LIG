@@ -167,7 +167,7 @@ func TestPaddleOCRConfigFromAPIKey(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			url, token := paddleOCRConfigFromAPIKey(tc.apiKey)
+			url, token, _ := paddleOCRConfigFromAPIKey(tc.apiKey)
 			if url != tc.wantURL {
 				t.Errorf("baseURL = %q, want %q", url, tc.wantURL)
 			}
@@ -380,7 +380,7 @@ func TestPaddleOCRModelOCRFileUnwrapsAPIKeyPayload(t *testing.T) {
 // TestPaddleOCRLocalModelOCRFileResolvesPayload pins the local driver's share
 // of the same contract: bearer token and base URL are resolved inside the
 // driver from the tenant api_key payload, and request body conforms to the
-// official PaddleX layout-parsing endpoint without redundant algorithm parameters.
+// official PaddleX layout-parsing endpoint with the configured algorithm.
 func TestPaddleOCRLocalModelOCRFileResolvesPayload(t *testing.T) {
 	withSSRFBypass(t)
 
@@ -397,8 +397,8 @@ func TestPaddleOCRLocalModelOCRFileResolvesPayload(t *testing.T) {
 			t.Errorf("decode body: %v", err)
 			return
 		}
-		if _, hasAlgo := body["algorithm"]; hasAlgo {
-			t.Errorf("expected no algorithm field in local layout-parsing request, found: %v", body["algorithm"])
+		if got, want := body["algorithm"], "PaddleOCR-VL"; got != want {
+			t.Errorf("algorithm = %v, want %v", got, want)
 		}
 		if got, want := body["fileType"], float64(0); got != want {
 			t.Errorf("fileType = %v, want %v", got, want)
@@ -409,7 +409,7 @@ func TestPaddleOCRLocalModelOCRFileResolvesPayload(t *testing.T) {
 	defer server.Close()
 
 	driver := NewPaddleOCRLocalModel(nil, URLSuffix{OCR: "layout-parsing"})
-	apiKey := fmt.Sprintf(`{"paddleocr_base_url":%q,"paddleocr_access_token":"tok-local"}`, server.URL)
+	apiKey := fmt.Sprintf(`{"paddleocr_base_url":%q,"paddleocr_access_token":"tok-local","paddleocr_algorithm":"PaddleOCR-VL"}`, server.URL)
 	emptyBaseURL := ""
 	modelName := "PaddleOCR-VL"
 
@@ -514,8 +514,8 @@ func TestPaddleOCRLocalModelConfiguredTimeoutOutlastsResponseHeaderTimeout(t *te
 	apiConfig := &APIConfig{BaseURL: &server.URL}
 
 	_, err := driver.OCRFile(t.Context(), nil, []byte("%PDF-1.4"), nil, apiConfig, nil, nil)
-	if err == nil || !strings.Contains(err.Error(), "timeout awaiting response headers") {
-		t.Fatalf("OCRFile without a configured timeout: err = %v, want response header timeout", err)
+	if err == nil || !strings.Contains(err.Error(), "network request timed out") {
+		t.Fatalf("OCRFile without a configured timeout: err = %v, want a network timeout", err)
 	}
 
 	resp, err := driver.OCRFile(t.Context(), nil, []byte("%PDF-1.4"), nil, apiConfig, &OCRConfig{Timeout: 30 * time.Second}, nil)
