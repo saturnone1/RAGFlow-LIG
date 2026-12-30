@@ -75,7 +75,6 @@ import (
 	"ragflow/internal/engine"
 	"ragflow/internal/entity"
 	modelModule "ragflow/internal/entity/models"
-	"ragflow/internal/indexstate"
 	"ragflow/internal/permission"
 	permissionresponse "ragflow/internal/permission/response"
 	"ragflow/internal/service/nlp"
@@ -240,10 +239,6 @@ func (a *NLPRetrievalAdapter) Search(ctx context.Context, db *gorm.DB, req Retri
 		return nil, permissionErr
 	}
 	if err := validateEmbeddingModels(ctx, db, datasets.kbs); err != nil {
-		return nil, err
-	}
-	ctx, err = indexstate.BindDatasetIndexes(ctx, datasets.kbs...)
-	if err != nil {
 		return nil, err
 	}
 	embeddingModel, err := a.resolveEmbeddingModel(ctx, datasets.kbs[0])

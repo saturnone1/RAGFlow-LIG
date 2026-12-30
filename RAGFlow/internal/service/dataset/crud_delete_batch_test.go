@@ -55,8 +55,7 @@ func TestDeleteDatasetsBatchesDatasetQueries(t *testing.T) {
 	if result["success_count"] != len(ids) {
 		t.Fatalf("success_count = %v, want %d", result["success_count"], len(ids))
 	}
-	// One batched load plus the single batched row lock of the deletion lease.
-	if n, limit := capture.knowledgebaseSelects(), 2+testsupport.DatasetPermissionQueryCount(len(ids)); n > limit {
+	if n, limit := capture.knowledgebaseSelects(), 1+testsupport.DatasetPermissionQueryCount(len(ids)); n > limit {
 		t.Fatalf("knowledgebase SELECTs = %d for %d datasets, want <= %d; got SQL: %v", n, len(ids), limit, capture.sqls)
 	}
 }

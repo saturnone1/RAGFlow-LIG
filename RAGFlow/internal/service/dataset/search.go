@@ -14,7 +14,6 @@ import (
 	"ragflow/internal/common"
 	"ragflow/internal/entity"
 	modelModule "ragflow/internal/entity/models"
-	"ragflow/internal/indexstate"
 	permissionresponse "ragflow/internal/permission/response"
 	"ragflow/internal/service"
 	"ragflow/internal/service/nlp"
@@ -139,12 +138,6 @@ func (d *DatasetService) SearchDatasets(ctx context.Context, req *service.Search
 		}
 		kbRecords = append(kbRecords, kb)
 	}
-
-	boundContext, bindingErr := indexstate.BindDatasetIndexes(ctx, kbRecords...)
-	if bindingErr != nil {
-		return nil, bindingErr
-	}
-	ctx = boundContext
 
 	// Check if all kbs have the same embedding model
 	if err := service.ValidateDatasetEmbeddingModels(ctx, dao.DB, kbRecords); err != nil {

@@ -19,13 +19,11 @@ package dataset
 import (
 	"context"
 	"errors"
-	"reflect"
 	"testing"
 	"time"
 
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
-	"ragflow/internal/engine/types"
 	"ragflow/internal/entity"
 	"ragflow/internal/service"
 	"ragflow/internal/storage"
@@ -248,9 +246,9 @@ type countingDeleteEngine struct {
 	metadataCall int
 }
 
-func (e *countingDeleteEngine) DropChunkStore(_ context.Context, _, _ string) error {
+func (e *countingDeleteEngine) DeleteChunks(_ context.Context, _ map[string]interface{}, _, _ string) (int64, error) {
 	e.chunkCalls++
-	return nil
+	return 0, nil
 }
 func (e *countingDeleteEngine) DeleteMetadata(_ context.Context, _ map[string]interface{}, _ string) (int64, error) {
 	e.metadataCall++
@@ -390,59 +388,6 @@ func TestDeleteDatasetCleanupAfterCommit(t *testing.T) {
 	}
 }
 
-// storeDroppingEngine implements the engine-side store drop and records, at the
-// moment of the call, whether the dataset row still exists.
-type storeDroppingEngine struct {
-	countingDeleteEngine
-	db         *gorm.DB
-	kbID       string
-	stores     []types.DatasetIndexSnapshot
-	rowPresent int64
-}
-
-func (e *storeDroppingEngine) DropDatasetStores(ctx context.Context, _ string, stores []types.DatasetIndexSnapshot) error {
-	e.stores = stores
-	return e.db.WithContext(ctx).Model(&entity.Knowledgebase{}).Where("id = ?", e.kbID).Count(&e.rowPresent).Error
-}
-
-// TestDeleteDatasetsDropsEveryGenerationAfterRowsAreGone runs the real service
-// path. The store drop must receive every generation read inside the deletion
-// transaction and must run after the dataset row is committed away, when no
-// row can be locked any more.
-func TestDeleteDatasetsDropsEveryGenerationAfterRowsAreGone(t *testing.T) {
-	db := setupServiceTestDB(t)
-	pushServiceDB(t, db)
-	ensureDatasetTestMembership(t, "tenant-1", "tenant-1", "owner")
-	kbID := "11111111111111111111111111111111"
-	insertDatasetUpdateKB(t, kbID, "tenant-1", "Dataset")
-	if err := db.Create(&entity.EmbeddingMigration{ID: "job-1", DatasetID: kbID, TenantID: "tenant-1", Phase: "building", SourceGeneration: 0, TargetGeneration: 2, DrainRuns: entity.JSONMap{}}).Error; err != nil {
-		t.Fatal(err)
-	}
-	factory := storage.GetStorageFactory()
-	previous := factory.GetStorage()
-	factory.SetStorage(storage.NewMemoryStorage())
-	t.Cleanup(func() { factory.SetStorage(previous) })
-
-	eng := &storeDroppingEngine{db: db, kbID: kbID}
-	svc := testDatasetUpdateService(t)
-	svc.docEngine = eng
-	ctx := withDatasetTestContext(t.Context(), "tenant-1", "tenant-1")
-	if _, code, err := svc.DeleteDatasets(ctx, []string{kbID}, false); err != nil || code != common.CodeSuccess {
-		t.Fatalf("delete datasets: code=%v err=%v", code, err)
-	}
-	if eng.rowPresent != 0 {
-		t.Fatal("stores were dropped while the dataset row still existed")
-	}
-	var names []string
-	for _, store := range eng.stores {
-		names = append(names, store.ChunkTableName())
-	}
-	want := []string{"ragflow_tenant-1_" + kbID, "ragflow_tenant-1_g2_" + kbID}
-	if !reflect.DeepEqual(names, want) {
-		t.Fatalf("dropped stores = %v, want %v", names, want)
-	}
-}
-
 // TestCleanupDatasetExternalIdempotent pins that replaying cleanup against the
 // same plan is safe: already-removed objects and buckets are skipped, no panic.
 func TestCleanupDatasetExternalIdempotent(t *testing.T) {
@@ -486,11 +431,11 @@ type ctxAwareEngine struct {
 	liveMetaCalls  int
 }
 
-func (e *ctxAwareEngine) DropChunkStore(ctx context.Context, index, kbID string) error {
+func (e *ctxAwareEngine) DeleteChunks(ctx context.Context, cond map[string]interface{}, index, kbID string) (int64, error) {
 	if ctx.Err() == nil {
 		e.liveChunkCalls++
 	}
-	return e.countingDeleteEngine.DropChunkStore(ctx, index, kbID)
+	return e.countingDeleteEngine.DeleteChunks(ctx, cond, index, kbID)
 }
 func (e *ctxAwareEngine) DeleteMetadata(ctx context.Context, cond map[string]interface{}, tenantID string) (int64, error) {
 	if ctx.Err() == nil {

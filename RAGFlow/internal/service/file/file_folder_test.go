@@ -220,9 +220,6 @@ func setupFolderTestDB(t *testing.T) *gorm.DB {
 		&entity.Document{},
 		&entity.Knowledgebase{},
 		&entity.UserTenant{},
-		&entity.EmbeddingMigration{},
-		&entity.DatasetMutation{},
-		&entity.IngestionTask{},
 	); err != nil {
 		t.Fatalf("failed to migrate: %v", err)
 	}
@@ -461,17 +458,6 @@ func TestFileService_UploadRejectsOverlongNameBeforePut(t *testing.T) {
 
 func insertFolderTestDocument(t *testing.T, id, kbID, name string) {
 	t.Helper()
-	status := string(entity.StatusValid)
-	if err := dao.DB.Where("id = ?", "linked-dataset-owner").FirstOrCreate(&entity.UserTenant{
-		ID: "linked-dataset-owner", UserID: "tenant-1", TenantID: "tenant-1", Role: string(permission.RoleOwner), Status: &status,
-	}).Error; err != nil {
-		t.Fatal(err)
-	}
-	if err := dao.DB.Where("id = ?", kbID).FirstOrCreate(&entity.Knowledgebase{
-		ID: kbID, TenantID: "tenant-1", CreatedBy: "tenant-1", EmbdID: "fixture", Status: &status,
-	}).Error; err != nil {
-		t.Fatal(err)
-	}
 	doc := &entity.Document{
 		ID:           id,
 		KbID:         kbID,
@@ -588,7 +574,7 @@ func TestRenameLinkedDocumentsLookupErrorPropagates(t *testing.T) {
 
 	svc := testFileService()
 	ctx := fileTestContext(t, "tenant-1", "tenant-1")
-	if err := svc.renameLinkedDocuments(ctx, db, "file-1", "new.pdf"); err == nil {
+	if err := svc.renameLinkedDocuments(ctx, "file-1", "new.pdf"); err == nil {
 		t.Fatal("renameLinkedDocuments returned nil error on update failure")
 	}
 

@@ -55,7 +55,7 @@ func TestCompiledServeSmoke_Manual(t *testing.T) {
 	if err := server.Init(""); err != nil {
 		t.Fatalf("init config: %v", err)
 	}
-	if err := engine.InitDocEngine(context.Background(), nil); err != nil {
+	if err := engine.InitDocEngine(context.Background()); err != nil {
 		t.Fatalf("init doc engine: %v", err)
 	}
 

@@ -14,7 +14,7 @@
 //  limitations under the License.
 //
 
-package embedding
+package task
 
 import (
 	"context"
@@ -26,8 +26,8 @@ import (
 	"ragflow/internal/tokenizer"
 )
 
-// countingSpy wraps a real counter and records how often the Encoder path
-// counts and trims. The Encoder must count each candidate text exactly once
+// countingSpy wraps a real counter and records how often the embedder path
+// counts and trims. The embedder must count each candidate text exactly once
 // per ladder attempt (in trimAll); usage distribution, calibration and the
 // over-limit observation reuse that number instead of re-running the
 // tokenizer over the same texts.
@@ -59,7 +59,7 @@ func (c *countingSpy) stats() (counts, trims int) {
 }
 
 // installCountingSpy swaps the process-wide cl100k counter for a spy. The
-// Encoder under test declares no tokenizer of its own, so both the Encoder
+// embedder under test declares no tokenizer of its own, so both the embedder
 // and the model layer resolve cl100k; routing it through the spy makes every
 // count observable. The original is restored on cleanup; if cl100k was never
 // registered the spy stays installed, which is behaviorally identical because
@@ -75,7 +75,7 @@ func installCountingSpy(t *testing.T) *countingSpy {
 }
 
 // usageDriver reports a request-level usage like a real provider without
-// counting anything itself, so the spy only observes the Encoder's counting.
+// counting anything itself, so the spy only observes the embedder's counting.
 type usageDriver struct {
 	stubDriver
 	perText int
@@ -89,7 +89,7 @@ func (d *usageDriver) Embed(ctx context.Context, modelName *string, request mode
 }
 
 // TestEncodeSuccessPathCountsEachTextOnce is the headline count-once guard:
-// on the success path the Encoder may run the tokenizer once per text (the
+// on the success path the embedder may run the tokenizer once per text (the
 // trim) and must count each trimmed text exactly once — the provider-usage
 // distribution and the usage-based calibration reuse that count. The model
 // layer's own trim of the same texts is out of scope here and not asserted.
@@ -160,7 +160,7 @@ func TestRecordUsageObservesSummedOwnCount(t *testing.T) {
 	// tests observing the same key.
 	cal := tokenizer.NewCalibration(tokenizer.DefaultUncountedRatioUpper)
 	const key = "spy-record-usage-key"
-	emb := &Encoder{}
+	emb := &embedder{}
 
 	// own=[2,3,1] sums to 6 against usage 21 -> ratio 3.5. A weak "> 1"
 	// assertion would also pass if recordUsage did nothing (default 1.05),

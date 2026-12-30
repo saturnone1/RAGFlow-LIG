@@ -20,6 +20,13 @@ import {
 import { UseFormReturn } from 'react-hook-form';
 import { DatasetSettingFormValues } from './form-schema';
 
+export function useHasParsedDocument(isEdit?: boolean) {
+  const { data: knowledgeDetails } = useFetchDatasetPipelineConfiguration({
+    isEdit,
+  });
+  return knowledgeDetails.chunk_count > 0;
+}
+
 export const useFetchDatasetSettingOnMount = (
   form: UseFormReturn<DatasetSettingFormValues>,
 ) => {

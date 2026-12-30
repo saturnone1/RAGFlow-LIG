@@ -14,7 +14,7 @@
 //  limitations under the License.
 //
 
-package embedding
+package task
 
 import (
 	"context"
@@ -72,8 +72,8 @@ func (d *tokenBoundDriver) Embed(ctx context.Context, modelName *string, request
 	return d.stubDriver.Embed(ctx, modelName, request, apiConfig, embeddingConfig, usage)
 }
 
-func newLimitEmbedder(driver models.ModelDriver, declaredMaxTokens int) *Encoder {
-	return &Encoder{model: models.NewEmbeddingModel(driver, strPtr("stub"), &models.APIConfig{}, declaredMaxTokens)}
+func newLimitEmbedder(driver models.ModelDriver, declaredMaxTokens int) *embedder {
+	return &embedder{model: models.NewEmbeddingModel(driver, strPtr("stub"), &models.APIConfig{}, declaredMaxTokens)}
 }
 
 func TestIsOverLimitErrClassification(t *testing.T) {
@@ -224,7 +224,7 @@ func TestEmbedderEncodeShrinksUntilTheProviderAccepts(t *testing.T) {
 
 // TestEmbedderEncodeIsolatesPathologicalInput covers a batch where the size
 // problem only shows up when several inputs travel together: shrinking the
-// shared budget cannot help, so the Encoder has to isolate the inputs instead of
+// shared budget cannot help, so the embedder has to isolate the inputs instead of
 // failing the whole document.
 func TestEmbedderEncodeIsolatesPathologicalInput(t *testing.T) {
 	freezeBackoff(t)
@@ -240,7 +240,7 @@ func TestEmbedderEncodeIsolatesPathologicalInput(t *testing.T) {
 		t.Fatalf("got %d vectors, want 3", len(vecs))
 	}
 	if !driver.sawSingle {
-		t.Fatal("the Encoder never fell back to per-input calls")
+		t.Fatal("the embedder never fell back to per-input calls")
 	}
 }
 
@@ -256,7 +256,7 @@ func TestEmbedderEncodeEmptyInput(t *testing.T) {
 }
 
 // TestEmbedderTrimPrefersModelTokenizer pins the contract the component relies
-// on: the Encoder's Trim honours the declared window with a proportional margin
+// on: the embedder's Trim honours the declared window with a proportional margin
 // (not a flat 10 tokens), and never hands back more than the limit allows.
 func TestEmbedderTrimPrefersModelTokenizer(t *testing.T) {
 	emb := newLimitEmbedder(&stubDriver{}, 8192)

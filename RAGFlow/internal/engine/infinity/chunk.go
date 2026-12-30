@@ -59,19 +59,13 @@ var pagerankAdjustLocks [pagerankAdjustLockCount]sync.Mutex
 // For memory message indexes (baseName prefixed "memory_"), uses message_infinity_mapping.json
 // language is the dataset language, which selects the fulltext analyzer; see analyzerForLanguage.
 func (e *Engine) CreateChunkStore(ctx context.Context, baseName, datasetID string, vectorSize int, parserID, language string) error {
-	return e.withIndexWrite(ctx, baseName, datasetID, func(bound context.Context) error {
-		return e.createChunkStore(bound, baseName, datasetID, vectorSize, parserID, language)
-	})
-}
-
-func (e *Engine) createChunkStore(ctx context.Context, baseName, datasetID string, vectorSize int, parserID, language string) error {
 	db, release, err := e.client.checkoutDatabase(ctx, "chunk.go")
 	if err != nil {
 		return fmt.Errorf("failed to get database: %w", err)
 	}
 	defer release()
 
-	return e.createChunkStoreWithDB(ctx, db, baseName, datasetID, vectorSize, parserID, language)
+	return e.createChunkStoreWithDB(db, baseName, datasetID, vectorSize, parserID, language)
 }
 
 // memoryIndexPrefix marks per-memory message indexes (MemoryIndexName).
@@ -97,14 +91,14 @@ func chunkMappingFileName(baseName, datasetID, configured string) string {
 	}
 }
 
-func (e *Engine) createChunkStoreWithDB(ctx context.Context, db *infinity.Database, baseName, datasetID string, vectorSize int, parserID, language string) error {
+func (e *Engine) createChunkStoreWithDB(db *infinity.Database, baseName, datasetID string, vectorSize int, parserID, language string) error {
 	vecSize := vectorSize
 
 	// Determine table name and mapping file based on index type
 	var tableName string
 	var mappingFile string
 
-	tableName = resolveChunkTableName(ctx, baseName, datasetID)
+	tableName = buildChunkTableName(baseName, datasetID)
 	mappingFile = chunkMappingFileName(baseName, datasetID, e.mappingFileName)
 	common.Info("Creating table",
 		zap.String("tableName", tableName),
@@ -341,21 +335,7 @@ func (e *Engine) ensureChunkDataColumn(table *infinity.Table, exists bool) error
 // Auto-create the table if it doesn't exist
 // Delete existing rows with matching IDs before insert
 func (e *Engine) InsertChunks(ctx context.Context, chunks []map[string]interface{}, baseName string, datasetID string, language string) ([]string, error) {
-	return indexWriteResult(e, ctx, baseName, datasetID, func(bound context.Context) ([]string, error) {
-		return e.insertChunks(bound, chunks, baseName, datasetID, language, false)
-	})
-}
-
-// InsertStoredChunks copies physical values without applying retrieval aliases
-// or encoding PDF positions a second time. It is fenced like ordinary writes.
-func (e *Engine) InsertStoredChunks(ctx context.Context, chunks []map[string]interface{}, baseName string, datasetID string, language string) ([]string, error) {
-	return indexWriteResult(e, ctx, baseName, datasetID, func(bound context.Context) ([]string, error) {
-		return e.insertChunks(bound, chunks, baseName, datasetID, language, true)
-	})
-}
-
-func (e *Engine) insertChunks(ctx context.Context, chunks []map[string]interface{}, baseName string, datasetID string, language string, storedRows bool) ([]string, error) {
-	tableName := resolveChunkTableName(ctx, baseName, datasetID)
+	tableName := buildChunkTableName(baseName, datasetID)
 	common.Info("InfinityConnection.InsertChunks called", zap.String("tableName", tableName), zap.Int("chunkCount", len(chunks)))
 
 	db, release, err := e.client.checkoutDatabase(ctx, "chunk.go")
@@ -393,7 +373,7 @@ func (e *Engine) insertChunks(ctx context.Context, chunks []map[string]interface
 
 		// Create table. This is the path the ingestion pipeline actually takes,
 		// so the dataset language has to reach it here.
-		if err := e.createChunkStoreWithDB(ctx, db, baseName, datasetID, vectorSize, parserIDFromChunks(chunks), language); err != nil {
+		if err := e.createChunkStoreWithDB(db, baseName, datasetID, vectorSize, parserIDFromChunks(chunks), language); err != nil {
 			return nil, fmt.Errorf("failed to create table: %w", err)
 		}
 
@@ -449,14 +429,6 @@ func (e *Engine) insertChunks(ctx context.Context, chunks []map[string]interface
 	insertChunks := make([]map[string]interface{}, len(chunks))
 	memoryIndex := isMemoryIndexName(baseName)
 	for i, chunk := range chunks {
-		if storedRows {
-			insertChunks[i] = make(map[string]interface{}, len(chunk))
-			for key, value := range chunk {
-				insertChunks[i][key] = value
-			}
-			insertChunks[i]["kb_id"] = datasetID
-			continue
-		}
 		if memoryIndex {
 			// Memory rows keep the message mapping's columns; kb_id and
 			// doc_id are not message columns.
@@ -493,7 +465,7 @@ func (e *Engine) insertChunks(ctx context.Context, chunks []map[string]interface
 		common.Debug(fmt.Sprintf("Deleting existing rows with filter: %s", filter))
 		delResp, delErr := table.Delete(filter)
 		if delErr != nil {
-			return nil, fmt.Errorf("failed to replace existing chunk rows: %w", delErr)
+			common.Warn(fmt.Sprintf("Failed to delete existing rows: %v", delErr))
 		} else {
 			common.Info(fmt.Sprintf("Deleted %d existing rows", delResp.DeletedRows))
 		}
@@ -615,13 +587,7 @@ func declaredChunkColumns(mappingFileName string) (map[string]bool, error) {
 // UpdateChunks updates chunks in a dataset
 // Table name format: {baseName}_{datasetID}
 func (e *Engine) UpdateChunks(ctx context.Context, condition map[string]interface{}, newValue map[string]interface{}, baseName string, datasetID string) error {
-	return e.withIndexWrite(ctx, baseName, datasetID, func(bound context.Context) error {
-		return e.updateChunks(bound, condition, newValue, baseName, datasetID)
-	})
-}
-
-func (e *Engine) updateChunks(ctx context.Context, condition map[string]interface{}, newValue map[string]interface{}, baseName string, datasetID string) error {
-	tableName := resolveChunkTableName(ctx, baseName, datasetID)
+	tableName := buildChunkTableName(baseName, datasetID)
 	common.Info("InfinityConnection.UpdateChunks called", zap.String("tableName", tableName), zap.Any("condition", condition))
 
 	db, release, err := e.client.checkoutDatabase(ctx, "chunk.go")
@@ -795,12 +761,6 @@ func (e *Engine) updateChunks(ctx context.Context, condition map[string]interfac
 
 // AdjustChunkPagerank adjusts pagerank_fea and clamps it to [minWeight, maxWeight].
 func (e *Engine) AdjustChunkPagerank(ctx context.Context, baseName, chunkID, datasetID string, delta, minWeight, maxWeight float64) error {
-	return e.withIndexWrite(ctx, baseName, datasetID, func(bound context.Context) error {
-		return e.adjustChunkPagerank(bound, baseName, chunkID, datasetID, delta, minWeight, maxWeight)
-	})
-}
-
-func (e *Engine) adjustChunkPagerank(ctx context.Context, baseName, chunkID, datasetID string, delta, minWeight, maxWeight float64) error {
 	if baseName == "" {
 		return fmt.Errorf("index name cannot be empty")
 	}
@@ -811,7 +771,7 @@ func (e *Engine) adjustChunkPagerank(ctx context.Context, baseName, chunkID, dat
 		return fmt.Errorf("infinity client not initialized")
 	}
 
-	tableName := resolveChunkTableName(ctx, baseName, datasetID)
+	tableName := buildChunkTableName(baseName, datasetID)
 	lock := pagerankAdjustLock(tableName + ":" + chunkID)
 	lock.Lock()
 	defer lock.Unlock()
@@ -892,13 +852,7 @@ func (e *Engine) adjustChunkPagerank(ctx context.Context, baseName, chunkID, dat
 // Table name format: {baseName}_{datasetID}
 // condition specifies which chunks to delete
 func (e *Engine) DeleteChunks(ctx context.Context, condition map[string]interface{}, baseName string, datasetID string) (int64, error) {
-	return indexWriteResult(e, ctx, baseName, datasetID, func(bound context.Context) (int64, error) {
-		return e.deleteChunks(bound, condition, baseName, datasetID)
-	})
-}
-
-func (e *Engine) deleteChunks(ctx context.Context, condition map[string]interface{}, baseName string, datasetID string) (int64, error) {
-	tableName := resolveChunkTableName(ctx, baseName, datasetID)
+	tableName := buildChunkTableName(baseName, datasetID)
 
 	db, release, err := e.client.checkoutDatabase(ctx, "chunk.go")
 	if err != nil {
@@ -969,16 +923,6 @@ func (e *Engine) deleteChunks(ctx context.Context, condition map[string]interfac
 // It supports three matching types: MatchTextExpr (full-text), MatchDenseExpr (vector), and FusionExpr (combined).
 // If no match expressions are provided, Search relies solely on filter (e.g., doc_id, available_int) to find results.
 func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.SearchResult, error) {
-	if req == nil {
-		return nil, fmt.Errorf("search request cannot be nil")
-	}
-	for _, baseName := range req.IndexNames {
-		bound, err := e.readIndexContext(ctx, baseName, req.KbIDs...)
-		if err != nil {
-			return nil, err
-		}
-		ctx = bound
-	}
 	types.LogSearchRequest("Infinity", req)
 
 	if len(req.IndexNames) == 0 {
@@ -1119,7 +1063,7 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 				if kbID == "" {
 					tableNames = append(tableNames, indexName)
 				} else {
-					tableNames = append(tableNames, resolveChunkTableName(ctx, indexName, kbID))
+					tableNames = append(tableNames, fmt.Sprintf("%s_%s", indexName, kbID))
 				}
 			}
 		}
@@ -1435,30 +1379,12 @@ func (e *Engine) Search(ctx context.Context, req *types.SearchRequest) (*types.S
 			// Apply field name mapping and row_id handling
 			// Skill index uses different schema
 			// so we skip the document-specific field mappings
-			if req.StoredRows {
-				// Thrift returns some varchar/JSON cells as byte slices. Keep
-				// their stored text rather than base64-encoding or expanding it.
-				for _, row := range searchChunks {
-					for key, value := range row {
-						if bytes, ok := value.([]byte); ok {
-							if decoded, valid := decodeInfinityJSONBytes(bytes); fieldJSON(key) && valid {
-								encoded, err := json.Marshal(decoded)
-								if err != nil {
-									return nil, err
-								}
-								row[key] = string(encoded)
-								continue
-							}
-							row[key] = string(bytes)
-						}
-					}
-				}
-			} else if isMemoryIndex {
+			if isMemoryIndex {
 				// Memory rows come back under the message mapping's storage
 				// column names; rename them to the logical fields the memory
 				// service reads (mirrors the Elasticsearch engine).
 				normalizeMemoryMessageRows(searchChunks)
-			} else if !isSkillIndex && !req.StoredRows {
+			} else if !isSkillIndex {
 				applyFieldMappings(searchChunks)
 			} else {
 				// For skill index, only handle ROW_ID -> row_id() mapping
@@ -1607,17 +1533,6 @@ func (e *Engine) SearchByRegexp(ctx context.Context, req *types.RegexpSearchRequ
 	if !scoped {
 		return nil, fmt.Errorf("regexp search requires at least one dataset id")
 	}
-	for _, indexName := range req.IndexNames {
-		indexName = strings.TrimSpace(indexName)
-		if indexName == "" {
-			continue
-		}
-		boundContext, bindingErr := e.readIndexContext(ctx, indexName, req.KbIDs...)
-		if bindingErr != nil {
-			return nil, bindingErr
-		}
-		ctx = boundContext
-	}
 
 	maxResults := regexpSearchDefaultLimit
 	if req.ReturnAll {
@@ -1643,7 +1558,7 @@ func (e *Engine) SearchByRegexp(ctx context.Context, req *types.RegexpSearchRequ
 			if kbID == "" {
 				tableNames = append(tableNames, indexName)
 			} else {
-				tableNames = append(tableNames, resolveChunkTableName(ctx, indexName, kbID))
+				tableNames = append(tableNames, fmt.Sprintf("%s_%s", indexName, kbID))
 			}
 		}
 	}
@@ -1890,10 +1805,6 @@ func numericOrderValue(v interface{}) (float64, bool) {
 
 // GetChunk gets a chunk by ID
 func (e *Engine) GetChunk(ctx context.Context, tableName, chunkID string, datasetIDs []string) (interface{}, error) {
-	ctx, bindErr := e.readIndexContext(ctx, tableName, datasetIDs...)
-	if bindErr != nil {
-		return nil, bindErr
-	}
 	if e.client == nil || e.client.pool == nil {
 		return nil, fmt.Errorf("infinity client not initialized")
 	}
@@ -1906,7 +1817,7 @@ func (e *Engine) GetChunk(ctx context.Context, tableName, chunkID string, datase
 	// Build list of table names to search
 	tableNames := make([]string, 0, len(datasetIDs))
 	for _, datasetID := range datasetIDs {
-		tableNames = append(tableNames, resolveChunkTableName(ctx, tableName, datasetID))
+		tableNames = append(tableNames, fmt.Sprintf("%s_%s", tableName, datasetID))
 	}
 
 	// Try each table and collect results from all tables
@@ -4213,16 +4124,10 @@ func encodeJSONField(fieldName string, value interface{}) interface{} {
 
 // DropChunkStore drops a chunk table from Infinity
 func (e *Engine) DropChunkStore(ctx context.Context, baseName, datasetID string) error {
-	return e.withIndexWrite(ctx, baseName, datasetID, func(bound context.Context) error {
-		return e.dropTable(bound, resolveChunkTableName(bound, baseName, datasetID))
-	})
+	return e.dropTable(ctx, buildChunkTableName(baseName, datasetID))
 }
 
 // ChunkStoreExists checks if a chunk table exists in Infinity
 func (e *Engine) ChunkStoreExists(ctx context.Context, baseName, datasetID string) (bool, error) {
-	ctx, bindErr := e.readIndexContext(ctx, baseName, datasetID)
-	if bindErr != nil {
-		return false, bindErr
-	}
-	return e.tableExists(ctx, resolveChunkTableName(ctx, baseName, datasetID))
+	return e.tableExists(ctx, buildChunkTableName(baseName, datasetID))
 }

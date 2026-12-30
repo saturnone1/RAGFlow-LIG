@@ -34,21 +34,8 @@ const mockSourceData: unknown[] = [];
 // here: the test asserts the page forwards whatever the seam produced.
 const mockParserConfigDefaults = { 'Parser:One': { value: 7 } };
 
-jest.mock('@/brand/embedding-migration', () => ({
-  EmbeddingMigrationPanel: () => null,
-}));
-
-jest.mock('@/hooks/use-knowledge-request', () => ({
-  useFetchKnowledgeBaseConfiguration: () => ({ data: mockDataset }),
-  useFetchDatasetPipelineConfiguration: () => ({ data: mockDataset, loading: false }),
-}));
-jest.mock('@/hooks/use-user-setting-request', () => ({
-  useFetchUserInfo: () => ({ data: { id: 'owner', nickname: 'Owner' } }),
-}));
-
 jest.mock('react-i18next', () => ({
-  ...jest.requireActual('react-i18next'),
-  useTranslation: () => ({ t: mockTranslate, i18n: { language: 'ko' } }),
+  useTranslation: () => ({ t: mockTranslate }),
 }));
 jest.mock('@/services/knowledge-service', () => ({
   applyDatasetParserConfig: jest.fn(),
@@ -215,8 +202,6 @@ it('saves before prompting, including existing files without chunks, and default
   setup();
   saveParserChanges();
   await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
-  expect(screen.getByLabelText('name')).toBeDisabled();
-  expect(screen.getByLabelText('parser value')).toBeDisabled();
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   expect(mockApply).not.toHaveBeenCalled();
 
@@ -243,22 +228,6 @@ it('saves before prompting, including existing files without chunks, and default
   );
   expect(mockApply).not.toHaveBeenCalled();
   expect(mockSave).toHaveBeenCalledTimes(1);
-});
-
-it('unlocks editing and preserves entered values after a rejected save', async () => {
-  // The service normally handles errors; use a nonzero envelope to test unlock.
-  let finishSave!: (value: { code: number }) => void;
-  mockSave.mockReturnValue(
-    new Promise((resolve) => {
-      finishSave = resolve;
-    }),
-  );
-  setup();
-  saveParserChanges();
-  await waitFor(() => expect(screen.getByLabelText('name')).toBeDisabled());
-  await act(async () => finishSave({ code: 503 }));
-  expect(screen.getByLabelText('name')).toBeEnabled();
-  expect(screen.getByLabelText('parser value')).toHaveValue('2');
 });
 
 it('applies the saved settings only after Yes', async () => {

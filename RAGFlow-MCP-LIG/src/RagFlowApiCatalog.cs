@@ -29,7 +29,6 @@ public static class RagFlowApiCatalog
                 "GET /api/v1/datasets/{dataset_id}/graph", "POST /api/v1/retrieval",
                 "POST /api/v1/datasets/search", "POST /api/v1/datasets/{dataset_id}/search",
                 "GET /api/v1/datasets/tags/aggregation", "GET /api/v1/datasets/metadata/flattened",
-                "GET /api/v1/datasets/{dataset_id}/embedding-migration", "POST /api/v1/datasets/{dataset_id}/embedding-migration/{migration_id}/cancel",
                 "POST /api/v1/datasets/{dataset_id}/embedding/check", "GET /api/v1/datasets/{dataset_id}/compilation/status",
                 "HEAD|GET /api/v1/datasets/{dataset_id}/artifacts", "GET /api/v1/datasets/{dataset_id}/artifacts/topics",
                 "GET /api/v1/datasets/{dataset_id}/artifacts/alteration", "GET /api/v1/datasets/{dataset_id}/artifacts/graph",

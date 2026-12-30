@@ -132,11 +132,7 @@ func (dao *TenantModelInstanceDAO) GetByID(ctx context.Context, db *gorm.DB, id 
 // UpdateByID updates a tenant model instance by primary key.
 // Mirrors Python's TenantModelInstanceService.update_by_id.
 func (dao *TenantModelInstanceDAO) UpdateByID(ctx context.Context, db *gorm.DB, id string, updates map[string]interface{}) error {
-	_, err := writeModels(ctx, db, "instance_id = ?", []any{id}, nil, false, func(tx *gorm.DB) (int64, error) {
-		result := tx.Model(&entity.TenantModelInstance{}).Where("id = ?", id).Updates(updates)
-		return result.RowsAffected, result.Error
-	})
-	return err
+	return db.WithContext(ctx).Model(&entity.TenantModelInstance{}).Where("id = ?", id).Updates(updates).Error
 }
 
 // DeleteByIDs deletes all instances whose id is in the given list.
@@ -145,16 +141,12 @@ func (dao *TenantModelInstanceDAO) DeleteByIDs(ctx context.Context, db *gorm.DB,
 	if len(ids) == 0 {
 		return 0, nil
 	}
-	return writeModels(ctx, db, "instance_id IN ?", []any{ids}, nil, true, func(tx *gorm.DB) (int64, error) {
-		result := tx.Unscoped().Where("id IN ?", ids).Delete(&entity.TenantModelInstance{})
-		return result.RowsAffected, result.Error
-	})
+	result := db.WithContext(ctx).Unscoped().Where("id IN ?", ids).Delete(&entity.TenantModelInstance{})
+	return result.RowsAffected, result.Error
 }
 
 // DeleteByProviderID deletes all instances for the given provider.
 func (dao *TenantModelInstanceDAO) DeleteByProviderID(ctx context.Context, db *gorm.DB, providerID string) (int64, error) {
-	return writeModels(ctx, db, "provider_id = ?", []any{providerID}, nil, true, func(tx *gorm.DB) (int64, error) {
-		result := tx.Unscoped().Where("provider_id = ?", providerID).Delete(&entity.TenantModelInstance{})
-		return result.RowsAffected, result.Error
-	})
+	result := db.WithContext(ctx).Unscoped().Where("provider_id = ?", providerID).Delete(&entity.TenantModelInstance{})
+	return result.RowsAffected, result.Error
 }

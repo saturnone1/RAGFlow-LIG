@@ -19,8 +19,6 @@ import message from '@/components/ui/message';
 import { isDatasetId } from '@/utils/dataset-util';
 import { markListItemsDeleted } from '@/utils/list-deletion-util';
 import { ParseType } from '@/constants/knowledge';
-import { EmbeddingMigrationKeys } from '@/constants/embedding-migration';
-import { getAuthorization } from '@/utils/authorization-util';
 import { ListDeletionKey } from '@/constants/list-deletion';
 import { ResponsePostType, ResponseType } from '@/interfaces/database/base';
 import {
@@ -44,6 +42,7 @@ import {
 } from '@/interfaces/request/knowledge';
 import i18n from '@/locales/config';
 import kbService, {
+  checkEmbedding,
   clearWiki,
   deleteKnowledgeGraph,
   getArtifactGraph,
@@ -108,12 +107,29 @@ export const enum KnowledgeApiAction {
   DeleteDatasetStructure = 'deleteDatasetStructure',
   FetchArtifactAlteration = 'fetchArtifactAlteration',
   RunArtifactIndex = 'runArtifactIndex',
+  CheckKbEmbedding = 'checkKbEmbedding',
 }
 
 export const useKnowledgeBaseId = (): string => {
   const { id } = useParams();
 
   return (id as string) || '';
+};
+
+export const useCheckKbEmbedding = () => {
+  const knowledgeBaseId = useKnowledgeBaseId();
+
+  const { mutateAsync, isPending } = useMutation({
+    mutationKey: [KnowledgeApiAction.CheckKbEmbedding],
+    mutationFn: async (embedId: string) => {
+      const { data } = await checkEmbedding(knowledgeBaseId || '', {
+        embd_id: embedId,
+      });
+      return data;
+    },
+  });
+
+  return { checkKbEmbedding: mutateAsync, checking: isPending };
 };
 
 export const useTestRetrieval = () => {
@@ -376,9 +392,6 @@ export const useUpdateKnowledge = (shouldFetchList = false) => {
       const { data = {} } = await updateKb(kbId, requestBody);
       if (data.code === 0) {
         message.success(i18n.t(`message.updated`));
-        queryClient.invalidateQueries({
-          queryKey: EmbeddingMigrationKeys.status(kbId, getAuthorization()),
-        });
         queryClient.invalidateQueries({
           queryKey: DatasetPipelineConfigurationKeys.detail(kbId),
         });

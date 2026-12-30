@@ -14,7 +14,7 @@
 //  limitations under the License.
 //
 
-package embedding
+package task
 
 import (
 	"context"
@@ -48,12 +48,12 @@ func (d *flakyDriver) Embed(ctx context.Context, modelName *string, request mode
 	return d.stubDriver.Embed(ctx, modelName, request, apiConfig, embeddingConfig, usage)
 }
 
-func newFlakyEmbedder(driver *flakyDriver) *Encoder {
+func newFlakyEmbedder(driver *flakyDriver) *embedder {
 	return newFlakyEmbedderWithConfig(driver, &models.APIConfig{})
 }
 
-func newFlakyEmbedderWithConfig(driver *flakyDriver, cfg *models.APIConfig) *Encoder {
-	return &Encoder{model: models.NewEmbeddingModel(driver, strPtr("embed"), cfg, 128)}
+func newFlakyEmbedderWithConfig(driver *flakyDriver, cfg *models.APIConfig) *embedder {
+	return &embedder{model: models.NewEmbeddingModel(driver, strPtr("embed"), cfg, 128)}
 }
 
 // freezeBackoff shrinks the retry schedule to milliseconds and clears any
@@ -185,7 +185,7 @@ func TestEmbedderEncode_CooldownDoesNotBlockOtherProviderInstances(t *testing.T)
 }
 
 // Conversely, two workers embedding through the same provider instance must
-// land on one quota key: the resolver builds a fresh Encoder per tokenizer
+// land on one quota key: the resolver builds a fresh embedder per tokenizer
 // invocation, so per-value state would never be shared between them.
 func TestEmbedderQuotaKey_ScopesByProviderInstance(t *testing.T) {
 	cfg := &models.APIConfig{ApiKey: strPtr("key-a"), BaseURL: strPtr("https://a.example")}

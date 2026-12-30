@@ -624,7 +624,9 @@ func TestDatasetServiceUpdateDatasetResolvesEmbeddingInDatasetTenant(t *testing.
 	if err != nil {
 		t.Fatalf("get dataset: %v", err)
 	}
-	assertQueuedEmbedding(t, db, persisted, embeddingModelID)
+	if persisted.TenantEmbdID == nil || *persisted.TenantEmbdID != embeddingModelID {
+		t.Fatalf("expected tenant_embd_id %q, got %#v", embeddingModelID, persisted.TenantEmbdID)
+	}
 }
 
 func TestDatasetServiceUpdateDatasetValidatesName(t *testing.T) {
@@ -772,15 +774,17 @@ func TestDatasetServiceUpdateDatasetAcceptsProviderInstanceEmbedding(t *testing.
 	if code != common.CodeSuccess {
 		t.Fatalf("expected success code, got %d", code)
 	}
-	if result["embedding_migration"] == nil {
-		t.Fatal("expected a queued embedding migration")
+	if result["embedding_model"] != embeddingModel {
+		t.Fatalf("expected embedding model %q, got %#v", embeddingModel, result["embedding_model"])
 	}
 
 	persisted, err := dao.NewKnowledgebaseDAO().GetByID(ctx, db, "kb-1")
 	if err != nil {
 		t.Fatalf("get updated kb: %v", err)
 	}
-	assertQueuedEmbedding(t, db, persisted, "model-1")
+	if persisted.EmbdID != embeddingModel {
+		t.Fatalf("expected persisted embedding model %q, got %q", embeddingModel, persisted.EmbdID)
+	}
 }
 
 func TestDatasetServiceUpdateDatasetAcceptsEmbeddingModelID(t *testing.T) {
@@ -802,15 +806,20 @@ func TestDatasetServiceUpdateDatasetAcceptsEmbeddingModelID(t *testing.T) {
 	if code != common.CodeSuccess {
 		t.Fatalf("expected success code, got %d", code)
 	}
-	if result["embedding_migration"] == nil {
-		t.Fatal("expected a queued embedding migration")
+	if result["embedding_model"] != embeddingModelID {
+		t.Fatalf("expected embedding model %q, got %#v", embeddingModelID, result["embedding_model"])
 	}
 
 	persisted, err := dao.NewKnowledgebaseDAO().GetByID(ctx, db, "kb-1")
 	if err != nil {
 		t.Fatalf("get updated kb: %v", err)
 	}
-	assertQueuedEmbedding(t, db, persisted, embeddingModelID)
+	if persisted.EmbdID != embeddingModelID {
+		t.Fatalf("expected persisted embedding model %q, got %q", embeddingModelID, persisted.EmbdID)
+	}
+	if persisted.TenantEmbdID == nil || *persisted.TenantEmbdID != embeddingModelID {
+		t.Fatalf("expected persisted tenant_embd_id %q, got %#v", embeddingModelID, persisted.TenantEmbdID)
+	}
 }
 
 func TestDatasetServiceUpdateDatasetRejectsEmptyConnectorID(t *testing.T) {
@@ -1063,28 +1072,9 @@ func testDatasetUpdateService(t *testing.T) *DatasetService {
 	t.Helper()
 
 	return &DatasetService{
-		docEngine:    shadowUpdateEngine{},
 		kbDAO:        dao.NewKnowledgebaseDAO(),
 		documentDAO:  dao.NewDocumentDAO(),
 		connectorDAO: dao.NewConnectorDAO(),
-	}
-}
-
-type shadowUpdateEngine struct{ fakeChatDocEngine }
-
-func (shadowUpdateEngine) GetType() string { return "infinity" }
-
-func assertQueuedEmbedding(t *testing.T, db *gorm.DB, kb *entity.Knowledgebase, targetID string) {
-	t.Helper()
-	if kb.EmbdID != "BAAI/bge-large-zh-v1.5@Builtin" || kb.TenantEmbdID != nil || kb.IndexGeneration != 0 {
-		t.Fatal("saving a target model changed the serving index before verification")
-	}
-	var job entity.EmbeddingMigration
-	if err := db.Where("active_dataset_id = ?", kb.ID).Take(&job).Error; err != nil {
-		t.Fatal(err)
-	}
-	if job.TargetTenantModelID != targetID || job.TargetEmbeddingID != targetID || job.Phase != "waiting" {
-		t.Fatalf("incorrect queued target: %+v", job)
 	}
 }
 

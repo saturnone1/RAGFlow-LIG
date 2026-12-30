@@ -34,7 +34,6 @@ import (
 	"ragflow/internal/common"
 	"ragflow/internal/entity"
 	"ragflow/internal/entity/models"
-	"ragflow/internal/indexstate"
 	"ragflow/internal/permission"
 	permissionresponse "ragflow/internal/permission/response"
 	"ragflow/internal/service"
@@ -207,12 +206,6 @@ func (s *ChunkService) RetrievalTest(ctx context.Context, req *service.Retrieval
 		tenantIDs = append(tenantIDs, kb.TenantID)
 		kbRecords = append(kbRecords, kb)
 	}
-
-	boundContext, bindingErr := indexstate.BindDatasetIndexes(ctx, kbRecords...)
-	if bindingErr != nil {
-		return nil, bindingErr
-	}
-	ctx = boundContext
 
 	// Check if all kbs resolve to the same base embedding model
 	if len(kbRecords) > 1 {
@@ -677,7 +670,7 @@ func (s *ChunkService) Get(ctx context.Context, req *service.GetChunkRequest) (*
 		return nil, fmt.Errorf("chunk_id is required")
 	}
 
-	ctx, kb, err := s.getAccessibleKnowledgebase(ctx, req.DatasetID, permission.OperationRead)
+	kb, err := s.getAccessibleKnowledgebase(ctx, req.DatasetID, permission.OperationRead)
 	if err != nil {
 		return nil, err
 	}
@@ -856,19 +849,15 @@ func (s *ChunkService) getKnowledgebaseByID(ctx context.Context, datasetID strin
 	return s.kbDAO.GetByID(ctx, dao.DB, datasetID)
 }
 
-func (s *ChunkService) getAccessibleKnowledgebase(ctx context.Context, datasetID string, operation permission.Operation) (context.Context, *entity.Knowledgebase, error) {
+func (s *ChunkService) getAccessibleKnowledgebase(ctx context.Context, datasetID string, operation permission.Operation) (*entity.Knowledgebase, error) {
 	if err := s.checkDatasetAccess(ctx, datasetID, operation); err != nil {
-		return ctx, nil, err
+		return nil, err
 	}
 	kb, err := s.getKnowledgebaseByID(ctx, datasetID)
 	if err != nil || kb == nil {
-		return ctx, nil, fmt.Errorf("knowledge base not found")
+		return nil, fmt.Errorf("knowledge base not found")
 	}
-	bound, err := indexstate.BindDatasetIndexes(ctx, kb)
-	if err != nil {
-		return ctx, nil, err
-	}
-	return bound, kb, nil
+	return kb, nil
 }
 
 func (s *ChunkService) getDocumentsByIDs(ctx context.Context, docIDs []string) ([]*entity.Document, error) {
@@ -987,7 +976,7 @@ func (s *ChunkService) List(ctx context.Context, req *service.ListChunksRequest)
 		return nil, fmt.Errorf("document not found")
 	}
 
-	ctx, kb, err := s.getAccessibleKnowledgebase(ctx, doc.KbID, permission.OperationRead)
+	kb, err := s.getAccessibleKnowledgebase(ctx, doc.KbID, permission.OperationRead)
 	if err != nil {
 		return nil, err
 	}
@@ -1297,10 +1286,6 @@ func (s *ChunkService) SwitchChunks(ctx context.Context, datasetID, documentID s
 	if err != nil || kb == nil {
 		return fmt.Errorf("knowledge base not found")
 	}
-	ctx, err = indexstate.BindDatasetIndexes(ctx, kb)
-	if err != nil {
-		return err
-	}
 	targetTenantID := kb.TenantID
 
 	indexName := fmt.Sprintf("ragflow_%s", targetTenantID)
@@ -1446,10 +1431,6 @@ func (s *ChunkService) UpdateChunk(ctx context.Context, req *service.UpdateChunk
 	kb, err := s.getKnowledgebaseByID(ctx, req.DatasetID)
 	if err != nil || kb == nil {
 		return fmt.Errorf("knowledge base not found")
-	}
-	ctx, err = indexstate.BindDatasetIndexes(ctx, kb)
-	if err != nil {
-		return err
 	}
 	targetTenantID := kb.TenantID
 	language := datasetLanguageOf(kb)
@@ -1731,10 +1712,6 @@ func (s *ChunkService) RemoveChunks(ctx context.Context, req *service.RemoveChun
 	if err != nil || kb == nil {
 		return 0, fmt.Errorf("knowledge base not found")
 	}
-	ctx, err = indexstate.BindDatasetIndexes(ctx, kb)
-	if err != nil {
-		return 0, err
-	}
 	targetTenantID := kb.TenantID
 
 	indexName := fmt.Sprintf("ragflow_%s", targetTenantID)
@@ -1935,10 +1912,6 @@ func (s *ChunkService) storedChunkForEdit(ctx context.Context, req *service.Upda
 	}
 	kb, err := s.getKnowledgebaseByID(ctx, req.DatasetID)
 	if err != nil || kb == nil {
-		return nil, chunkLookupSkipped
-	}
-	ctx, err = indexstate.BindDatasetIndexes(ctx, kb)
-	if err != nil {
 		return nil, chunkLookupSkipped
 	}
 	indexName := fmt.Sprintf("ragflow_%s", kb.TenantID)

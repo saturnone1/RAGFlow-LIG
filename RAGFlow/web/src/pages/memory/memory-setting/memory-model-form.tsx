@@ -52,6 +52,7 @@ export const MemoryModelForm = ({
           render: (field) => (
             <EmbeddingSelect
               field={field}
+              isEdit={false}
               disabled={readOnly || data?.messages?.total_count > 0}
               resourceTenantId={resourceTenantId}
               accessUserId={accessUserId}

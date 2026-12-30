@@ -33,7 +33,6 @@ import (
 	"ragflow/internal/dao"
 	"ragflow/internal/entity"
 	modelModule "ragflow/internal/entity/models"
-	"ragflow/internal/indexstate"
 	"ragflow/internal/permission"
 	permissionresponse "ragflow/internal/permission/response"
 	"regexp"
@@ -47,13 +46,6 @@ import (
 // errModelConfigUnavailable marks model configuration failures that cannot be
 // repaired by retrying the same task.
 var errModelConfigUnavailable = errors.New("model configuration unavailable")
-
-func modelMutationErrorCode(err error) common.ErrorCode {
-	if errors.Is(err, indexstate.ErrModelBusy) {
-		return common.CodeConflict
-	}
-	return common.CodeServerError
-}
 
 func newModelDriverForBaseURL(driver modelModule.ModelDriver, providerName, region, baseURL string) (modelModule.ModelDriver, error) {
 	if driver == nil {
@@ -295,34 +287,25 @@ func (m *ModelProviderService) DeleteModelProvider(ctx context.Context, provider
 			}
 		}
 	}
-	err = dao.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if len(instances) > 0 {
-			instanceIDs := make([]string, len(instances))
-			for i, inst := range instances {
-				instanceIDs[i] = inst.ID
-			}
-			if _, err = m.modelDAO.DeleteByInstanceIDs(ctx, tx, instanceIDs); err != nil {
-				return err
-			}
-			if _, err = m.modelInstanceDAO.DeleteByProviderID(ctx, tx, provider.ID); err != nil {
-				return err
-			}
+	if len(instances) > 0 {
+		instanceIDs := make([]string, len(instances))
+		for i, inst := range instances {
+			instanceIDs[i] = inst.ID
 		}
-
-		deleted, err := m.modelProviderDAO.DeleteByID(ctx, tx, provider.ID)
-		if err != nil {
-			return err
+		if _, err = m.modelDAO.DeleteByInstanceIDs(ctx, dao.DB, instanceIDs); err != nil {
+			return common.CodeServerError, err
 		}
-		if deleted != 1 {
-			return gorm.ErrRecordNotFound
+		if _, err = m.modelInstanceDAO.DeleteByProviderID(ctx, dao.DB, provider.ID); err != nil {
+			return common.CodeServerError, err
 		}
-		return nil
-	})
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return common.CodeNotFound, fmt.Errorf("provider %s not found", providerName)
 	}
+
+	deleted, err := m.modelProviderDAO.DeleteByID(ctx, dao.DB, provider.ID)
 	if err != nil {
-		return modelMutationErrorCode(err), err
+		return common.CodeServerError, err
+	}
+	if deleted != 1 {
+		return common.CodeNotFound, fmt.Errorf("provider %s not found", providerName)
 	}
 
 	return common.CodeSuccess, nil
@@ -457,12 +440,12 @@ type CreateProviderInstanceRequest struct {
 }
 
 type AlterProviderInstanceRequest struct {
-	InstanceName string                    `json:"instance_name"`
-	APIKey       json.RawMessage           `json:"api_key"`
-	ClearAPIKey  bool                      `json:"clear_api_key"`
-	BaseURL      string                    `json:"base_url"`
-	Region       string                    `json:"region"`
-	ModelInfo    []CreateInstanceModelInfo `json:"model_info"`
+	InstanceName string                     `json:"instance_name"`
+	APIKey       json.RawMessage            `json:"api_key"`
+	ClearAPIKey  bool                       `json:"clear_api_key"`
+	BaseURL      string                     `json:"base_url"`
+	Region       string                     `json:"region"`
+	ModelInfo    *[]CreateInstanceModelInfo `json:"model_info" binding:"required"`
 }
 
 type DropProviderInstanceRequest struct {
@@ -2481,11 +2464,6 @@ func (m *ModelProviderService) AlterProviderInstance(ctx context.Context, provid
 		existingModelMap[model.ModelName] = model
 	}
 	submittedModelNames := make(map[string]bool)
-	if modelInfo == nil {
-		for name := range existingModelMap {
-			submittedModelNames[name] = true
-		}
-	}
 	if modelInfo != nil {
 		for _, model := range modelInfo {
 			if model.ModelName != "" {
@@ -2562,79 +2540,73 @@ func (m *ModelProviderService) AlterProviderInstance(ctx context.Context, provid
 		return common.CodeServerError, err
 	}
 	instanceUpdates["extra"] = string(extraBytes)
-	err = dao.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err = m.modelInstanceDAO.UpdateByID(ctx, tx, instance.ID, instanceUpdates); err != nil {
-			return fmt.Errorf("fail to update instance: %w", err)
-		}
+	if err = m.modelInstanceDAO.UpdateByID(ctx, dao.DB, instance.ID, instanceUpdates); err != nil {
+		return common.CodeServerError, fmt.Errorf("fail to update instance: %w", err)
+	}
 
-		// Upsert models: add new ones, update existing ones, inactivate ones no longer selected.
-		// Models no longer in the submitted model_info are soft deleted, like the
-		// dedicated drop-models endpoint, so their rows and references survive.
-		var idsToRemove []string
-		for name, mdl := range existingModelMap {
-			if !submittedModelNames[name] {
-				idsToRemove = append(idsToRemove, mdl.ID)
-			}
+	// Upsert models: add new ones, update existing ones, inactivate ones no longer selected.
+	// Models no longer in the submitted model_info are soft deleted, like the
+	// dedicated drop-models endpoint, so their rows and references survive.
+	var idsToRemove []string
+	for name, mdl := range existingModelMap {
+		if !submittedModelNames[name] {
+			idsToRemove = append(idsToRemove, mdl.ID)
 		}
-		if len(idsToRemove) > 0 {
-			if _, err = m.modelDAO.UpdateStatusByIDsAndScope(ctx, tx, idsToRemove, provider.ID, instance.ID, "inactive"); err != nil {
-				return err
-			}
+	}
+	if len(idsToRemove) > 0 {
+		if _, err = m.modelDAO.UpdateStatusByIDsAndScope(ctx, dao.DB, idsToRemove, provider.ID, instance.ID, "inactive"); err != nil {
+			return common.CodeServerError, err
 		}
+	}
 
-		// Add or update models from model_info.
-		if modelInfo != nil {
-			for _, mdl := range modelInfo {
-				if mdl.ModelName == "" {
-					continue
+	// Add or update models from model_info.
+	if modelInfo != nil {
+		for _, mdl := range modelInfo {
+			if mdl.ModelName == "" {
+				continue
+			}
+
+			if existingMdl, exists := existingModelMap[mdl.ModelName]; exists {
+				// Update existing model.
+				updates := make(map[string]interface{})
+				if len(mdl.ModelTypes) > 0 {
+					combinedType := entity.ModelType(0)
+					for _, t := range mdl.ModelTypes {
+						combinedType |= entity.ModelTypeFromString(t)
+					}
+					if int(combinedType) != existingMdl.ModelType {
+						updates["model_type"] = int(combinedType)
+					}
 				}
-
-				if existingMdl, exists := existingModelMap[mdl.ModelName]; exists {
-					// Update existing model.
-					updates := make(map[string]interface{})
-					if len(mdl.ModelTypes) > 0 {
-						combinedType := entity.ModelType(0)
-						for _, t := range mdl.ModelTypes {
-							combinedType |= entity.ModelTypeFromString(t)
-						}
-						if int(combinedType) != existingMdl.ModelType {
-							updates["model_type"] = int(combinedType)
-						}
+				mergedExtra := make(map[string]interface{})
+				if existingMdl.Extra != "" {
+					json.Unmarshal([]byte(existingMdl.Extra), &mergedExtra)
+				}
+				if mdl.Extra != nil {
+					for k, v := range mdl.Extra {
+						mergedExtra[k] = v
 					}
-					mergedExtra := make(map[string]interface{})
-					if existingMdl.Extra != "" {
-						json.Unmarshal([]byte(existingMdl.Extra), &mergedExtra)
+				}
+				if mdl.MaxTokens > 0 {
+					mergedExtra["max_tokens"] = mdl.MaxTokens
+				}
+				extraBytes, _ = json.Marshal(mergedExtra)
+				updates["extra"] = string(extraBytes)
+				if !strings.EqualFold(existingMdl.Status, "active") {
+					updates["status"] = "active"
+				}
+				if len(updates) > 0 {
+					if err = m.modelDAO.UpdateByID(ctx, dao.DB, existingMdl.ID, updates); err != nil {
+						return common.CodeServerError, err
 					}
-					if mdl.Extra != nil {
-						for k, v := range mdl.Extra {
-							mergedExtra[k] = v
-						}
-					}
-					if mdl.MaxTokens > 0 {
-						mergedExtra["max_tokens"] = mdl.MaxTokens
-					}
-					extraBytes, _ = json.Marshal(mergedExtra)
-					updates["extra"] = string(extraBytes)
-					if !strings.EqualFold(existingMdl.Status, "active") {
-						updates["status"] = "active"
-					}
-					if len(updates) > 0 {
-						if err = m.modelDAO.UpdateByID(ctx, tx, existingMdl.ID, updates); err != nil {
-							return err
-						}
-					}
-				} else {
-					// Add new model.
-					if err = m.addModelToInstance(ctx, tx, provider, instance, mdl); err != nil {
-						return err
-					}
+				}
+			} else {
+				// Add new model.
+				if err = m.addModelToInstance(ctx, dao.DB, provider, instance, mdl); err != nil {
+					return common.CodeServerError, err
 				}
 			}
 		}
-		return nil
-	})
-	if err != nil {
-		return modelMutationErrorCode(err), err
 	}
 
 	return common.CodeSuccess, nil
@@ -2719,7 +2691,7 @@ func (m *ModelProviderService) DropProviderInstances(ctx context.Context, provid
 		return nil
 	})
 	if err != nil {
-		return modelMutationErrorCode(err), err
+		return common.CodeServerError, err
 	}
 
 	return common.CodeSuccess, nil
@@ -2794,7 +2766,7 @@ func (m *ModelProviderService) DropInstanceModels(ctx context.Context, providerI
 	}
 
 	if _, err = m.modelDAO.UpdateStatusByIDsAndScope(ctx, dao.DB, idsToDelete, provider.ID, instance.ID, "inactive"); err != nil {
-		return modelMutationErrorCode(err), err
+		return common.CodeServerError, err
 	}
 
 	return common.CodeSuccess, nil
@@ -3065,7 +3037,7 @@ func (m *ModelProviderService) AlterModel(ctx context.Context, providerName, ins
 
 	if len(toUpdate) > 0 {
 		if err = m.modelDAO.UpdateByID(ctx, dao.DB, model.ID, toUpdate); err != nil {
-			return modelMutationErrorCode(err), err
+			return common.CodeServerError, err
 		}
 	}
 

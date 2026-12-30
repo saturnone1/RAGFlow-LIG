@@ -545,8 +545,6 @@ func setupServiceTestDBWithDSN(t *testing.T, dsn string) *gorm.DB {
 	models := []interface{}{
 		&entity.Document{},
 		&entity.Knowledgebase{},
-		&entity.EmbeddingMigration{},
-		&entity.DatasetMutation{},
 		&entity.PipelineOperationLog{},
 		&entity.Task{},
 		&entity.IngestionTask{},

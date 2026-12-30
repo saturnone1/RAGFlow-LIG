@@ -22,7 +22,6 @@ import (
 	"fmt"
 	"os"
 	"ragflow/internal/common"
-	"ragflow/internal/indexstate"
 	"ragflow/internal/server/config"
 	"reflect"
 	"strconv"
@@ -423,7 +422,6 @@ func isConnectionLevelError(err error) bool {
 
 // Engine Infinity engine implementation using Go SDK
 type Engine struct {
-	indexes                *indexstate.Store
 	config                 config.InfinityConfig
 	client                 *infinityClient
 	mappingFileName        string

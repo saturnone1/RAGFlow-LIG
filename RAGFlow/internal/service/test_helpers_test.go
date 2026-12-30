@@ -73,8 +73,6 @@ func setupServiceTestDB(t *testing.T) *gorm.DB {
 		&entity.Knowledgebase{},
 		&entity.Task{},
 		&entity.IngestionTask{},
-		&entity.EmbeddingMigration{},
-		&entity.DatasetMutation{},
 		&entity.IngestionTaskLog{},
 		&entity.PipelineOperationLog{},
 		&entity.UserCanvas{},

@@ -9,11 +9,11 @@ import (
 
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
-	"ragflow/internal/embedding"
 	"ragflow/internal/entity"
 	modelModule "ragflow/internal/entity/models"
 	"ragflow/internal/ingestion/component"
 	"ragflow/internal/ingestion/component/schema"
+	"ragflow/internal/ingestion/task"
 	"ragflow/internal/permission"
 	permissionresponse "ragflow/internal/permission/response"
 	"ragflow/internal/service"
@@ -101,7 +101,7 @@ func (d *DatasetService) CheckEmbedding(ctx context.Context, datasetID string, r
 			results: make([]service.EmbeddingCheckResult, 0, len(samples)),
 			sims:    make([]float64, 0, len(samples)),
 		}
-		encoder := embedding.NewEncoder(embeddingModel)
+		encoder := task.NewEmbeddingEncoder(embeddingModel)
 		for _, sample := range samples {
 			_, vector, err := component.EmbedChunkText(ctx, encoder, sample.Title, sample.Content, sample.TitleWeight)
 			if err != nil {

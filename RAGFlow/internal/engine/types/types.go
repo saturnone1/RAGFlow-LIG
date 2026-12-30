@@ -46,7 +46,6 @@ type SearchRequest struct {
 	// Filtering
 	Filter             map[string]interface{} // Filters for search
 	IncludeUnavailable bool                   // Do not add the retrieval-only available_int=1 default
-	StoredRows         bool                   // Internal index-copy scan: preserve physical field names and values
 
 	// Match expressions
 	MatchExprs []interface{} // List of match expressions: [matchText, matchDense, fusionExpr]

@@ -38,7 +38,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
-	"ragflow/internal/clientocr"
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
 	"ragflow/internal/engine"
@@ -224,16 +223,6 @@ func Run(ctx context.Context, serverName string, arguments *bootstrap.ServerArgs
 
 	// Setup routes
 	r.Setup(ginEngine)
-	cleanupCtx, cancelCleanup := context.WithCancel(ctx)
-	cleanupDone := make(chan struct{})
-	go func() {
-		defer close(cleanupDone)
-		clientocr.RunCleanup(cleanupCtx, dao.DB)
-	}()
-	defer func() {
-		cancelCleanup()
-		<-cleanupDone
-	}()
 
 	cache := service.NewChatChannelRuntimeCache(kvrocks.Get().GetClient())
 	service.SetChatChannelRuntimeProvider(cache.Read)

@@ -42,22 +42,20 @@ func (s *FileService) DeleteFiles(ctx context.Context, fileIDs []string) error {
 		}
 	}
 
-	return s.withLinkedDatasetMutation(ctx, files, func(bound context.Context) error {
-		for _, fileID := range fileIDs {
-			file := filesByID[fileID]
-			if file.SourceType == FileSourceDataset {
-				continue
-			}
-			if file.Type == FileTypeFolder {
-				if err = s.deleteFolderRecursive(bound, file); err != nil {
-					return fmt.Errorf("failed to delete folder: %w", err)
-				}
-			} else if err = s.deleteSingleFile(bound, file); err != nil {
-				return fmt.Errorf("failed to delete file: %w", err)
-			}
+	for _, fileID := range fileIDs {
+		file := filesByID[fileID]
+		if file.SourceType == FileSourceDataset {
+			continue
 		}
-		return nil
-	})
+		if file.Type == FileTypeFolder {
+			if err = s.deleteFolderRecursive(ctx, file); err != nil {
+				return fmt.Errorf("failed to delete folder: %w", err)
+			}
+		} else if err = s.deleteSingleFile(ctx, file); err != nil {
+			return fmt.Errorf("failed to delete file: %w", err)
+		}
+	}
+	return nil
 }
 
 // deleteSingleFile deletes a single file (not folder)
