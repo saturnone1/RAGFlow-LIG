@@ -94,7 +94,7 @@ func TestMinerUExtractionSwitches(t *testing.T) {
 						t.Fatal(err)
 					}
 					out, err := component.Invoke(t.Context(), db, map[string]any{
-						"binary": []byte("%PDF-1.4"), "name": "sample.pdf",
+						"binary": plainPasswordFixture(t), "name": "sample.pdf",
 						"file_type": "pdf", "tenant_id": "test-tenant",
 					})
 					if err != nil {
@@ -162,7 +162,7 @@ func TestMinerUV1RejectsDisabledExtraction(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, err = component.Invoke(t.Context(), db, map[string]any{
-				"binary": []byte("%PDF-1.4"), "name": "sample.pdf",
+				"binary": plainPasswordFixture(t), "name": "sample.pdf",
 				"file_type": "pdf", "tenant_id": "test-tenant",
 			})
 			if err == nil || !strings.Contains(err.Error(), "V1 does not support disabling formula or table extraction") {
@@ -227,7 +227,7 @@ func TestMinerUV1EnabledExtractionPreservesJob(t *testing.T) {
 				t.Fatal(err)
 			}
 			out, err := component.Invoke(t.Context(), db, map[string]any{
-				"binary": []byte("%PDF-1.4"), "name": "sample.pdf",
+				"binary": plainPasswordFixture(t), "name": "sample.pdf",
 				"file_type": "pdf", "tenant_id": "test-tenant",
 			})
 			if err != nil {

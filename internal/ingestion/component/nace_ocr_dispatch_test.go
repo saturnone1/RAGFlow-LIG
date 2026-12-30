@@ -143,7 +143,7 @@ func TestDispatch_PDFNaceOCR(t *testing.T) {
 			}
 			c := &ParserComponent{setups: setups}
 			out, err := c.Invoke(t.Context(), nil, map[string]any{
-				"binary":    []byte("%PDF-1.4"),
+				"binary":    makeTestPDF(1),
 				"file_type": "pdf",
 				"name":      "sample.pdf",
 				"tenant_id": "test-tenant",

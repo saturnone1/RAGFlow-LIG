@@ -245,7 +245,7 @@ func TestImageOCRReleasesMediaAdmissionBeforeRequest(t *testing.T) {
 			}
 			item := result.JSON[0].ToMap()
 			if fail {
-				if item["text"] != "" || !strings.Contains(strings.Join(result.Warnings, "\n"), "fixture OCR unavailable") {
+				if item["text"] != "" || !strings.Contains(strings.Join(result.Warnings, "\n"), "503") {
 					t.Fatalf("failure result=%+v warnings=%v", item, result.Warnings)
 				}
 			} else if item["text"] != "Remote OCR text." || len(result.Warnings) != 0 {
@@ -280,7 +280,7 @@ func TestImageOCRFailureRetainsAttachment(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(requests.list()) != 1 || !strings.Contains(strings.Join(res.Warnings, "\n"), "fixture OCR unavailable") {
+			if len(requests.list()) != 1 || !strings.Contains(strings.Join(res.Warnings, "\n"), "503") {
 				t.Fatalf("OCR failure was not reported: requests=%v warnings=%v", requests.list(), res.Warnings)
 			}
 			item := res.JSON[0].ToMap()
@@ -490,7 +490,7 @@ func TestImageOCRFailureReachesProgressMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(strings.Join(messages, "\n"), "WARNING: image OCR unavailable") ||
-		!strings.Contains(strings.Join(messages, "\n"), "fixture OCR unavailable") {
+		!strings.Contains(strings.Join(messages, "\n"), "503") {
 		t.Fatalf("failure absent from actual Parser progress: %q", messages)
 	}
 	if item := out["json"].([]parser.DocItem)[0].ToMap(); item["image"] == "" || item["text"] != "" {

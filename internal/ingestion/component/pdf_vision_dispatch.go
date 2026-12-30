@@ -1909,22 +1909,18 @@ func defaultResolveMinerUModelForDispatch(ctx context.Context, db *gorm.DB, tena
 // resolvePaddleOCRModelForDispatch resolves the OCR model used by the
 // PaddleOCR PDF dispatch. modelID is the raw layout_recognizer value: a bare
 // tenant model UUID (no "@") selects that exact model regardless of provider
-// spelling ("PaddleOCR" or "PaddleOCR.local"); a composite name or empty value
-// falls back to the tenant's first PaddleOCR OCR model, mirroring
-// by_paddleocr which uses get_first_provider_model_name(tenant, "PaddleOCR").
+// spelling ("PaddleOCR" or "PaddleOCR.local").
 //
-// Known limitation: composite names such as "some-model@instance@PaddleOCR.local"
-// (an explicit local selection) are not recognized here. Any value containing
-// "@" falls through to resolveTenantOCRModelByProvider("PaddleOCR"), which
-// returns the tenant's first active PaddleOCR OCR model - potentially the
-// local one - when both the local ("PaddleOCR.local") and the cloud
-// ("PaddleOCR") providers are configured. The path behaves the same
-// way; if exact selection is required, pass the model's tenant-model UUID
-// instead.
+// Composite model names select their exact provider instance. An empty selector
+// uses the tenant's default PaddleOCR model.
 var resolvePaddleOCRModelForDispatch = defaultResolvePaddleOCRModelForDispatch
 
 func defaultResolvePaddleOCRModelForDispatch(ctx context.Context, db *gorm.DB, tenantID, modelID string) (modelModule.ModelDriver, string, string, *modelModule.APIConfig, error) {
-	if strings.TrimSpace(modelID) != "" && !strings.Contains(modelID, "@") {
+	if strings.Contains(modelID, "@") {
+		driver, name, memberID, apiConfig, _, err := resolveModelConfig(ctx, db, tenantID, entity.ModelTypeOCR, modelID)
+		return driver, name, memberID, apiConfig, err
+	}
+	if strings.TrimSpace(modelID) != "" {
 		resolved, err := resolveModelConfigByRef(ctx, db, tenantID, entity.ModelTypeOCR, modelID)
 		if err != nil {
 			return nil, "", "", nil, err

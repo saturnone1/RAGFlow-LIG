@@ -37,7 +37,7 @@ func TestPDFDispatchNormalizesBeforeOutputsAndEnhancement(t *testing.T) {
 		return &monkeyOCRv2FakeDriver{}, "monkey", "", &modelModule.APIConfig{}, 0, nil
 	}
 	setup := schema.ParserSetup{"parse_method": "monkeyocrv2", "monkeyocrv2_server_url": server.URL}
-	result, handled, err := maybeDispatchPDFVision(t.Context(), nil, utility.FileTypePDF, "sample.pdf", []byte("pdf"), nil, map[string]schema.ParserSetup{"pdf": setup})
+	result, handled, err := maybeDispatchPDFVision(t.Context(), nil, utility.FileTypePDF, "sample.pdf", plainPasswordFixture(t), nil, map[string]schema.ParserSetup{"pdf": setup})
 	if err != nil || !handled || !result.Produced() || len(result.JSON) == 0 {
 		t.Fatalf("dispatch did not emit structured JSON: %+v, %v", result, err)
 	}
@@ -48,7 +48,7 @@ func TestPDFDispatchNormalizesBeforeOutputsAndEnhancement(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out, err := component.Invoke(t.Context(), nil, map[string]any{"binary": []byte("pdf"), "file_type": "pdf", "name": "sample.pdf", "tenant_id": "tenant-1"})
+		out, err := component.Invoke(t.Context(), nil, map[string]any{"binary": plainPasswordFixture(t), "file_type": "pdf", "name": "sample.pdf", "tenant_id": "tenant-1"})
 		if err != nil {
 			t.Fatal(err)
 		}

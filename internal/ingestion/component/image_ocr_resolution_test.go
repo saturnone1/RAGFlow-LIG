@@ -229,7 +229,7 @@ func TestImageOCRCloudDefaultEndpointWarning(t *testing.T) {
 			ctx := common.WithSessionID(t.Context(), "image-ocr-fallback")
 			text, err := extractSelectedImageOCR(ctx, db, "tenant-1", "model-b", data)
 			if fail {
-				if err == nil || !strings.Contains(err.Error(), "fixture OCR unavailable") {
+				if err == nil || !strings.Contains(err.Error(), "503") {
 					t.Fatalf("remote error was lost: %v", err)
 				}
 			} else if err != nil || text != "Selected instance B." {
