@@ -26,11 +26,11 @@ import {
   ConnectFileToKnowledgeMode,
   IConnectRequestBody,
 } from '@/interfaces/request/file-manager';
-import fileManagerService from '@/services/file-manager-service';
-import api from '@/utils/api';
+import fileManagerService, {
+  connectFilesToDatasets,
+} from '@/services/file-manager-service';
 import { downloadFileFromBlob } from '@/utils/file-util';
 import { markListItemsDeleted } from '@/utils/list-deletion-util';
-import request from '@/utils/request';
 import {
   useMutation,
   useQuery,
@@ -185,8 +185,8 @@ export const useFetchParentFolderList = () => {
     enabled: !!id,
     queryFn: async () => {
       const { data } = await fileManagerService.getAllParentFolder(
-        {},
-        `${id}/ancestors`,
+        { id },
+        true,
       );
 
       return data?.data?.parent_folders?.toReversed() ?? [];
@@ -310,7 +310,7 @@ export const useDownloadFile = () => {
   } = useMutation({
     mutationKey: [FileApiAction.DownloadFile],
     mutationFn: async (params: { id: string; filename?: string }) => {
-      const response = await fileManagerService.getFile({}, params.id);
+      const response = await fileManagerService.getFile(params.id);
       const blob = new Blob([response.data], { type: response.data.type });
       downloadFileFromBlob(blob, params.filename);
     },
@@ -413,10 +413,10 @@ export const useConnectToKnowledge = () => {
         kbsInfo: IFile['kbs_info'];
       },
     ) => {
-      const { data } = await request.post(api.connectFileToKnowledge, {
-        data: { fileIds: params.fileIds, kbIds: params.kbIds },
-        params: { mode: params.mode },
-      });
+      const { data } = await connectFilesToDatasets(
+        { fileIds: params.fileIds, kbIds: params.kbIds },
+        params.mode,
+      );
       if (data.code === 0) {
         message.success(t('message.operated'));
         await queryClient.invalidateQueries({

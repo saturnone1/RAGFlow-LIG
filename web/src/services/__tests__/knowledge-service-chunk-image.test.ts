@@ -15,18 +15,13 @@
  */
 
 import kbService from '@/services/knowledge-service';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 
 const mockPatch = (request as unknown as { patch: jest.Mock }).patch;
 
-jest.mock('@/utils/request', () => ({
-  __esModule: true,
-  default: Object.assign(jest.fn(), { patch: jest.fn() }),
-}));
-
 jest.mock('@/utils/next-request', () => ({
   __esModule: true,
-  default: jest.fn(),
+  default: Object.assign(jest.fn(), { patch: jest.fn() }),
 }));
 
 jest.mock('@/utils/api', () => ({
@@ -53,9 +48,7 @@ describe('kbService.setChunk image update mode', () => {
 
     expect(mockPatch).toHaveBeenCalledWith(
       '/datasets/kb-1/documents/doc-1/chunks/chunk-1',
-      expect.objectContaining({
-        data: expect.objectContaining({ image_update_mode: 'replace' }),
-      }),
+      expect.objectContaining({ image_update_mode: 'replace' }),
     );
   });
 
@@ -70,9 +63,7 @@ describe('kbService.setChunk image update mode', () => {
 
     expect(mockPatch).toHaveBeenCalledWith(
       '/datasets/kb-1/documents/doc-1/chunks/chunk-1',
-      expect.objectContaining({
-        data: expect.objectContaining({ image_update_mode: 'append' }),
-      }),
+      expect.objectContaining({ image_update_mode: 'append' }),
     );
   });
 
@@ -84,7 +75,7 @@ describe('kbService.setChunk image update mode', () => {
       content: 'updated content',
     });
 
-    const [, config] = mockPatch.mock.calls[0];
-    expect(config.data.image_update_mode).toBeUndefined();
+    const [, body] = mockPatch.mock.calls[0];
+    expect(body.image_update_mode).toBeUndefined();
   });
 });

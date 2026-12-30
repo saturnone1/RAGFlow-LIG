@@ -10,7 +10,7 @@ describe('buildDocumentIngestPayload', () => {
       }),
     ).toEqual({
       doc_ids: ['doc-1'],
-      run: 1,
+      run: '1',
       delete: true,
       apply_kb: true,
     });
@@ -19,12 +19,12 @@ describe('buildDocumentIngestPayload', () => {
   it('adds delete when a parse request has no options', () => {
     expect(
       buildDocumentIngestPayload({ documentIds: ['doc-1'], run: 1 }),
-    ).toEqual({ doc_ids: ['doc-1'], run: 1, delete: true });
+    ).toEqual({ doc_ids: ['doc-1'], run: '1', delete: true });
   });
 
   it('does not add delete to a cancel request', () => {
     expect(
       buildDocumentIngestPayload({ documentIds: ['doc-1'], run: 2 }),
-    ).toEqual({ doc_ids: ['doc-1'], run: 2 });
+    ).toEqual({ doc_ids: ['doc-1'], run: '2' });
   });
 });

@@ -145,8 +145,8 @@ export const getBase64FromUploadFileList = async (fileList?: UploadFile[]) => {
 async function fetchPreviewBlob(id: string, resource: 'document' | 'files') {
   const response =
     resource === 'files'
-      ? await fileManagerService.getFile({}, id)
-      : await fileManagerService.getDocumentFile({}, id);
+      ? await fileManagerService.getFile(id)
+      : await fileManagerService.getDocumentFile(id);
   return new Blob([response.data], { type: response.data.type });
 }
 

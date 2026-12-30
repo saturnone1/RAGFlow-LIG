@@ -184,7 +184,7 @@ it.each([0, 102])(
       expect(await result.current.invites.agreeTenant('tenant-1')).toBe(code);
     });
 
-    expect(mockRemoveToken).toHaveBeenCalledWith({}, 'token-1');
+    expect(mockRemoveToken).toHaveBeenCalledWith('token-1');
     expect(mockDeleteTenantUser).toHaveBeenCalledWith({
       tenantId: 'tenant-1',
       userId: 'user-1',

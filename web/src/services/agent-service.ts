@@ -22,7 +22,7 @@ import {
 import { IAgentWebhookTraceRequest } from '@/interfaces/request/agent';
 import api from '@/utils/api';
 import { registerNextServer } from '@/utils/register-server';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 import dayjs from 'dayjs';
 
 const {
@@ -275,13 +275,13 @@ export const fetchWebhookTrace = (
 };
 
 export const issueAgentWebhookCredential = (id: string) =>
-  request.post(api.issueAgentWebhookCredential(id), { data: {} });
+  request.post(api.issueAgentWebhookCredential(id), {});
 
 export const revokeAgentWebhookCredential = (id: string) =>
   request.delete(api.revokeAgentWebhookCredential(id));
 
 export function createAgentSession({ id, name }: { id: string; name: string }) {
-  return request.post(api.createAgentSession(id), { data: { name } });
+  return request.post(api.createAgentSession(id), { name });
 }
 
 export const deleteAgentSession = (canvasId: string, sessionId: string) => {

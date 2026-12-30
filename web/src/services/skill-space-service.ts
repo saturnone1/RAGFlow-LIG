@@ -15,7 +15,7 @@
  */
 
 import api from '@/utils/api';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 
 export interface SkillSpace {
   id: string;

@@ -235,7 +235,7 @@ describe('document cancel chain (list polling + stop-loss retry)', () => {
       ),
     );
     await waitFor(() => expect(mockIngest).toHaveBeenCalledTimes(1));
-    expect(mockIngest).toHaveBeenCalledWith({ doc_ids: [docId], run: 2 });
+    expect(mockIngest).toHaveBeenCalledWith({ doc_ids: [docId], run: '2' });
 
     await advanceSeconds(35);
 
@@ -245,7 +245,7 @@ describe('document cancel chain (list polling + stop-loss retry)', () => {
     // not depend on the list data changing between polls.
     expect(mockList.mock.calls.length).toBeGreaterThanOrEqual(55);
     expect(mockIngest).toHaveBeenCalledTimes(2);
-    expect(mockIngest).toHaveBeenLastCalledWith({ doc_ids: [docId], run: 2 });
+    expect(mockIngest).toHaveBeenLastCalledWith({ doc_ids: [docId], run: '2' });
 
     // The retry is latched: the overdue window must not produce a request
     // storm, and the poll falls back to the slow cadence.

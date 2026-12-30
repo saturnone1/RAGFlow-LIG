@@ -61,10 +61,12 @@ const methods = {
   addProviderInstance: {
     url: addProviderInstance,
     method: 'post',
+    timeout: 0,
   },
   verifyProviderConnection: {
     url: verifyProviderConnection,
     method: 'post',
+    timeout: 0,
   },
   listProviderModels: {
     url: listProviderModels,
@@ -85,10 +87,12 @@ const methods = {
   addInstanceModel: {
     url: addInstanceModel,
     method: 'post',
+    timeout: 0,
   },
   editInstanceModel: {
     url: editInstanceModel,
     method: 'put',
+    timeout: 0,
   },
   deleteProviderInstance: {
     url: deleteProviderInstance,
@@ -101,6 +105,7 @@ const methods = {
   patchInstanceModel: {
     url: patchInstanceModel,
     method: 'patch',
+    timeout: 0,
   },
   deleteInstanceModels: {
     url: deleteInstanceModels,
@@ -109,6 +114,7 @@ const methods = {
   updateProviderInstance: {
     url: updateProviderInstance,
     method: 'put',
+    timeout: 0,
   },
 } as const;
 

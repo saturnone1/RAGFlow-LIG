@@ -179,18 +179,23 @@ export const useCreateChunk = () => {
   return { data, loading, createChunk: mutateAsync };
 };
 
+const ChunkKeys = {
+  detail: (datasetId?: string, documentId?: string, chunkId?: string) =>
+    ['fetchChunk', datasetId, documentId, chunkId] as const,
+};
+
 export const useFetchChunk = (
   chunkId?: string,
   documentId?: string,
 ): ResponseType<any> => {
   const { knowledgeId } = useGetKnowledgeSearchParams();
-  const { data } = useQuery({
-    queryKey: ['fetchChunk', knowledgeId, documentId, chunkId],
+  const { data } = useQuery<ResponseType<any>>({
+    queryKey: ChunkKeys.detail(knowledgeId, documentId, chunkId),
     enabled: !!chunkId && !!documentId && !!knowledgeId,
-    initialData: {},
+    initialData: { code: 0, message: '', status: 0 },
     gcTime: 0,
     queryFn: async () => {
-      const data = await kbService.getChunk({
+      const { data } = await kbService.getChunk({
         kb_id: knowledgeId,
         doc_id: documentId,
         chunk_id: chunkId,

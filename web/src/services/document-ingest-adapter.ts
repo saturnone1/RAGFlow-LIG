@@ -5,7 +5,7 @@ export type DocumentIngestOption = {
 
 export type DocumentIngestPayload = {
   doc_ids: string[];
-  run: number;
+  run: string;
   delete?: boolean;
   apply_kb?: boolean;
 };
@@ -21,7 +21,7 @@ export const buildDocumentIngestPayload = ({
 }): DocumentIngestPayload => {
   const payload = {
     doc_ids: documentIds,
-    run,
+    run: String(run),
     ...(option || {}),
   };
 

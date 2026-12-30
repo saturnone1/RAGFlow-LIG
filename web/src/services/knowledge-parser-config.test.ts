@@ -5,10 +5,6 @@ jest.mock('@/utils/next-request', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
-jest.mock('@/utils/request', () => ({
-  __esModule: true,
-  default: {},
-}));
 jest.mock('@/utils/api', () => ({
   __esModule: true,
   default: {},

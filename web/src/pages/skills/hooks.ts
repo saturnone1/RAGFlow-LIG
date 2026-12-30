@@ -155,7 +155,7 @@ export const useFileContent = (fileId: string | null) => {
     queryKey: fileContentQueryKey(fileId || ''),
     queryFn: async (): Promise<string | null> => {
       if (!fileId) return null;
-      const response = await fileManagerService.getFile({}, fileId);
+      const response = await fileManagerService.getFile(fileId);
       const blob = response.data as Blob;
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -179,7 +179,7 @@ export const useSkills = () => {
   // Fetch file content (kept for backward compatibility)
   const fetchFileContent = async (fileId: string): Promise<string | null> => {
     try {
-      const response = await fileManagerService.getFile({}, fileId);
+      const response = await fileManagerService.getFile(fileId);
       const blob = response.data as Blob;
       return new Promise((resolve, reject) => {
         const reader = new FileReader();

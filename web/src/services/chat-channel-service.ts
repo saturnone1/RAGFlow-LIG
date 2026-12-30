@@ -15,8 +15,8 @@
  */
 
 import api from '@/utils/api';
-import registerServer from '@/utils/register-server';
-import request from '@/utils/request';
+import { registerNextServer } from '@/utils/register-server';
+import request from '@/utils/next-request';
 
 const { chatChannelSet, chatChannelList } = api;
 const methods = {
@@ -30,16 +30,13 @@ const methods = {
   },
 } as const;
 
-const chatChannelService = registerServer<keyof typeof methods>(
-  methods,
-  request,
-);
+const chatChannelService = registerNextServer<keyof typeof methods>(methods);
 
 export const fetchChatChannelDetail = (id: string) =>
   request.get(api.chatChannelDetail(id));
 
 export const updateChatChannel = (id: string, data: Record<string, any>) =>
-  request.patch(api.chatChannelUpdate(id), { data });
+  request.patch(api.chatChannelUpdate(id), data);
 
 export const deleteChatChannel = (id: string) =>
   request.delete(api.chatChannelDel(id));

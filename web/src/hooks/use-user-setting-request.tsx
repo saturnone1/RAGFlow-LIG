@@ -301,7 +301,7 @@ export const useRemoveSystemToken = () => {
   } = useMutation({
     mutationKey: [UserSettingApiAction.RemoveSystemToken],
     mutationFn: async (token: string) => {
-      const { data } = await userService.removeToken({}, token);
+      const { data } = await userService.removeToken(token);
       if (data.code === 0) {
         message.success(t('message.deleted'));
         queryClient.invalidateQueries({

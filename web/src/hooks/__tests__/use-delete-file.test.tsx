@@ -16,11 +16,6 @@ jest.mock('@/components/ui/message', () => ({
   default: { success: jest.fn(), error: jest.fn() },
 }));
 
-// @/utils/request pulls in the legacy i18n/locales graph that touches
-// import.meta.env, which jest cannot transform; the delete mutation never
-// calls it directly, so stub the module.
-jest.mock('@/utils/request', () => ({ __esModule: true, default: jest.fn() }));
-
 jest.mock('@/utils/file-util', () => ({ downloadFileFromBlob: jest.fn() }));
 
 jest.mock('react-i18next', () => ({

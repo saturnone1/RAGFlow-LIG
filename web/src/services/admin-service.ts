@@ -24,7 +24,7 @@ import { Routes } from '@/routes';
 import api from '@/utils/api';
 import { adminStorage } from '@/utils/authorization-util';
 import { convertTheKeysOfTheObjectToSnake } from '@/utils/common-util';
-import { ResultCode, RetcodeMessage } from '@/utils/request';
+import { ResultCode, RetcodeMessage } from '@/utils/next-request';
 import {
   adaptServiceDetail,
   adaptServiceList,

@@ -15,8 +15,7 @@
  */
 
 import api from '@/utils/api';
-import registerServer from '@/utils/register-server';
-import request from '@/utils/request';
+import { registerNextServer } from '@/utils/register-server';
 
 const { llmTools } = api;
 
@@ -27,6 +26,6 @@ const methods = {
   },
 } as const;
 
-const pluginService = registerServer<keyof typeof methods>(methods, request);
+const pluginService = registerNextServer<keyof typeof methods>(methods);
 
 export default pluginService;

@@ -15,18 +15,13 @@
  */
 
 import kbService from '@/services/knowledge-service';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 
 const mockGet = (request as unknown as { get: jest.Mock }).get;
 
-jest.mock('@/utils/request', () => ({
-  __esModule: true,
-  default: Object.assign(jest.fn(), { get: jest.fn() }),
-}));
-
 jest.mock('@/utils/next-request', () => ({
   __esModule: true,
-  default: jest.fn(),
+  default: Object.assign(jest.fn(), { get: jest.fn() }),
 }));
 
 jest.mock('@/utils/api', () => ({
