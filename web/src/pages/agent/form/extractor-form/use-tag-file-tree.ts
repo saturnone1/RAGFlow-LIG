@@ -103,9 +103,10 @@ export function useTagFileTree(value?: string, accessUserId?: string | null) {
       const response = await fileManagerService
         .getAllParentFolder(
           {
-            ...(accessUserId ? { access_user_id: accessUserId } : {}),
+            id: value,
+            params: accessUserId ? { access_user_id: accessUserId } : undefined,
           },
-          `${value}/ancestors`,
+          true,
         )
         .catch(() => null);
       if (!response) {

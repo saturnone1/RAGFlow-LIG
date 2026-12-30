@@ -78,21 +78,19 @@ const AgentLogPage: React.FC = () => {
       title: t('flow.userId'),
       dataIndex: 'user_id',
       key: 'user_id',
-      render: (text: string) => <span>{text}</span>,
+      render: (record: IAgentLogResponse) => <span>{record.user_id}</span>,
     },
     {
       title: t('flow.logTitle'),
       dataIndex: 'title',
       key: 'title',
-      render: (_text: string, record: IAgentLogResponse) => (
-        <span>{record.name}</span>
-      ),
+      render: (record: IAgentLogResponse) => <span>{record.name}</span>,
     },
     {
       title: t('flow.state'),
       dataIndex: 'state',
       key: 'state',
-      render: (_text: string, record: IAgentLogResponse) => (
+      render: (record: IAgentLogResponse) => (
         <div
           className="size-2 rounded-full"
           style={{ backgroundColor: record.errors ? 'red' : 'green' }}
@@ -109,7 +107,7 @@ const AgentLogPage: React.FC = () => {
       dataIndex: 'update_date',
       key: 'update_date',
       sortable: true,
-      render(_text: string, record: IAgentLogResponse) {
+      render(record: IAgentLogResponse) {
         return formatDate(record.update_time);
       },
     },
@@ -118,7 +116,7 @@ const AgentLogPage: React.FC = () => {
       dataIndex: 'create_date',
       key: 'create_date',
       sortable: true,
-      render(_text: string, record: IAgentLogResponse) {
+      render(record: IAgentLogResponse) {
         return formatDate(record.create_time);
       },
     },
@@ -373,12 +371,7 @@ const AgentLogPage: React.FC = () => {
                     {columns.map((column) => (
                       <TableCell key={column.dataIndex}>
                         {column.render
-                          ? column.render(
-                              item[
-                                column.dataIndex as keyof IAgentLogResponse
-                              ] as string,
-                              item,
-                            )
+                          ? column.render(item)
                           : (item[
                               column.dataIndex as keyof typeof item
                             ] as string)}

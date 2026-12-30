@@ -26,6 +26,7 @@ import {
 import {
   ControllerRenderProps,
   DefaultValues,
+  FieldErrors,
   FieldValues,
   SubmitHandler,
   UseFormTrigger,
@@ -170,9 +171,13 @@ export interface DynamicFormRef {
 }
 
 // Generate Zod validation schema based on field configurations
+interface NestedSchema {
+  [key: string]: ZodSchema | NestedSchema;
+}
+
 export const generateSchema = (fields: FormFieldConfig[]): ZodSchema<any> => {
   const schema: Record<string, ZodSchema> = {};
-  const nestedSchemas: Record<string, Record<string, ZodSchema>> = {};
+  const nestedSchemas: Record<string, NestedSchema> = {};
 
   fields.forEach((field) => {
     let fieldSchema: ZodSchema;
@@ -303,10 +308,10 @@ export const generateSchema = (fields: FormFieldConfig[]): ZodSchema<any> => {
       let currentSchema = nestedSchemas[firstKey];
       for (let i = 1; i < keys.length - 1; i++) {
         const key = keys[i];
-        if (!currentSchema[key]) {
-          currentSchema[key] = {};
-        }
-        currentSchema = currentSchema[key];
+        const child = currentSchema[key];
+        const nested = child && !(child instanceof z.ZodType) ? child : {};
+        currentSchema[key] = nested;
+        currentSchema = nested;
       }
 
       const lastKey = keys[keys.length - 1];
@@ -317,17 +322,12 @@ export const generateSchema = (fields: FormFieldConfig[]): ZodSchema<any> => {
   });
 
   Object.keys(nestedSchemas).forEach((key) => {
-    const buildNestedSchema = (obj: Record<string, any>): ZodSchema => {
+    const buildNestedSchema = (obj: NestedSchema): ZodSchema => {
       const nestedSchema: Record<string, ZodSchema> = {};
       Object.keys(obj).forEach((subKey) => {
-        if (
-          typeof obj[subKey] === 'object' &&
-          !(obj[subKey] instanceof z.ZodType)
-        ) {
-          nestedSchema[subKey] = buildNestedSchema(obj[subKey]);
-        } else {
-          nestedSchema[subKey] = obj[subKey];
-        }
+        const child = obj[subKey];
+        nestedSchema[subKey] =
+          child instanceof z.ZodType ? child : buildNestedSchema(child);
       });
       return z.object(nestedSchema);
     };
@@ -399,12 +399,10 @@ export const RenderField = ({
   labelClassName?: string;
 }) => {
   if (field.render) {
-    if (field.type === FormFieldType.Custom && field.hideLabel) {
-      return <div className="w-full">{field.render({})}</div>;
-    }
     return (
       <RAGFlowFormItem
         {...field}
+        label={field.hideLabel ? undefined : field.label}
         labelClassName={labelClassName || field.labelClassName}
       >
         {(fieldProps) => {
@@ -719,7 +717,7 @@ const DynamicForm = {
             options,
           );
 
-          let combinedErrors = { ...zodResult.errors };
+          const combinedErrors: FieldErrors = { ...zodResult.errors };
 
           const fieldErrors: Record<string, { type: string; message: string }> =
             {};
@@ -758,16 +756,7 @@ const DynamicForm = {
             }
           }
 
-          combinedErrors = {
-            ...combinedErrors,
-            ...fieldErrors,
-          } as any;
-
-          for (const key in combinedErrors) {
-            if (Array.isArray(combinedErrors[key])) {
-              combinedErrors[key] = combinedErrors[key][0];
-            }
-          }
+          Object.assign(combinedErrors, fieldErrors);
           return {
             values: Object.keys(combinedErrors).length ? {} : data,
             errors: combinedErrors,
@@ -791,7 +780,7 @@ const DynamicForm = {
         });
 
         const subscriptions = Object.keys(dependencyMap).map((depField) => {
-          return form.watch((values: any, { name }) => {
+          return form.watch((_values, { name }) => {
             if (name === depField && dependencyMap[depField]) {
               dependencyMap[depField].forEach((dependentField) => {
                 form.trigger(dependentField as any);
@@ -975,9 +964,9 @@ const DynamicForm = {
         </Form>
       );
     },
-  ) as <T extends FieldValues>(
+  ) as (<T extends FieldValues>(
     props: DynamicFormProps<T> & { ref?: React.Ref<DynamicFormRef> },
-  ) => React.ReactElement,
+  ) => React.ReactElement) & { displayName?: string },
   SavingButton: ({
     submitLoading,
     buttonText,

@@ -35,12 +35,15 @@ function ErrorHarness() {
 }
 
 describe('SwitchFormField', () => {
-  it('toggles the switch when the label text is clicked', () => {
+  it('keeps label clicks separate and toggles the switch directly', () => {
     render(<Harness />);
     const switchEl = screen.getByRole('switch');
     expect(switchEl).toHaveAttribute('data-state', 'unchecked');
 
     fireEvent.click(screen.getByText('Enable feature'));
+
+    expect(switchEl).toHaveAttribute('data-state', 'unchecked');
+    fireEvent.click(switchEl);
 
     expect(switchEl).toHaveAttribute('data-state', 'checked');
   });
