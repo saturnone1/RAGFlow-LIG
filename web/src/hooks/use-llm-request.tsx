@@ -105,34 +105,45 @@ export const LlmKeys = {
 };
 
 export const useFetchAvailableProviders = () => {
-  const { data, isFetching: loading } = useQuery<IAvailableProvider[]>({
+  const {
+    data,
+    isFetching: loading,
+    isError,
+    refetch,
+  } = useQuery<IAvailableProvider[]>({
     queryKey: LlmKeys.availableProviders(),
     initialData: [],
     gcTime: 0,
     queryFn: async () => {
       const params: IListProvidersRequestParams = { available: true };
       const { data } = await llmService.listProviders({ params }, true);
-
+      if (data?.code !== 0) throw new Error('Could not load providers');
       return data?.data ?? [];
     },
   });
 
-  return { data, loading };
+  return { data, loading, isError, refetch };
 };
 
 export const useFetchAddedProviders = () => {
-  const { data, isFetching: loading } = useQuery<IAvailableProvider[]>({
+  const {
+    data,
+    isFetching: loading,
+    isError,
+    refetch,
+  } = useQuery<IAvailableProvider[]>({
     queryKey: LlmKeys.addedProviders(),
     initialData: [],
     gcTime: 0,
     queryFn: async () => {
       const { data } = await llmService.listProviders({ params: {} }, true);
-
+      if (data?.code !== 0)
+        throw new Error('Could not load configured providers');
       return data?.data ?? [];
     },
   });
 
-  return { data, loading };
+  return { data, loading, isError, refetch };
 };
 
 export const useFetchAllAddedModels = (
@@ -289,7 +300,12 @@ export function useFindLlmByUuid(
 }
 
 export const useFetchProviderInstances = (providerName: string) => {
-  const { data, isFetching: loading } = useQuery<IProviderInstance[]>({
+  const {
+    data,
+    isFetching: loading,
+    isError,
+    refetch,
+  } = useQuery<IProviderInstance[]>({
     queryKey: LlmKeys.providerInstances(providerName),
     initialData: [],
     gcTime: 0,
@@ -299,11 +315,13 @@ export const useFetchProviderInstances = (providerName: string) => {
         { provider_name: providerName },
         true,
       );
+      if (data?.code !== 0)
+        throw new Error('Could not load provider instances');
       return data?.data ?? [];
     },
   });
 
-  return { data, loading };
+  return { data, loading, isError, refetch };
 };
 
 export const useFetchProviderInstance = (providerID: string, id: string) => {

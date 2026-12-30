@@ -9,7 +9,7 @@ let mockDatasetSidebarCollapsed = false;
 
 jest.mock('@/hooks/use-knowledge-request', () => ({
   useFetchKnowledgeBaseConfiguration: () => ({
-    data: { name: 'Dataset', tenant_id: 'tenant-1' },
+    data: { id: 'dataset', name: 'Dataset', tenant_id: 'tenant-1' },
     loading: false,
   }),
 }));

@@ -1516,6 +1516,8 @@ export default {
       knowledgeBases: '데이터셋',
       knowledgeBasesPlaceholder: '값 선택',
       knowledgeBasesMessage: '선택해 주세요',
+      datasetUnavailable:
+        '선택한 데이터셋을 사용할 수 없습니다(삭제되었거나 chunk가 없음). 다시 선택해 주세요',
       knowledgeBasesTip:
         '이 채팅 어시스턴트에 연결할 데이터셋을 선택하세요. 비어 있는 데이터셋은 드롭다운 목록에 표시되지 않습니다.',
       system: '시스템 프롬프트',
@@ -1782,6 +1784,12 @@ export default {
       "preferences": "환경 설정",
       "scalewayBaseUrlPlaceholder": "https://api.scaleway.ai/<project_id>/v1",
       "scalewayBaseUrlTip": "<project_id>를 Scaleway 프로젝트 ID로 바꾸거나 전용 배포 URL을 입력하세요.",
+      providersLoading: '모델 목록을 불러오는 중입니다…',
+      providersLoadFailed: '모델 목록을 불러오지 못했습니다. 저장된 설정이 삭제된 것은 아닙니다.',
+      retryLoad: '다시 불러오기',
+      datasetUnavailable: '데이터셋을 열 수 없습니다',
+      datasetUnavailableDescription: '데이터셋이 없거나 접근 권한이 없을 수 있습니다. 연결 상태와 권한을 확인한 뒤 다시 시도해 주세요.',
+      datasetLoading: '데이터셋을 불러오는 중입니다…',
       gpustack: {
         serverUrl: 'GPUStack 서버 URL',
         serverUrlTip: 'RAGFlow 컨테이너에서 접근할 수 있어야 합니다.',

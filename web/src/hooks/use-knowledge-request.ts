@@ -418,18 +418,25 @@ export const useFetchKnowledgeBaseConfiguration = (props?: {
   const [searchParams] = useSearchParams();
   const knowledgeBaseId = searchParams.get('id') || id;
 
-  const { data, isFetching: loading } = useQuery<IDataset>({
+  const {
+    data,
+    isFetching: loading,
+    isError,
+    refetch,
+  } = useQuery<IDataset>({
     queryKey: [KnowledgeApiAction.FetchKnowledgeDetail, knowledgeBaseId],
     initialData: {} as IDataset,
     gcTime: 0,
     enabled: !!knowledgeBaseId && isEdit,
     queryFn: async () => {
       const { data } = await getKbDetail(knowledgeBaseId || '');
+      if (data?.code !== 0 || !data?.data?.id)
+        throw new Error('Dataset unavailable');
       return data?.data ?? {};
     },
   });
 
-  return { data, loading };
+  return { data, loading, isError, refetch };
 };
 
 export const useFetchDatasetPipelineConfiguration = (props?: {
@@ -447,6 +454,8 @@ export const useFetchDatasetPipelineConfiguration = (props?: {
     enabled: !!knowledgeBaseId && isEdit,
     queryFn: async () => {
       const { data } = await getKbDetail(knowledgeBaseId || '');
+      if (data?.code !== 0 || !data?.data?.id)
+        throw new Error('Dataset unavailable');
       return data?.data ?? {};
     },
   });

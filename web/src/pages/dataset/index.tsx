@@ -11,11 +11,15 @@ import { KnowledgeBaseProvider } from '@/pages/dataset/contexts/knowledge-base-c
 import { Routes } from '@/routes';
 import { useCallback, useEffect } from 'react';
 
-import { Outlet, useMatch } from 'react-router';
+import { Button } from '@/components/ui/button';
+import { useTranslation } from 'react-i18next';
+import { Link, Outlet, useMatch } from 'react-router';
 import { DatasetSidebar } from './sidebar';
 
 export default function DatasetWrapper() {
-  const { data, loading } = useFetchKnowledgeBaseConfiguration();
+  const { data, loading, isError, refetch } =
+    useFetchKnowledgeBaseConfiguration();
+  const { t } = useTranslation();
   const { collapsed, setCollapsed } = useDatasetSidebarCollapse();
   const { setCollapsed: setPrimarySidebarCollapsed } = useSidebarCollapse();
   const isCompilation = Boolean(
@@ -42,6 +46,21 @@ export default function DatasetWrapper() {
     setCollapsed(true);
     collapsePrimarySidebar();
   }, [setCollapsed, collapsePrimarySidebar]);
+
+  if (!data?.id) {
+    return isError || !loading ? (
+      <section role="alert" className="p-6 space-y-4">
+        <h1>{t('setting.datasetUnavailable')}</h1>
+        <p>{t('setting.datasetUnavailableDescription')}</p>
+        <Button onClick={() => void refetch()}>{t('setting.retryLoad')}</Button>
+        <Link to="/datasets">{t('common.back')}</Link>
+      </section>
+    ) : (
+      <p role="status" className="p-6">
+        {t('setting.datasetLoading')}
+      </p>
+    );
+  }
 
   return (
     <ModelResourceTenantIdContext.Provider value={data?.tenant_id}>

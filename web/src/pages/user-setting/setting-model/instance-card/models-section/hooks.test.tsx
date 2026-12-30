@@ -34,6 +34,45 @@ const mockListProviderModels = jest.fn();
 const mockUpdateProviderInstance = jest.fn();
 const mockVerifyProviderConnection = jest.fn();
 const mockPatchInstanceModel = jest.fn();
+
+it('keeps a saved PaddleOCR token while editing HTTP protocol and DPI settings', () => {
+  const values = {
+    paddleocr_access_token: SAVED_CREDENTIAL_MASK,
+    paddleocr_endpoint_mode: 'endpoint',
+    paddleocr_input_mode: 'images',
+    paddleocr_request_format: 'multipart',
+    paddleocr_render_dpi: 216,
+    paddleocr_algorithm: 'PaddleOCR',
+  };
+  const instance = {
+    id: 'http-ocr-instance',
+    instance_name: 'company-ocr',
+    provider_id: 'http-ocr-provider',
+    region: 'default',
+    status: 'active',
+    api_key_configured: true,
+    credential_status: { paddleocr_access_token: true },
+    api_key_config: { paddleocr_render_dpi: 144 },
+    base_url: 'https://gateway.example/ocr',
+  };
+  const { result } = renderHook(() =>
+    useResolveCreds('PaddleOCR.local', instance, () => values),
+  );
+  expect(result.current.resolveCreds()).toMatchObject({
+    hasStoredCredentials: true,
+    credentialChanged: false,
+    apiKeyConfig: {
+      paddleocr_endpoint_mode: 'endpoint',
+      paddleocr_input_mode: 'images',
+      paddleocr_request_format: 'multipart',
+      paddleocr_render_dpi: 216,
+    },
+  });
+  expect(result.current.resolveCreds().apiKey).not.toHaveProperty(
+    'paddleocr_access_token',
+  );
+});
+
 function mockInstanceModelsKey(providerName: string, instanceName: string) {
   return ['addedProviders', providerName, instanceName, 'models'];
 }
@@ -694,6 +733,7 @@ describe('model edit tool-calling default', () => {
       result.current.setEditingModel({
         name: 'model',
         model_types: ['chat'],
+        features: [],
         max_tokens: 0,
       });
     });
@@ -706,6 +746,7 @@ describe('model edit tool-calling default', () => {
       result.current.setEditingModel({
         name: 'model',
         model_types: ['chat'],
+        features: [],
         max_tokens: 0,
         extra: { is_tools: false },
       });
@@ -719,6 +760,7 @@ describe('model edit tool-calling default', () => {
       result.current.setEditingModel({
         name: 'model',
         model_types: ['chat'],
+        features: [],
         max_tokens: 0,
       });
     });

@@ -76,7 +76,11 @@ const SettingModelV2: FC = () => {
   // for the current selection. Reset on every selection change.
   const cancelledRef = useRef(false);
 
-  const { data: addedProviders } = useFetchAddedProviders();
+  const {
+    data: addedProviders,
+    loading: addedLoading,
+    isError: addedError,
+  } = useFetchAddedProviders();
   const providerQueryName = useMemo(() => {
     if (activeSelection === 'default' || activeSelection === 'model-groups') {
       return '';
@@ -87,8 +91,12 @@ const SettingModelV2: FC = () => {
       ? activeSelection
       : '';
   }, [activeSelection, addedProviders]);
-  const { data: instances, loading: instancesLoading } =
-    useFetchProviderInstances(providerQueryName);
+  const {
+    data: instances,
+    loading: instancesLoading,
+    isError: instancesError,
+    refetch: retryInstances,
+  } = useFetchProviderInstances(providerQueryName);
 
   // Append a new draft id to the visible list.
   const addDraft = useCallback(() => {
@@ -130,11 +138,22 @@ const SettingModelV2: FC = () => {
     ) {
       return;
     }
-    if (instancesLoading) return;
+    if (instancesLoading || addedLoading || addedError || instancesError) {
+      return;
+    }
     if (instances.length === 0 && draftIds.length === 0) {
       addDraft();
     }
-  }, [activeSelection, instances, instancesLoading, draftIds, addDraft]);
+  }, [
+    activeSelection,
+    instances,
+    instancesLoading,
+    addedLoading,
+    addedError,
+    instancesError,
+    draftIds,
+    addDraft,
+  ]);
 
   // User clicked Cancel on a specific draft - remove it from the list
   // and stop the auto-show effect from re-opening it for the current
@@ -189,11 +208,27 @@ const SettingModelV2: FC = () => {
 
             {/* Scrollable middle: instance cards + optional draft cards */}
             <div className="flex-1 overflow-auto scrollbar-auto p-4 flex flex-col gap-4">
-              {instances.length === 0 && draftIds.length === 0 && (
-                <div className="text-text-secondary text-sm py-6 text-center">
-                  {tSetting('noInstancesConfigured')}
+              {(instancesLoading || addedLoading) && (
+                <p role="status">{tSetting('providersLoading')}</p>
+              )}
+              {instancesError && (
+                <div role="alert">
+                  <p>{tSetting('providersLoadFailed')}</p>
+                  <button type="button" onClick={() => void retryInstances()}>
+                    {tSetting('retryLoad')}
+                  </button>
                 </div>
               )}
+              {!instancesLoading &&
+                !addedLoading &&
+                !instancesError &&
+                !addedError &&
+                instances.length === 0 &&
+                draftIds.length === 0 && (
+                  <div className="text-text-secondary text-sm py-6 text-center">
+                    {tSetting('noInstancesConfigured')}
+                  </div>
+                )}
               {instances.map((instance, index) => (
                 <ProviderInstanceCardWithPrivilege
                   key={instance.id}

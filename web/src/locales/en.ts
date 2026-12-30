@@ -1539,6 +1539,8 @@ This auto-tagging feature enhances retrieval by adding another layer of domain-s
       knowledgeBases: 'Datasets',
       knowledgeBasesPlaceholder: 'Select value',
       knowledgeBasesMessage: 'Please select',
+      datasetUnavailable:
+        'The selected dataset is unavailable (deleted or has no chunks), please re-select',
       knowledgeBasesTip:
         'Select the datasets to associate with this chat assistant. An empty dataset will not appear in the dropdown list.',
       system: 'System prompt',
@@ -1784,6 +1786,12 @@ This auto-tagging feature enhances retrieval by adding another layer of domain-s
       deleteSelectedConfirm: 'Delete the selected {{count}} session(s)?',
     },
     setting: {
+      providersLoading: 'Loading models…',
+      providersLoadFailed: 'Could not load models. Your saved configuration has not been deleted.',
+      retryLoad: 'Retry',
+      datasetUnavailable: 'Dataset unavailable',
+      datasetUnavailableDescription: 'The dataset may not exist or you may not have access. Check your connection and permissions, then retry.',
+      datasetLoading: 'Loading dataset…',
       gpustack: {
         serverUrl: 'GPUStack server URL',
         serverUrlTip: 'Must be reachable from the RAGFlow container.',
