@@ -14,14 +14,14 @@
  *  limitations under the License.
  */
 
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 import { render, screen, waitFor } from '@testing-library/react';
 import { DocPreviewer } from './doc-preview';
 
 const mockImportDocxFile = jest.fn().mockResolvedValue(undefined);
 let mockEditorImportDocxFile = mockImportDocxFile;
 
-jest.mock('@/utils/request', () => ({
+jest.mock('@/utils/next-request', () => ({
   __esModule: true,
   default: jest.fn(),
 }));

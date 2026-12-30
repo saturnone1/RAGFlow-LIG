@@ -16,7 +16,7 @@
 
 import message from '@/components/ui/message';
 import { Spin } from '@/components/ui/spin';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 import { decodeBlobText } from '@/utils/file-util';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import classNames from 'classnames';
@@ -78,25 +78,26 @@ export const TxtPreviewer = ({ className, url }: TxtPreviewerProps) => {
 
   const fetchTxt = async () => {
     setLoading(true);
-    const res = await request(url, {
-      method: 'GET',
-      responseType: 'blob',
-      onError: (err: any) => {
-        message.error('Failed to load file');
-        console.error('Error loading file:', err);
-      },
-    });
-    // Handles UTF-8/UTF-16 (BOM) as well as GB2312/GBK files
-    const text = await decodeBlobText(res.data);
-    const businessError = extractBusinessError(text);
-    if (businessError) {
-      message.error(businessError);
-      setData('');
+    try {
+      const res = await request(url, {
+        method: 'GET',
+        responseType: 'blob',
+      });
+      // Handles UTF-8/UTF-16 (BOM) as well as GB2312/GBK files
+      const text = await decodeBlobText(res.data);
+      const businessError = extractBusinessError(text);
+      if (businessError) {
+        message.error(businessError);
+        setData('');
+      } else {
+        setData(text);
+      }
+    } catch (err) {
+      message.error('Failed to load file');
+      console.error('Error loading file:', err);
+    } finally {
       setLoading(false);
-      return;
     }
-    setData(text);
-    setLoading(false);
   };
   useEffect(() => {
     if (url) {

@@ -1,8 +1,8 @@
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 import { render, screen, waitFor } from '@testing-library/react';
 import { AudioPreviewer } from './audio-preview';
 
-jest.mock('@/utils/request', () => ({
+jest.mock('@/utils/next-request', () => ({
   __esModule: true,
   default: jest.fn(),
 }));

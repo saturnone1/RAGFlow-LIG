@@ -16,11 +16,9 @@
 
 import message from '@/components/ui/message';
 import { Spin } from '@/components/ui/spin';
-import { Authorization } from '@/constants/authorization';
-import { getAuthorization } from '@/utils/authorization-util';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 import classNames from 'classnames';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 interface ImagePreviewerProps {
   className?: string;
@@ -31,30 +29,35 @@ export const ImagePreviewer: React.FC<ImagePreviewerProps> = ({
   className,
   url,
 }) => {
-  // const url = useGetDocumentUrl();
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const fetchImage = async () => {
-    setIsLoading(true);
-    const res = await request(url, {
-      method: 'GET',
-      responseType: 'blob',
-      headers: { [Authorization]: getAuthorization() },
-      onError: () => {
-        message.error('Failed to load image');
-        setIsLoading(false);
-      },
-    });
-    const objectUrl = URL.createObjectURL(res.data);
-    setImageSrc(objectUrl);
-    setIsLoading(false);
-  };
+  const fetchImage = useCallback(
+    async (signal: AbortSignal) => {
+      setIsLoading(true);
+      setImageSrc(null);
+      try {
+        const res = await request(url, {
+          method: 'GET',
+          responseType: 'blob',
+          signal,
+        });
+        if (!signal.aborted) setImageSrc(URL.createObjectURL(res.data));
+      } catch {
+        if (!signal.aborted) message.error('Failed to load image');
+      } finally {
+        if (!signal.aborted) setIsLoading(false);
+      }
+    },
+    [url],
+  );
   useEffect(() => {
+    const controller = new AbortController();
     if (url) {
-      fetchImage();
+      void fetchImage(controller.signal);
     }
-  }, [url]);
+    return () => controller.abort();
+  }, [url, fetchImage]);
 
   useEffect(() => {
     return () => {

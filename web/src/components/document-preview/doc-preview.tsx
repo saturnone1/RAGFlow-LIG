@@ -17,7 +17,7 @@ import controlLocale from 'i18next';
 
 import message from '@/components/ui/message';
 import { Spin } from '@/components/ui/spin';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 import {
   DocxEditorViewer,
   packageToArrayBuffer,
@@ -198,12 +198,6 @@ export const DocPreviewer: React.FC<DocPreviewerProps> = ({
       res = await request(url, {
         method: 'GET',
         responseType: 'blob',
-        onError: () => {
-          if (!cancelledRef.current) {
-            message.error('Document parsing failed');
-            console.error('Error loading document:', url);
-          }
-        },
       });
     } catch {
       if (!cancelledRef.current) {
