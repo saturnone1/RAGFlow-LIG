@@ -1064,6 +1064,38 @@ func TestSyncRunnerProcessesBatchJobsInParallel(t *testing.T) {
 	}
 }
 
+// TestInvalidDocumentParserIsSkippedAndSyncCompletes verifies that a document
+// whose stored parser is unknown does not fail the task or stop its neighbors.
+func TestInvalidDocumentParserIsSkippedAndSyncCompletes(t *testing.T) {
+	db := setupSyncerDB(t)
+	insertTaskContext(t, db, "conn-1", "kb-1", "task-1", dao.TaskTypeSync)
+	_ = db.Model(&entity.SyncLogs{}).Where("id = ?", "task-1").Update("status", dao.SyncStatusRunning).Error
+	taskDAO := dao.NewSyncTaskDAO(db)
+	taskService := service.NewSyncTaskService(taskDAO)
+	now := time.Now()
+	connector := &connectormock.Connector{SyncBatches: []syncerconnector.SyncBatch{{Documents: []syncerconnector.SourceDocument{
+		{SourceID: "first", Blob: []byte("one"), UpdatedAt: now},
+		{SourceID: "bad-parser", Blob: []byte("two"), UpdatedAt: now},
+		{SourceID: "last", Blob: []byte("three"), UpdatedAt: now},
+	}}}}
+	sink := &fakeSink{errBySourceID: map[string]error{
+		"bad-parser": fmt.Errorf("%w: unknown builtin parser_id %q", service.ErrInvalidDocumentParser, "knowledge_graph"),
+	}}
+	coordinator := newCoordinator(taskDAO, taskService, newTestRegistry(map[string]*connectormock.Connector{"conn-1": connector}), sink, nil, fakeStore{})
+	taskContext, err := taskDAO.GetTaskContext(t.Context(), "task-1")
+	if err != nil {
+		t.Fatalf("get context: %v", err)
+	}
+	if _, err := coordinator.Execute(t.Context(), taskContext, testLockLease()); err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	sink.mu.Lock()
+	defer sink.mu.Unlock()
+	if len(sink.calls) != 3 {
+		t.Fatalf("attempted %d documents, want 3", len(sink.calls))
+	}
+}
+
 // TestHash128MatchesPythonGolden verifies Python-compatible xxhash128.
 func TestHash128MatchesPythonGolden(t *testing.T) {
 	cases := map[string]string{

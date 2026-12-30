@@ -267,11 +267,12 @@ type failingDeleteMetadataEngine struct {
 
 type rerunDeleteDocEngine struct {
 	fakeChatDocEngine
-	deleteCalls int
-	condition   map[string]interface{}
-	indexName   string
-	datasetID   string
-	search      *types.SearchRequest
+	deleteCalls       int
+	condition         map[string]interface{}
+	indexName         string
+	datasetID         string
+	search            *types.SearchRequest
+	afterSourceDelete func(context.Context) error
 }
 
 type failingDeleteDocEngine struct {
@@ -319,11 +320,14 @@ func (e *rerunDeleteDocEngine) Search(_ context.Context, req *types.SearchReques
 	}, Total: 3}, nil
 }
 
-func (e *rerunDeleteDocEngine) DeleteChunks(_ context.Context, condition map[string]interface{}, indexName string, datasetID string) (int64, error) {
+func (e *rerunDeleteDocEngine) DeleteChunks(ctx context.Context, condition map[string]interface{}, indexName string, datasetID string) (int64, error) {
 	e.deleteCalls++
 	e.condition = condition
 	e.indexName = indexName
 	e.datasetID = datasetID
+	if _, isSourceDelete := condition["id"]; isSourceDelete && e.afterSourceDelete != nil {
+		return 3, e.afterSourceDelete(ctx)
+	}
 	return 3, nil
 }
 
@@ -2547,6 +2551,71 @@ func TestStartParseDocumentsSupersedesQueuedRun(t *testing.T) {
 	}
 	if terminal.Message != "Task superseded by a new parse request." {
 		t.Fatalf("terminal message = %q", terminal.Message)
+	}
+}
+
+func TestIngestCompletesRerunAfterRequestCancellation(t *testing.T) {
+	db := setupServiceTestDB(t)
+	pushServiceDB(t, db)
+	insertTestKB(t, "kb-1", "tenant-1", 2, 17, 8)
+	insertTestDoc(t, "doc-1", "kb-1", 10, 5)
+	insertTestDoc(t, "doc-2", "kb-1", 7, 3)
+	insertTestIngestionTaskWithStatus(t, "old-task", "user-1", "doc-1", "kb-1", common.COMPLETED)
+	if err := db.Model(&entity.Document{}).Where("id = ?", "doc-1").Update("location", "loc-1").Error; err != nil {
+		t.Fatalf("set document location: %v", err)
+	}
+
+	svc := testDocumentService(t)
+	publisher := &recordingTaskPublisher{}
+	svc.ingestionTaskSvc.SetTaskPublisher(publisher)
+	ctx := documentTestContext(t.Context())
+
+	requestCtx, cancelRequest := context.WithCancel(ctx)
+	defer cancelRequest()
+	svc.docEngine = &rerunDeleteDocEngine{
+		afterSourceDelete: func(deleteCtx context.Context) error {
+			// The engine applied the delete just as the client disconnected.
+			cancelRequest()
+			return deleteCtx.Err()
+		},
+	}
+
+	code, err := svc.Ingest(requestCtx, &IngestDocumentRequest{
+		DocIDs: []string{"doc-1"},
+		Run:    entity.TaskStatusRunning,
+		Delete: true,
+	})
+	if err != nil || code != common.CodeSuccess {
+		t.Errorf("ingest reparse = %v, %v, want success", code, err)
+	}
+	if !errors.Is(requestCtx.Err(), context.Canceled) {
+		t.Fatal("request was never canceled during source chunk deletion")
+	}
+
+	doc, err := svc.documentDAO.GetByID(ctx, db, "doc-1")
+	if err != nil {
+		t.Fatalf("reload document: %v", err)
+	}
+	if doc.TokenNum != 0 || doc.ChunkNum != 0 {
+		t.Errorf("document counters = token:%d chunk:%d, want zero", doc.TokenNum, doc.ChunkNum)
+	}
+	kb, err := svc.kbDAO.GetByID(ctx, db, "kb-1")
+	if err != nil {
+		t.Fatalf("reload dataset: %v", err)
+	}
+	if kb.TokenNum != 7 || kb.ChunkNum != 3 {
+		t.Errorf("dataset counters = token:%d chunk:%d, want token:7 chunk:3", kb.TokenNum, kb.ChunkNum)
+	}
+
+	task, err := svc.ingestionTaskDAO.GetByDocumentID(ctx, db, "doc-1")
+	if err != nil {
+		t.Fatalf("load ingestion task: %v", err)
+	}
+	if task == nil || task.ID == "old-task" || task.Status != common.SCHEDULED {
+		t.Fatalf("ingestion task = %+v, want a new scheduled task", task)
+	}
+	if len(publisher.messages) != 1 || publisher.messages[0].TaskID != task.ID {
+		t.Fatalf("published messages = %+v, want one for task %s", publisher.messages, task.ID)
 	}
 }
 
@@ -5192,15 +5261,18 @@ func TestGetDocumentThumbnailAuthorizesBeforeStorage(t *testing.T) {
 	}
 }
 
-// TestStartParseDocuments_FailsBeforeClearing verifies that GetDocumentStorageAddress
-// runs before clearDocumentParseResults: when storage is invalid, we fail without
-// deleting existing parse results.
-func TestStartParseDocuments_FailsBeforeClearing(t *testing.T) {
+func setupStartParseRerunTest(t *testing.T, docUpdates map[string]interface{}) (context.Context, *gorm.DB, *entity.Document, *entity.Knowledgebase) {
+	t.Helper()
 	db := setupServiceTestDB(t)
 	pushServiceDB(t, db)
 	insertTestKB(t, "kb-1", "tenant-1", 0, 10, 5)
 	insertTestDoc(t, "doc-1", "kb-1", 10, 5)
 	insertTestIngestionTaskWithStatus(t, "task-1", "user-1", "doc-1", "kb-1", common.COMPLETED)
+	if len(docUpdates) > 0 {
+		if err := db.Model(&entity.Document{}).Where("id = ?", "doc-1").Updates(docUpdates).Error; err != nil {
+			t.Fatalf("update doc: %v", err)
+		}
+	}
 
 	ctx := documentTestContext(t.Context())
 	doc, err := dao.NewDocumentDAO().GetByID(ctx, db, "doc-1")
@@ -5211,14 +5283,47 @@ func TestStartParseDocuments_FailsBeforeClearing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get kb: %v", err)
 	}
+	return ctx, db, doc, kb
+}
+
+func TestStartParseDocuments_RetiredParserPreservesResults(t *testing.T) {
+	ctx, db, doc, kb := setupStartParseRerunTest(t, map[string]interface{}{
+		"location": "doc-1.txt", "parser_id": "knowledge_graph",
+	})
+
+	engine := &rerunDeleteDocEngine{}
+	svc := testDocumentService(t)
+	svc.docEngine = engine
+	parseErr := svc.StartParseDocuments(ctx, doc, kb, StartParseOptions{RerunWithDelete: true})
+	if engine.deleteCalls != 0 {
+		t.Errorf("deleted chunks %d times with an invalid parser", engine.deleteCalls)
+	}
+	remaining, err := svc.ingestionTaskDAO.GetByDocumentID(ctx, db, "doc-1")
+	if err != nil || remaining == nil || remaining.ID != "task-1" || remaining.Status != common.COMPLETED {
+		t.Fatalf("completed ingestion task was changed: task=%v, err=%v (parse error=%v)", remaining, err, parseErr)
+	}
+	current, err := dao.NewDocumentDAO().GetByID(ctx, db, "doc-1")
+	if err != nil || current == nil || current.ChunkNum != 5 || current.TokenNum != 10 {
+		t.Fatalf("document counters were changed: doc=%v, err=%v", current, err)
+	}
+	if !errors.Is(parseErr, service.ErrInvalidDocumentParser) || !strings.Contains(parseErr.Error(), "knowledge_graph") {
+		t.Fatalf("StartParseDocuments() error=%v; want ErrInvalidDocumentParser for knowledge_graph", parseErr)
+	}
+}
+
+// TestStartParseDocuments_FailsBeforeClearing verifies that GetDocumentStorageAddress
+// runs before clearDocumentParseResults: when storage is invalid, we fail without
+// deleting existing parse results.
+func TestStartParseDocuments_FailsBeforeClearing(t *testing.T) {
+	ctx, db, doc, kb := setupStartParseRerunTest(t, nil)
 
 	// Force GetDocumentStorageAddress to fail by clearing the document location.
-	if err = dao.DB.Model(&entity.Document{}).Where("id = ?", "doc-1").Update("location", "").Error; err != nil {
+	if err := db.Model(&entity.Document{}).Where("id = ?", "doc-1").Update("location", "").Error; err != nil {
 		t.Fatalf("clear location: %v", err)
 	}
 
 	svc := testDocumentService(t)
-	err = svc.StartParseDocuments(ctx, doc, kb, StartParseOptions{RerunWithDelete: true})
+	err := svc.StartParseDocuments(ctx, doc, kb, StartParseOptions{RerunWithDelete: true})
 	if err == nil {
 		t.Fatal("expected error from GetDocumentStorageAddress, got nil")
 	}
