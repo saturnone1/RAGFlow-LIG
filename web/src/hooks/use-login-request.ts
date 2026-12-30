@@ -72,14 +72,15 @@ export const useLogin = () => {
   } = useMutation({
     mutationKey: ['login'],
     mutationFn: async (params: { email: string; password: string }) => {
-      const { data: res = {}, response } = await userService.login(params);
+      const { data: res = {}, headers } = await userService.login(params);
       if (res.code === 0) {
         // The language is based on the .lng stored in the client's local storage.
         // The language stored in the database is for agent template resources,
         // since the agent template resources are stored on the server.
-        saveSetting({ language: storage.getLanguage() });
         const { data } = res;
-        const authorization = response.headers.get(Authorization);
+        const authorization = String(
+          headers[Authorization.toLowerCase()] ?? '',
+        );
         const token = data.access_token;
         const userInfo = {
           avatar: data.avatar,
@@ -91,6 +92,7 @@ export const useLogin = () => {
           token,
           userInfo: JSON.stringify(userInfo),
         });
+        saveSetting({ language: storage.getLanguage() });
       }
       return res.code;
     },

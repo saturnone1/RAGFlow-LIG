@@ -14,62 +14,52 @@
  *  limitations under the License.
  */
 
-// LLM list cache utility
+import { getAuthorization } from './authorization-util';
 
 interface LlmCache {
   data: Record<string, any>;
   timestamp: number;
+  identity: string;
 }
 
-const CACHE_KEY = 'ragflow_llm_list_cache';
-const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
+const CacheDuration = 5 * 60 * 1000;
+let CachedList: LlmCache | null = null;
 
 // Get cached LLM list
 export function getCachedLlmList(): Record<string, any> | null {
-  try {
-    const cached = localStorage.getItem(CACHE_KEY);
-    if (!cached) return null;
-
-    const parsed: LlmCache = JSON.parse(cached);
-    const now = Date.now();
-
-    // Check if cache is expired
-    if (now - parsed.timestamp > CACHE_DURATION) {
-      clearLlmCache();
-      return null;
-    }
-
-    return parsed.data;
-  } catch (error) {
-    console.error('Error getting cached LLM list:', error);
+  if (!CachedList) return null;
+  const age = Date.now() - CachedList.timestamp;
+  if (
+    !CachedList.identity ||
+    CachedList.identity !== getAuthorization() ||
+    age < 0 ||
+    age > CacheDuration
+  ) {
     clearLlmCache();
     return null;
   }
+  return CachedList.data;
 }
 
 // Set LLM list to cache
-export function setCachedLlmList(data: Record<string, any>): void {
-  try {
-    const cache: LlmCache = {
-      data,
-      timestamp: Date.now(),
-    };
-    localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
-  } catch (error) {
-    console.error('Error setting cached LLM list:', error);
-  }
+export function setCachedLlmList(
+  data: Record<string, any>,
+  identity: string,
+): void {
+  CachedList =
+    identity && identity === getAuthorization()
+      ? { data, timestamp: Date.now(), identity }
+      : null;
 }
 
 // Clear LLM list cache
 export function clearLlmCache(): void {
+  CachedList = null;
   try {
-    localStorage.removeItem(CACHE_KEY);
-  } catch (error) {
-    console.error('Error clearing LLM cache:', error);
+    localStorage.removeItem('ragflow_llm_list_cache');
+  } catch {
+    /* Model lookup also works when browser storage is unavailable. */
   }
 }
 
-// Check if LLM list is cached and not expired
-export function isLlmListCached(): boolean {
-  return getCachedLlmList() !== null;
-}
+clearLlmCache();
