@@ -421,8 +421,8 @@ func (d *DatasetService) sampleRandomChunksWithVectors(ctx context.Context, tena
 		}
 		content, ok := component.GetStoredChunkEmbeddingText(schema.ChunkDoc{
 			Text:      datasetString(chunkMap["content_with_weight"]),
-			Questions: datasetStringSlice(chunkMap["question_kwd"]),
-			Keywords:  datasetStringSlice(chunkMap["important_kwd"]),
+			Questions: strings.Join(datasetStringSlice(chunkMap["question_kwd"]), "\n"),
+			Keywords:  strings.Join(datasetStringSlice(chunkMap["important_kwd"]), ","),
 		}, fields)
 		if !ok {
 			continue

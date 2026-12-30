@@ -107,7 +107,7 @@ func TestCheckEmbeddingMatchesIngestion(t *testing.T) {
 	}
 	out, err := tokenizer.Invoke(ctx, db, map[string]any{
 		"name": name, "tenant_id": tenantID, "kb_id": datasetID,
-		"chunks": []map[string]any{{"text": content, "questions": []string{"铃声在哪？"}}},
+		"chunks": []map[string]any{{"text": content, "questions": "铃声在哪？"}},
 	})
 	if err != nil {
 		t.Fatal(err)
