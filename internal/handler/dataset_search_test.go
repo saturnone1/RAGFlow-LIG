@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -40,6 +42,46 @@ type fakeSearchDatasetsService struct {
 	req    *service.SearchDatasetsRequest
 	resp   *service.SearchDatasetsResponse
 	err    error
+}
+
+type slowSearchDatasetsService struct{}
+
+func (s *slowSearchDatasetsService) SearchDatasets(ctx context.Context, req *service.SearchDatasetsRequest) (*service.SearchDatasetsResponse, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(150 * time.Millisecond):
+		return &service.SearchDatasetsResponse{Total: 2}, nil
+	}
+}
+
+func TestSearchDatasetsWaitsPastServerWriteTimeout(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h := &DatasetsHandler{searchDatasetsService: &slowSearchDatasetsService{}}
+	router := gin.New()
+	router.POST("/api/v1/datasets/search", func(c *gin.Context) {
+		c.Set("user", &entity.User{ID: "user-1"})
+		c.Request = c.Request.WithContext(permission.WithIdentity(c.Request.Context(), "user-1", ""))
+		h.SearchDatasets(c)
+	})
+	server := httptest.NewUnstartedServer(router)
+	server.Config.WriteTimeout = 30 * time.Millisecond
+	server.Start()
+	defer server.Close()
+	client := server.Client()
+	client.Timeout = 2 * time.Second
+	resp, err := client.Post(server.URL+"/api/v1/datasets/search", "application/json", strings.NewReader(`{"question":"slow fixture","dataset_ids":["ds-1"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), `"code":0`) || !strings.Contains(string(body), `"total":2`) {
+		t.Fatalf("late search response lost: %s", body)
+	}
 }
 
 func (f *fakeSearchDatasetsService) SearchDatasets(ctx context.Context, req *service.SearchDatasetsRequest) (*service.SearchDatasetsResponse, error) {
