@@ -17,11 +17,14 @@ jest.mock('@/hooks/use-system-request', () => ({
 
 jest.mock('@/hooks/auth-hooks', () => ({
   useAuth: () => ({ isLogin: false }),
+  useOAuthLoginError: jest.fn(),
 }));
 
 jest.mock('@/hooks/use-login-request', () => ({
   useLogin: () => ({ login: jest.fn(), loading: false }),
   useRegister: () => ({ register: jest.fn(), loading: false }),
+  useLoginChannels: () => ({ channels: [], loading: false }),
+  useLoginWithChannel: () => jest.fn(),
 }));
 
 jest.mock('react-router', () => ({
@@ -45,6 +48,7 @@ jest.mock('./card', () => ({
   default: ({ children }: { children: React.ReactNode }) => children,
   FlipFaceContext: jest.requireActual('react').createContext('front'),
 }));
+jest.mock('@/components/svg-icon', () => () => null);
 
 const MockUseSystemConfig = jest.mocked(useSystemConfig);
 const MockChangeLanguageAsync = jest.mocked(changeLanguageAsync);
