@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { IJsonContainerProps, IObjContainerProps } from './interface';
 
-export const useParserInit = ({
+export const useParserInit = <
+  T extends
+    | IJsonContainerProps['initialValue']
+    | IObjContainerProps['initialValue'],
+>({
   initialValue,
 }: {
-  initialValue:
-    | IJsonContainerProps['initialValue']
-    | IObjContainerProps['initialValue'];
+  initialValue: T;
 }) => {
-  const [content, setContent] = useState(initialValue);
+  const [content, setContent] = useState<T>(initialValue);
 
   useEffect(() => {
     setContent(initialValue);
-    console.log('initialValue json parse', initialValue);
   }, [initialValue]);
 
   const [activeEditIndex, setActiveEditIndex] = useState<number | undefined>(

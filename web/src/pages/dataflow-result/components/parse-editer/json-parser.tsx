@@ -40,7 +40,7 @@ export const ArrayContainer = (props: IJsonContainerProps) => {
   }, [content]);
 
   const handleEdit = useCallback(
-    (e?: any, index?: number) => {
+    (_e?: unknown, index?: number) => {
       setActiveEditIndex(index);
     },
     [setActiveEditIndex],
@@ -62,7 +62,7 @@ export const ArrayContainer = (props: IJsonContainerProps) => {
             }
           }),
         };
-        onSave(saveData as any);
+        onSave(saveData);
       }
       setActiveEditIndex(undefined);
     },
@@ -73,8 +73,9 @@ export const ArrayContainer = (props: IJsonContainerProps) => {
     if (activeEditIndex !== undefined && editDivRef.current) {
       editDivRef.current.focus();
       if (typeof content.value !== 'string') {
-        editDivRef.current.textContent =
-          content.value[activeEditIndex][parserKey];
+        editDivRef.current.textContent = String(
+          content.value[activeEditIndex][parserKey] ?? '',
+        );
       }
     }
   }, [editDivRef, activeEditIndex, content, parserKey]);
@@ -166,13 +167,12 @@ export const ArrayContainer = (props: IJsonContainerProps) => {
                   key={index}
                   onClick={(e) => {
                     clickChunk(item as unknown as IChunk);
-                    console.log('clickChunk', item, index);
                     if (!isReadonly) {
                       handleEdit(e, index);
                     }
                   }}
                 >
-                  {item[parserKey]}
+                  {String(item[parserKey] ?? '')}
                 </div>
               )}
             </section>
