@@ -24,6 +24,7 @@ import {
   UserInfo,
 } from '@/constants/authorization';
 import { extraThinkingLevels } from '@/ee/hooks/use-thinking-levels';
+import api from './api';
 import { getSearchValue } from './common-util';
 
 type CredentialKeys = {
@@ -112,6 +113,76 @@ export const getAuthorization = () => {
 };
 
 export default storage;
+
+const SsoLoginParam = 'sso_login';
+const SsoAuthCookie = 'ragflow_auth';
+const SsoIdentityTimeoutMs = 10_000;
+
+/**
+ * After an SSO callback redirect (`?sso_login=1`), replaces the stored credentials
+ * with the access token the server set in the auth cookie and removes the marker
+ * from the URL.
+ */
+function takeSsoAuthorization() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has(SsoLoginParam)) {
+    return;
+  }
+  url.searchParams.delete(SsoLoginParam);
+  window.history.replaceState(
+    window.history.state,
+    '',
+    `${url.pathname}${url.search}${url.hash}`,
+  );
+  const auth = document.cookie
+    .split('; ')
+    .find((cookie) => cookie.startsWith(`${SsoAuthCookie}=`))
+    ?.slice(SsoAuthCookie.length + 1);
+  if (!auth) {
+    return;
+  }
+  storage.removeAll();
+  storage.setAuthorization(decodeURIComponent(auth));
+}
+
+/** Stores the identity behind `authorization` unless another login replaced it. */
+async function storeIdentity(authorization: string) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), SsoIdentityTimeoutMs);
+  try {
+    const response = await fetch(api.userInfo, {
+      headers: { [Authorization]: authorization },
+      signal: controller.signal,
+    });
+    const { code, data } = await response.json();
+    if (code === 0 && storage.getAuthorization() === authorization) {
+      localStorage.setItem(
+        UserInfo,
+        JSON.stringify({
+          avatar: data.avatar,
+          name: data.nickname,
+          email: data.email,
+        }),
+      );
+    }
+  } catch {
+    // Without an identity, identity-scoped preferences stay disabled.
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Completes an SSO login on page load. The identity is also fetched when a
+ * previous load stored an authorization but could not fetch its identity.
+ */
+export async function storeAuthorizationFromSsoLogin() {
+  takeSsoAuthorization();
+  const authorization = storage.getAuthorization();
+  if (authorization && !localStorage.getItem(UserInfo)) {
+    await storeIdentity(authorization);
+  }
+}
 
 // Will not jump to the login page
 export function redirectToLogin() {

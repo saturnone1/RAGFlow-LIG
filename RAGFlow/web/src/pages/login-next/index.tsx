@@ -1,4 +1,20 @@
-import { useAuth } from '@/hooks/auth-hooks';
+/*
+ *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
+ *
+ *  Licensed under the Apache License, Version 2.0 (the "License");
+ *  you may not use this file except in compliance with the License.
+ *  You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing, software
+ *  distributed under the License is distributed on an "AS IS" BASIS,
+ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *  See the License for the specific language governing permissions and
+ *  limitations under the License.
+ */
+
+import { useAuth, useOAuthLoginError } from '@/hooks/auth-hooks';
 import { useNavigatePage } from '@/hooks/logic-hooks/navigate-hooks';
 import { useLogin, useRegister } from '@/hooks/use-login-request';
 import { useSystemConfig } from '@/hooks/use-system-request';
@@ -24,6 +40,7 @@ import { useForm, UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 import { NICKNAME_PATTERN } from '../user-setting/profile/constants';
 import { LanguageSwitch } from './language-switch';
+import { LoginChannels } from './login-channels';
 
 type LoginFormContentProps = {
   title: string;
@@ -165,6 +182,8 @@ function LoginFormContent({
           </form>
         </Form>
 
+        {title === 'login' && <LoginChannels />}
+
         <div className="mt-10 flex items-center justify-between gap-4">
           <LanguageSwitch />
           {(title === 'register' || (title === 'login' && registerEnabled)) && (
@@ -206,6 +225,7 @@ const Login = () => {
     config?.registerEnabled === 1 || config?.registerEnabled === true;
 
   const { isLogin } = useAuth();
+  useOAuthLoginError();
   useEffect(() => {
     if (isLogin) {
       navigateToHome();
