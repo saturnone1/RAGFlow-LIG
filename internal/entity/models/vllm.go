@@ -102,9 +102,9 @@ func (v *VllmModel) ChatWithMessages(ctx context.Context, modelName string, mess
 	}
 	url := joinURL(resolvedBaseURL, v.baseModel.URLSuffix.Chat)
 
-	// For qwen/glm models, use async chat endpoint
+	// Use asynchronous Qwen/GLM routing only when this provider defines it.
 	modelType := strings.Split(modelName, "-")[0]
-	if modelType == "qwen" || modelType == "glm" {
+	if v.baseModel.URLSuffix.AsyncChat != "" && (modelType == "qwen" || modelType == "glm") {
 		url = joinURL(resolvedBaseURL, v.baseModel.URLSuffix.AsyncChat)
 	}
 
@@ -136,7 +136,7 @@ func (v *VllmModel) ChatStreamlyWithSender(ctx context.Context, modelName string
 	}
 	url := joinURL(resolvedBaseURL, v.baseModel.URLSuffix.Chat)
 	modelType := strings.Split(modelName, "-")[0]
-	if modelType == "qwen" || modelType == "glm" {
+	if v.baseModel.URLSuffix.AsyncChat != "" && (modelType == "qwen" || modelType == "glm") {
 		url = joinURL(resolvedBaseURL, v.baseModel.URLSuffix.AsyncChat)
 	}
 
@@ -256,7 +256,11 @@ func (v *VllmModel) Embed(ctx context.Context, modelName *string, request EmbedR
 		TotalTokens:  parsed.Usage.TotalTokens,
 	}, "embedding")
 
-	return embeddings, nil
+	dimension := 0
+	if embeddingConfig != nil {
+		dimension = embeddingConfig.Dimension
+	}
+	return normalizeEmbeddings(embeddings, len(request.Texts), dimension)
 }
 
 func (v *VllmModel) ListModels(ctx context.Context, apiConfig *APIConfig) ([]ListModelResponse, error) {

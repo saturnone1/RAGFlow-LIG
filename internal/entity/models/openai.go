@@ -240,7 +240,11 @@ func (o *OpenAIModel) Embed(ctx context.Context, modelName *string, request Embe
 		TotalTokens:  parsed.Usage.TotalTokens,
 	}, "embedding")
 
-	return embeddings, nil
+	dimension := 0
+	if embeddingConfig != nil {
+		dimension = embeddingConfig.Dimension
+	}
+	return normalizeEmbeddings(embeddings, len(request.Texts), dimension)
 }
 
 // ListModels returns the list of model ids visible to the API key.
