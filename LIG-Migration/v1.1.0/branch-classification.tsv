@@ -1,0 +1,749 @@
+path	class	group	improve_branch	record
+.rooignore	확인필요	N1 줄바꿈만 다름	없음	기록 없음
+Dockerfile	C	C6 LIG DB·배포 설정	없음	patches.json
+build_ee.sh	B	B	전부	기록 없음
+cmd/prune_orphan_tables.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+cmd/prune_orphan_tables_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+cmd/ragflow_server.go	C	C6 LIG DB·배포 설정	없음	patches.json
+conf/models/huaweicloud.json	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+conf/models/paddleocr_local.json	C	C6 LIG DB·배포 설정	없음	patches.json
+conf/service_conf.yaml	B	B	전부	patches.json
+deps/download_deps.py	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+desktop/build.sh	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+desktop/stage-resources.sh	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+desktop/stage-sidecar.sh	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+docker/.env	C	C6 LIG DB·배포 설정	없음	patches.json
+docker/README.md	B	B	전부	patches.json
+docker/migration.sh	B	B	전부	기록 없음
+docker/nginx/ragflow.conf	B+C	C6 LIG DB·배포 설정	일부	patches.json
+docker/nginx/ragflow.https.conf	B	B	전부	patches.json
+docker/oceanbase-entrypoint.sh	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+docker/service_conf.yaml.template	B	B	전부	patches.json
+docker/vastbase/init/01_init.sh	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+docker/vastbase/init/02_bcompat.sh	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+internal/agent/runtime/template_jinja.go	B	B	전부	patches.json
+internal/agent/runtime/template_jinja_test.go	B	B	전부	patches.json
+internal/agent/templates/cajal_scientific_paper_agent.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/agent/templates/customer_feedback_dispatcher.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/agent/templates/data_analysis_beginner_assistant.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/agent/templates/deep_research.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/agent/templates/market_seo_article_writer.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/agent/templates/photo_text_translator.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/agent/templates/reflective_academic_paper_generator.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/agent/templates/seo_article_writer.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/agent/templates/smart_customer_service_specialist.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/agent/templates/stock_market_research_assistant.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/agent/templates/text2sql_data_expert.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/agent/templates/trip_planner.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/agent/templates/user_interaction.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/agent/templates/web_search_assistant.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/agent/templates/your_starter_dataset_chatbot.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/agent/tool/retrieval_nlp.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/agentic_rag/bm25_test.go	B	B	전부	patches.json
+internal/agentic_rag/compiled_serve_smoke_manual_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/agentic_rag/helper.go	B	B	전부	patches.json
+internal/agentic_rag/tool_search_bm25_chunks.go	B	B	전부	patches.json
+internal/clientocr/broker.go	C	C1 개인 PC OCR	없음	overlay
+internal/clientocr/broker_test.go	C	C1 개인 PC OCR	없음	overlay
+internal/clientocr/lease.go	C	C1 개인 PC OCR	없음	overlay
+internal/clientocr/mysql_integration_test.go	C	C1 개인 PC OCR	없음	overlay
+internal/clientocr/objects.go	C	C1 개인 PC OCR	없음	overlay
+internal/clientocr/objects_test.go	C	C1 개인 PC OCR	없음	overlay
+internal/clientocr/protocol.go	C	C1 개인 PC OCR	없음	overlay
+internal/clientocr/routes.go	C	C1 개인 PC OCR	없음	overlay
+internal/common/email.go	B	B	전부	overlay
+internal/common/email_test.go	B	B	전부	overlay
+internal/common/environments.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	patches.json
+internal/common/http.go	확인필요	Q9 업로드 크기 무제한 옵션	없음	patches.json
+internal/common/http_test.go	확인필요	Q9 업로드 크기 무제한 옵션	없음	patches.json
+internal/common/provider_privacy_test.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	overlay
+internal/common/task.go	B+확인필요	Q8 미완료 작업 재전달 상한	일부	patches.json
+internal/common/upload_ceiling_test.go	확인필요	Q9 업로드 크기 무제한 옵션	없음	overlay
+internal/dao/database.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/dao/ingestion_parser_config_runtime_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/dao/migration.go	C	C6 LIG DB·배포 설정	없음	patches.json
+internal/dao/migration_integration_test.go	C	C6 LIG DB·배포 설정	없음	patches.json
+internal/dao/model_migration.go	C	C6 LIG DB·배포 설정	없음	patches.json
+internal/dao/model_verify_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/dao/model_write.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/dao/model_write_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/dao/tenant_model.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/dao/tenant_model_instance.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/dao/tenant_model_instance_api_key_backfill_limit_test.go	C	C6 LIG DB·배포 설정	없음	patches.json
+internal/dao/tenant_model_instance_api_key_column_test.go	C	C6 LIG DB·배포 설정	없음	patches.json
+internal/dao/tenant_model_instance_api_key_widening_guard_test.go	C	C6 LIG DB·배포 설정	없음	patches.json
+internal/dao/tenant_model_instance_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/dao/tenant_model_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/deepdoc/native/run.sh	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+internal/deepdoc/parser/pdf/layout/chars_boxes.go	B	B	전부	patches.json
+internal/deepdoc/parser/pdf/pdfium/document.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/deepdoc/parser/pdf/pdfium/document_render_test.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/deepdoc/parser/pdf/pdfium/page_slicer_bridge_test.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/deepdoc/parser/pdf/pdfium/page_slicer_test.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/deepdoc/parser/pdf/pdfium/password.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/deepdoc/parser/pdf/pdfium/password_test.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/deepdoc/parser/pdf/pdfium/pdf_buffer.h	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/deepdoc/parser/pdf/pdfium/pdfium.go	확인필요	Q2 PDF 암호 처리	없음	patches.json
+internal/deepdoc/parser/pdf/pdfium/testdata/passwords.json	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/deepdoc/parser/pdf/pdfium/text.go	확인필요	Q2 PDF 암호 처리	없음	patches.json
+internal/deepdoc/parser/pdf/pdfoxide/pdf_oxide_engine.go	확인필요	Q2 PDF 암호 처리	없음	patches.json
+internal/deepdoc/parser/pdf/pdfoxide/render_cache_test.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/deepdoc/parser/pdf/plaintext_nocgo.go	B	B	전부	patches.json
+internal/deepdoc/parser/pdf/safereader/safereader.go	B	B	전부	overlay
+internal/deepdoc/parser/pdf/safereader/safereader_test.go	B	B	전부	overlay
+internal/deepdoc/parser/pdf/table/parity/orphan_row_extra_test.go	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/deepdoc/parser/pdf/table/parity/orphan_row_test.go	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/deepdoc/parser/pdf/table/testdata/parity/known_diffs.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/deepdoc/parser/pdf/tool/testdata	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/deepdoc/parser/pdf/type/types.go	B	B	전부	patches.json
+internal/deepdoc/parser/type/types.go	B	B	전부	patches.json
+internal/documentcrypt/builders_test.go	확인필요	Q3 Office 문서 암호 해제	없음	overlay
+internal/documentcrypt/cfb.go	확인필요	Q3 Office 문서 암호 해제	없음	overlay
+internal/documentcrypt/documentcrypt.go	확인필요	Q3 Office 문서 암호 해제	없음	overlay
+internal/documentcrypt/documentcrypt_test.go	확인필요	Q3 Office 문서 암호 해제	없음	overlay
+internal/documentcrypt/hancom.go	C	C4 HWP/HWPX	없음	overlay
+internal/documentcrypt/legacy.go	확인필요	Q3 Office 문서 암호 해제	없음	overlay
+internal/documentcrypt/ooxml.go	확인필요	Q3 Office 문서 암호 해제	없음	overlay
+internal/documentcrypt/testdata/NOTICE.txt	확인필요	Q3 Office 문서 암호 해제	없음	overlay
+internal/documentcrypt/testdata/ecma376standard_password.docx	확인필요	Q3 Office 문서 암호 해제	없음	overlay
+internal/documentcrypt/testdata/example_password.docx	확인필요	Q3 Office 문서 암호 해제	없음	overlay
+internal/documentcrypt/testdata/rc4cryptoapi_password.doc	확인필요	Q3 Office 문서 암호 해제	없음	overlay
+internal/documentcrypt/testdata/rc4cryptoapi_password.ppt	확인필요	Q3 Office 문서 암호 해제	없음	overlay
+internal/documentcrypt/testdata/rc4cryptoapi_password.xls	확인필요	Q3 Office 문서 암호 해제	없음	overlay
+internal/documentsecret/keyring.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/documentsecret/keyring_test.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/documentsecret/migration_test.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/documentsecret/mysql_integration_test.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/documentsecret/routes.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/documentsecret/routes_test.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/documentsecret/runtime.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/documentsecret/runtime_test.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/documentsecret/store.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/embedding/encoder.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/embedding/encoder_count_once_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/embedding/encoder_failover_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/embedding/encoder_limit_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/embedding/encoder_ratelimit_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/embedding/encoder_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/engine/global.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/engine/infinity/chunk.go	B+확인필요	Q1 임베딩 모델 전환·색인 세대	일부	patches.json
+internal/engine/infinity/client.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/engine/infinity/common.go	B	B	전부	patches.json
+internal/engine/infinity/dataset_tables.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/engine/infinity/dataset_tables_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/engine/infinity/delete_dataset.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/engine/infinity/index_context.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/engine/infinity/index_context_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/engine/infinity/index_generation_integration_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/engine/infinity/search_projection_test.go	B	B	전부	overlay
+internal/engine/infinity/sql_test.go	B	B	전부	patches.json
+internal/engine/nats/consumer_durable_test.go	B+확인필요	Q8 미완료 작업 재전달 상한	일부	overlay
+internal/engine/nats/nats.go	B+확인필요	Q8 미완료 작업 재전달 상한	일부	patches.json
+internal/engine/nats/nats_message_handle_term_test.go	확인필요	Q8 미완료 작업 재전달 상한	없음	overlay
+internal/engine/nats/pull_messages_test.go	B	B	전부	patches.json
+internal/engine/types/chunk_embedding_input.go	B	B	전부	overlay
+internal/engine/types/dataset_index.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/engine/types/dataset_index_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/engine/types/types.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/entity/dataset.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/entity/dataset_mutation.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/entity/embedding_migration.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/entity/models/company_model_contract_test.go	C	C6 LIG DB·배포 설정	없음	overlay
+internal/entity/models/embed_limit.go	B	B	전부	patches.json
+internal/entity/models/embed_query.go	B+C	C6 LIG DB·배포 설정	일부	overlay
+internal/entity/models/embed_query_test.go	B+C	C6 LIG DB·배포 설정	일부	overlay
+internal/entity/models/embedding_response.go	B	B	전부	overlay
+internal/entity/models/embedding_response_test.go	B	B	전부	overlay
+internal/entity/models/openai.go	B	B	전부	patches.json
+internal/entity/models/paddleocr.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	patches.json
+internal/entity/models/paddleocr_ais.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	overlay
+internal/entity/models/paddleocr_ais_test.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	overlay
+internal/entity/models/paddleocr_common.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	patches.json
+internal/entity/models/paddleocr_http.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	overlay
+internal/entity/models/paddleocr_http_test.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	overlay
+internal/entity/models/paddleocr_local.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	patches.json
+internal/entity/models/paddleocr_mapping.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	overlay
+internal/entity/models/paddleocr_mapping_test.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	overlay
+internal/entity/models/paddleocr_render_cgo.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	overlay
+internal/entity/models/paddleocr_render_nocgo.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	overlay
+internal/entity/models/paddleocr_render_test.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	overlay
+internal/entity/models/paddleocr_response.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	patches.json
+internal/entity/models/paddleocr_test.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	patches.json
+internal/entity/models/types.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	patches.json
+internal/entity/models/vllm.go	B	B	전부	patches.json
+internal/entity/tenant_model_instance.go	C	C6 LIG DB·배포 설정	없음	patches.json
+internal/entity/user.go	C	C3 한국어·서울 시간대 기본값	없음	patches.json
+internal/handler/agent.go	B	B	전부	patches.json
+internal/handler/bot.go	B	B	전부	patches.json
+internal/handler/dataset.go	B	B	전부	patches.json
+internal/handler/dataset_search_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/handler/document.go	확인필요	Q2 PDF 암호 처리	없음	patches.json
+internal/handler/document_pdf_status_test.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/handler/document_test.go	확인필요	Q2 PDF 암호 처리	없음	patches.json
+internal/handler/document_upload_team_test.go	C	C5 팀 읽기 전용 권한·직접 멤버 추가	없음	patches.json
+internal/handler/embedding_migration.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/handler/file.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/handler/file_mutation_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/handler/providers.go	B+확인필요	Q1 임베딩 모델 전환·색인 세대	일부	patches.json
+internal/handler/stub.go	B	B	전부	patches.json
+internal/handler/user.go	B	B	전부	patches.json
+internal/handler/user_auth.go	B	B	전부	overlay
+internal/handler/user_auth_test.go	B	B	전부	overlay
+internal/indexstate/bind.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/indexstate/bind_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/indexstate/build.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/indexstate/delete.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/indexstate/delete_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/indexstate/model.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/indexstate/model_race_integration_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/indexstate/model_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/indexstate/mutation.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/indexstate/mutation_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/indexstate/mysql_integration_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/indexstate/store.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/indexstate/store_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/ingestion/component/chunker/testdata/parity/README.md	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/_manifest.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/cases/token__empty_input.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/cases/token__json_backtick.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/cases/token__json_children_delim.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/cases/token__json_img_id.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/cases/token__json_multi_item_40.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/cases/token__json_overlap.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/cases/token__json_single.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/cases/token__json_single_long.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/cases/token__json_table_context.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/cases/token__json_two_item.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/go_snapshot/token__json_children_delim.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/go_snapshot/token__json_multi_item_40.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/go_snapshot/token__json_single_long.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/golden/token__empty_input.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/golden/token__json_backtick.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/golden/token__json_children_delim.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/golden/token__json_img_id.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/golden/token__json_multi_item_40.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/golden/token__json_overlap.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/golden/token__json_single.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/golden/token__json_single_long.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/golden/token__json_table_context.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/golden/token__json_two_item.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/parity/known_diffs.json	확인필요	N2 업스트림 시험 자료 삭제	없음	patches.json
+internal/ingestion/component/chunker/testdata/tables/retrieval_md_20_ret.md	확인필요	N1 줄바꿈만 다름	없음	기록 없음
+internal/ingestion/component/client_ocr.go	C	C1 개인 PC OCR	없음	overlay
+internal/ingestion/component/client_ocr_pull_test.go	C	C1 개인 PC OCR	없음	overlay
+internal/ingestion/component/client_ocr_test.go	C	C1 개인 PC OCR	없음	overlay
+internal/ingestion/component/document_password.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/ingestion/component/document_password_prepare_test.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/ingestion/component/document_password_test.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/ingestion/component/embed_chunk.go	B	B	전부	patches.json
+internal/ingestion/component/embed_chunk_test.go	B	B	전부	patches.json
+internal/ingestion/component/image_ocr_resolution_test.go	C	C1 개인 PC OCR	없음	patches.json
+internal/ingestion/component/image_ocr_test.go	C	C1 개인 PC OCR	없음	patches.json
+internal/ingestion/component/media_dispatch.go	C	C1 개인 PC OCR	없음	patches.json
+internal/ingestion/component/mineru_options_test.go	C	C1 개인 PC OCR	없음	patches.json
+internal/ingestion/component/minicpm_ocr_dispatch_test.go	C	C1 개인 PC OCR	없음	patches.json
+internal/ingestion/component/nace_ocr_dispatch_test.go	C	C1 개인 PC OCR	없음	patches.json
+internal/ingestion/component/paddleocr_selection_test.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	overlay
+internal/ingestion/component/parser.go	확인필요	Q2 PDF 암호 처리	없음	patches.json
+internal/ingestion/component/parser_dispatch_test.go	B+확인필요	Q2 PDF 암호 처리	일부	patches.json
+internal/ingestion/component/pdf_chapter_split.go	B	B	전부	patches.json
+internal/ingestion/component/pdf_chapter_split_test.go	B	B	전부	patches.json
+internal/ingestion/component/pdf_parser_model_test.go	C	C1 개인 PC OCR	없음	patches.json
+internal/ingestion/component/pdf_postprocess_test.go	C	C1 개인 PC OCR	없음	patches.json
+internal/ingestion/component/pdf_vision_dispatch.go	C	C1 개인 PC OCR	없음	patches.json
+internal/ingestion/component/reembed.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/ingestion/component/reembed_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/ingestion/component/tokenizer.go	B	B	전부	patches.json
+internal/ingestion/ingestor/server.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/ingestion/pipeline/template/ingestion_pipeline_audio.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/ingestion/pipeline/template/ingestion_pipeline_book.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/ingestion/pipeline/template/ingestion_pipeline_email.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/ingestion/pipeline/template/ingestion_pipeline_enriched.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/ingestion/pipeline/template/ingestion_pipeline_general.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/ingestion/pipeline/template/ingestion_pipeline_laws.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/ingestion/pipeline/template/ingestion_pipeline_manual.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/ingestion/pipeline/template/ingestion_pipeline_one.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/ingestion/pipeline/template/ingestion_pipeline_outline.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/ingestion/pipeline/template/ingestion_pipeline_paper.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/ingestion/pipeline/template/ingestion_pipeline_picture.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/ingestion/pipeline/template/ingestion_pipeline_presentation.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/ingestion/pipeline/template/ingestion_pipeline_qa.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/ingestion/pipeline/template/ingestion_pipeline_summary.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/ingestion/pipeline/template/ingestion_pipeline_table.json	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+internal/ingestion/service/ingestion_service.go	확인필요	Q8 미완료 작업 재전달 상한	없음	patches.json
+internal/ingestion/service/unsettled_delivery_test.go	확인필요	Q8 미완료 작업 재전달 상한	없음	overlay
+internal/ingestion/task/embedder.go	B+확인필요	Q1 임베딩 모델 전환·색인 세대	일부	patches.json
+internal/ingestion/task/embedder_count_once_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/ingestion/task/embedder_limit_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/ingestion/task/embedder_ratelimit_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/ingestion/task/embedder_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/ingestion/task/index_snapshot_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/ingestion/task/retry.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/ingestion/task/retry_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/ingestion/task/task_context.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/ingestion/testutil/helpers.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/mcp/http_test.go	C	C6 LIG DB·배포 설정	없음	patches.json
+internal/mcp/server.go	C	C6 LIG DB·배포 설정	없음	patches.json
+internal/migration/lig_schema.go	C	C6 LIG DB·배포 설정	없음	overlay
+internal/migration/lig_schema_test.go	C	C6 LIG DB·배포 설정	없음	overlay
+internal/migration/runner.go	C	C6 LIG DB·배포 설정	없음	patches.json
+internal/ocrclient/agent.go	C	C1 개인 PC OCR	없음	overlay
+internal/ocrclient/auth_bridge_test.go	C	C1 개인 PC OCR	없음	overlay
+internal/ocrclient/client_test.go	C	C1 개인 PC OCR	없음	overlay
+internal/ocrclient/config.go	C	C1 개인 PC OCR	없음	overlay
+internal/ocrclient/engines.go	C	C1 개인 PC OCR	없음	overlay
+internal/ocrclient/engines_test.go	C	C1 개인 PC OCR	없음	overlay
+internal/ocrclient/failure.go	C	C1 개인 PC OCR	없음	overlay
+internal/ocrclient/https_test.go	C	C1 개인 PC OCR	없음	overlay
+internal/ocrclient/process.go	C	C1 개인 PC OCR	없음	overlay
+internal/ocrclient/process_control_test.go	C	C1 개인 PC OCR	없음	overlay
+internal/ocrclient/recovery_test.go	C	C1 개인 PC OCR	없음	overlay
+internal/ocrclient/transport.go	C	C1 개인 PC OCR	없음	overlay
+internal/parser/charset/charset.go	B	B	전부	patches.json
+internal/parser/charset/charset_test.go	B	B	전부	patches.json
+internal/parser/parser/csv_parser.go	B	B	전부	patches.json
+internal/parser/parser/email_parser.go	B	B	전부	patches.json
+internal/parser/parser/email_parser_test.go	B	B	전부	patches.json
+internal/parser/parser/html_charset_test.go	B	B	전부	patches.json
+internal/parser/parser/html_parser.go	B	B	전부	patches.json
+internal/parser/parser/json_parser.go	B	B	전부	patches.json
+internal/parser/parser/markdown_parser.go	B	B	전부	patches.json
+internal/parser/parser/pdf_parser_common.go	확인필요	Q2 PDF 암호 처리	없음	patches.json
+internal/parser/parser/pdf_parser_common_test.go	확인필요	Q2 PDF 암호 처리	없음	patches.json
+internal/parser/parser/pdf_parser_docling.go	B	B	전부	patches.json
+internal/parser/parser/pdf_parser_docling_test.go	B	B	전부	patches.json
+internal/parser/parser/pdf_parser_somark.go	B	B	전부	patches.json
+internal/parser/parser/pdf_parser_somark_test.go	B	B	전부	patches.json
+internal/parser/parser/text_parser.go	B	B	전부	patches.json
+internal/parser/splitter/page_count_corrupt_test.go	B	B	전부	overlay
+internal/parser/splitter/plan.go	B	B	전부	patches.json
+internal/permission/database_source.go	C	C5 팀 읽기 전용 권한·직접 멤버 추가	없음	patches.json
+internal/permission/database_source_test.go	C	C5 팀 읽기 전용 권한·직접 멤버 추가	없음	patches.json
+internal/permission/dataset_creator_test.go	C	C5 팀 읽기 전용 권한·직접 멤버 추가	없음	overlay
+internal/reembedding/build.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/reembedding/runner.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/reembedding/runner_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/router/dataset_mutation.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/router/document_run_test.go	C	C5 팀 읽기 전용 권한·직접 멤버 추가	없음	overlay
+internal/router/oauth_flow_test.go	B	B	전부	overlay
+internal/router/router.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/router/stub.go	B	B	전부	patches.json
+internal/server/api/server.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/server/bootstrap/args.go	C	C6 LIG DB·배포 설정	없음	patches.json
+internal/server/config/oauth.go	B	B	전부	overlay
+internal/server/config/oauth_test.go	B	B	전부	overlay
+internal/server/config/stub.go	B	B	전부	patches.json
+internal/server/deepdoc/client_only_test.go	C	C1 개인 PC OCR	없음	overlay
+internal/server/deepdoc/register_cgo.go	C	C1 개인 PC OCR	없음	patches.json
+internal/server/shared_secret_test.go	C	C6 LIG DB·배포 설정	없음	overlay
+internal/server/variable.go	C	C6 LIG DB·배포 설정	없음	patches.json
+internal/service/chat_pipeline.go	C	C1 개인 PC OCR	없음	patches.json
+internal/service/chunk/add_derived_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/chunk/add_norefresh_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/chunk/chunk.go	B+확인필요	Q1 임베딩 모델 전환·색인 세대	일부	patches.json
+internal/service/chunk/chunk_get_notfound_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/chunk/chunk_permissions_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/chunk/chunk_precheck_service_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/chunk/chunk_review_precheck_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/chunk/chunk_review_version_stub_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/chunk/chunk_sdk_contract_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/chunk/chunk_test.go	B+확인필요	Q1 임베딩 모델 전환·색인 세대	일부	patches.json
+internal/service/chunk/content_guard_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/chunk/image_precheck_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/chunk/postprocess.go	B	B	전부	patches.json
+internal/service/chunk/postprocess_derived_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/chunk/postprocess_test.go	B	B	전부	patches.json
+internal/service/chunkversion/full_snapshot.go	B	B	전부	patches.json
+internal/service/chunkversion/full_snapshot_test.go	B	B	전부	patches.json
+internal/service/dataset/create_test.go	B	B	전부	patches.json
+internal/service/dataset/crud.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/dataset/crud_delete_batch_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/dataset/crud_delete_metadata_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/dataset/crud_delete_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/dataset/embedding.go	B+확인필요	Q1 임베딩 모델 전환·색인 세대	일부	patches.json
+internal/service/dataset/embedding_migration.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/service/dataset/embedding_migration_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/service/dataset/embedding_switch_test.go	B+확인필요	Q1 임베딩 모델 전환·색인 세대	일부	patches.json
+internal/service/dataset/helpers.go	B	B	전부	patches.json
+internal/service/dataset/metadata_config_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/dataset/search.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/dataset/setup_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/dataset/update.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/dataset/update_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/dataset/utils.go	B	B	전부	patches.json
+internal/service/document/document.go	B	B	전부	patches.json
+internal/service/document/document_ingest.go	B	B	전부	patches.json
+internal/service/document/document_parse.go	B	B	전부	patches.json
+internal/service/document/document_test.go	B+확인필요	Q2 PDF 암호 처리	일부	patches.json
+internal/service/document/document_upload.go	확인필요	Q2 PDF 암호 처리	없음	patches.json
+internal/service/document/pdf_inspection_cgo.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/service/document/pdf_inspection_nocgo.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/service/document/pdf_inspection_test.go	확인필요	Q2 PDF 암호 처리	없음	overlay
+internal/service/document/sync_document_test.go	B	B	전부	patches.json
+internal/service/embedding_admission_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/service/file/file_delete.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/file/file_folder.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/file/file_folder_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/file/mutation.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/service/file/mutation_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/service/ingestion_task_service.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/ingestion_task_service_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/model_mutation_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+internal/service/model_paddleocr_vl_env.go	C	C6 LIG DB·배포 설정	없음	overlay
+internal/service/model_paddleocr_vl_env_test.go	C	C6 LIG DB·배포 설정	없음	overlay
+internal/service/model_service.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/model_service_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/nlp/datasetnav_integration_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/nlp/retrieval.go	B	B	전부	patches.json
+internal/service/oauth.go	B	B	전부	overlay
+internal/service/oauth_loop_test.go	B	B	전부	overlay
+internal/service/oauth_test.go	B	B	전부	overlay
+internal/service/ocr_verification.go	C	C1 개인 PC OCR	없음	overlay
+internal/service/ocr_verification_test.go	C	C1 개인 PC OCR	없음	overlay
+internal/service/paddleocr_profile_test.go	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	overlay
+internal/service/sync_document_sink.go	B	B	전부	patches.json
+internal/service/tenant.go	C	C5 팀 읽기 전용 권한·직접 멤버 추가	없음	patches.json
+internal/service/tenant_direct_member_test.go	C	C5 팀 읽기 전용 권한·직접 멤버 추가	없음	overlay
+internal/service/test_helpers_test.go	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+internal/service/user.go	B+C	C3 한국어·서울 시간대 기본값	일부	patches.json
+internal/service/user_active_test.go	C	C3 한국어·서울 시간대 기본값	없음	overlay
+internal/service/user_default_timezone_test.go	C	C3 한국어·서울 시간대 기본값	없음	overlay
+internal/syncer/sync_runner.go	B	B	전부	patches.json
+internal/syncer/syncer_test.go	B	B	전부	patches.json
+internal/testutil/db_logger.go	B	B	전부	overlay
+internal/testutil/sqlite.go	B	B	전부	overlay
+internal/utility/cjk/cjk.go	B	B	전부	overlay
+internal/utility/cjk/cjk_test.go	B	B	전부	overlay
+internal/utility/file.go	C	C4 HWP/HWPX	없음	patches.json
+internal/utility/file_hancom_test.go	C	C4 HWP/HWPX	없음	overlay
+run_tests.py	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+scripts/gen_tokenizer_oracle.py	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+scripts/restart_ingestor.sh	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+scripts/tokenizer_coverage.py	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+test/benchmark/run_chat.sh	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+test/benchmark/run_retrieval.sh	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+test/benchmark/run_retrieval_chat.sh	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+tools/hooks/check_files.py	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+tools/hooks/web_tools.sh	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+tools/render_diff/warp_align.py	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+tools/scripts/build_windows_native_dlls.sh	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+tools/scripts/convert_deepdoc_model.py	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+tools/scripts/download_dev_deps.py	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+tools/scripts/gen-proto.sh	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+tools/scripts/install.sh	확인필요	N3 실행 권한만 빠짐	없음	기록 없음
+web/.env	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/index.html	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/jest-esbuild-transformer.cjs	확인필요	Q7 Jest 설정	없음	patches.json
+web/jest-setup.ts	확인필요	Q7 Jest 설정	없음	patches.json
+web/jest.config.ts	확인필요	Q7 Jest 설정	없음	patches.json
+web/package-lock.json	확인필요	Q7 Jest 설정	없음	patches.json
+web/package.json	확인필요	Q7 Jest 설정	없음	patches.json
+web/public/brand/company-hero-poster.jpg	C	C2 LIG 브랜드·폐쇄망 화면	없음	기록 없음
+web/public/brand/company-hero.mp4	C	C2 LIG 브랜드·폐쇄망 화면	없음	기록 없음
+web/public/brand/fonts/Montserrat-Bold.woff2	C	C2 LIG 브랜드·폐쇄망 화면	없음	기록 없음
+web/public/brand/fonts/Montserrat-Regular.woff2	C	C2 LIG 브랜드·폐쇄망 화면	없음	기록 없음
+web/public/brand/fonts/Montserrat-SemiBold.woff2	C	C2 LIG 브랜드·폐쇄망 화면	없음	기록 없음
+web/public/brand/fonts/Pretendard-Bold.woff2	C	C2 LIG 브랜드·폐쇄망 화면	없음	기록 없음
+web/public/brand/fonts/Pretendard-Medium.woff2	C	C2 LIG 브랜드·폐쇄망 화면	없음	기록 없음
+web/public/brand/fonts/Pretendard-Regular.woff2	C	C2 LIG 브랜드·폐쇄망 화면	없음	기록 없음
+web/public/brand/fonts/Pretendard-SemiBold.woff2	C	C2 LIG 브랜드·폐쇄망 화면	없음	기록 없음
+web/public/brand/lig-signature-blue.png	C	C2 LIG 브랜드·폐쇄망 화면	없음	기록 없음
+web/public/brand/lig-signature-white.png	C	C2 LIG 브랜드·폐쇄망 화면	없음	기록 없음
+web/public/home-banner.json	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/app.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/assets/svg/data-source/r2.svg	확인필요	N1 줄바꿈만 다름	없음	기록 없음
+web/src/assets/svg/database.svg	확인필요	N1 줄바꿈만 다름	없음	기록 없음
+web/src/assets/svg/sso.svg	B	B	전부	overlay
+web/src/brand/brand-login-shell.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	기록 없음
+web/src/brand/brand-logo.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	기록 없음
+web/src/brand/brand-video.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	기록 없음
+web/src/brand/brand.css	C	C2 LIG 브랜드·폐쇄망 화면	없음	기록 없음
+web/src/brand/client-ocr-status.test.tsx	C	C1 개인 PC OCR	없음	overlay
+web/src/brand/client-ocr-status.tsx	C	C1 개인 PC OCR	없음	overlay
+web/src/brand/config.ts	C	C2 LIG 브랜드·폐쇄망 화면	없음	기록 없음
+web/src/brand/dataset-access.tsx	C	C5 팀 읽기 전용 권한·직접 멤버 추가	없음	overlay
+web/src/brand/embedding-migration.test.tsx	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+web/src/brand/embedding-migration.tsx	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+web/src/components/__tests__/switch-fom-field.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/components/api-service/chat-api-key-modal/index.tsx	B	B	전부	patches.json
+web/src/components/avatar-upload.tsx	B	B	전부	patches.json
+web/src/components/confirm-delete-dialog.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/components/document-download-button/index.tsx	B	B	전부	patches.json
+web/src/components/document-preview/audio-preview.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/components/document-preview/audio-preview.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/components/document-preview/csv-preview.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/components/document-preview/doc-preview.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/components/document-preview/doc-preview.tsx	B+확인필요	Q5 웹 요청 계층 통합·오류 처리	일부	patches.json
+web/src/components/document-preview/document-header.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	overlay
+web/src/components/document-preview/document-header.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/components/document-preview/epub-preview.tsx	B+확인필요	Q5 웹 요청 계층 통합·오류 처리	일부	patches.json
+web/src/components/document-preview/image-preview.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/components/document-preview/md/index.tsx	B+확인필요	Q5 웹 요청 계층 통합·오류 처리	일부	patches.json
+web/src/components/document-preview/ppt-preview.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/components/document-preview/txt-preview.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/components/document-preview/video-preview.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/components/dynamic-form.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	overlay
+web/src/components/dynamic-form.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/components/embed-container.tsx	B	B	전부	patches.json
+web/src/components/embed-dialog/index.tsx	B	B	전부	patches.json
+web/src/components/feedback-dialog.tsx	B	B	전부	patches.json
+web/src/components/file-uploader.tsx	B	B	전부	patches.json
+web/src/components/floating-chat-widget-markdown.tsx	B	B	전부	patches.json
+web/src/components/floating-chat-widget.tsx	B	B	전부	patches.json
+web/src/components/highlight-markdown/__tests__/index.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/components/highlight-markdown/index.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/components/json-edit/index.tsx	B	B	전부	patches.json
+web/src/components/jsonjoy-builder/components/schema-editor/json-schema-editor.tsx	B	B	전부	patches.json
+web/src/components/jsonjoy-builder/components/schema-editor/type-editor.tsx	B	B	전부	patches.json
+web/src/components/jsonjoy-builder/components/schema-editor/types/boolean-editor.tsx	B	B	전부	patches.json
+web/src/components/jsonjoy-builder/components/schema-editor/types/string-editor.tsx	B	B	전부	patches.json
+web/src/components/knowledge-base-item.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/components/layout-recognize-form-field.test.tsx	C	C1 개인 PC OCR	없음	patches.json
+web/src/components/layout-recognize-form-field.tsx	B+C	C1 개인 PC OCR	일부	patches.json
+web/src/components/loading-dots/index.tsx	B	B	전부	patches.json
+web/src/components/markdown-content/index.tsx	B	B	전부	patches.json
+web/src/components/message-input/next.tsx	B	B	전부	patches.json
+web/src/components/next-markdown-content/__tests__/index.test.tsx	B+확인필요	Q5 웹 요청 계층 통합·오류 처리	일부	patches.json
+web/src/components/next-markdown-content/index.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/components/next-message-item/index.tsx	B	B	전부	patches.json
+web/src/components/next-message-item/uploaded-message-files.tsx	B	B	전부	patches.json
+web/src/components/originui/password-input.tsx	B	B	전부	patches.json
+web/src/components/originui/time-range-picker.tsx	B	B	전부	patches.json
+web/src/components/pipeline-operator-tabs/parser-config-validation.test.ts	C	C1 개인 PC OCR	없음	patches.json
+web/src/components/prompt-dialog.tsx	B	B	전부	patches.json
+web/src/components/ragflow-avatar.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/components/similarity-slider/index.tsx	B	B	전부	patches.json
+web/src/components/template-card.tsx	B	B	전부	patches.json
+web/src/components/ui/breadcrumb.tsx	B	B	전부	patches.json
+web/src/components/ui/carousel.tsx	B	B	전부	patches.json
+web/src/components/ui/command.tsx	B	B	전부	patches.json
+web/src/components/ui/dialog.tsx	B	B	전부	patches.json
+web/src/components/ui/input-key.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	overlay
+web/src/components/ui/pagination.tsx	B	B	전부	patches.json
+web/src/components/ui/range-picker.tsx	B	B	전부	patches.json
+web/src/components/ui/sheet.tsx	B	B	전부	patches.json
+web/src/components/ui/sidebar.tsx	B	B	전부	patches.json
+web/src/components/ui/time-picker.tsx	B	B	전부	patches.json
+web/src/components/ui/toggle-list.tsx	B	B	전부	patches.json
+web/src/components/ui/transfer-list.tsx	B	B	전부	patches.json
+web/src/components/unlimited-ocr-options-form-field.tsx	B	B	전부	patches.json
+web/src/conf.json	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/constants/embedding-migration.ts	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+web/src/constants/markdown-remark-plugins.ts	B	B	전부	patches.json
+web/src/constants/setting.ts	C	C3 한국어·서울 시간대 기본값	없음	patches.json
+web/src/hooks/__tests__/use-delete-file.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/hooks/__tests__/use-document-request-cancel-chain.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/hooks/__tests__/use-file-list-not-found.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/hooks/auth-hooks.ts	B	B	전부	patches.json
+web/src/hooks/use-agent-request.ts	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+web/src/hooks/use-chat-request.ts	B	B	전부	patches.json
+web/src/hooks/use-chunk-request.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/hooks/use-client-ocr.ts	C	C1 개인 PC OCR	없음	overlay
+web/src/hooks/use-compilation-template-request.ts	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+web/src/hooks/use-document-password.test.ts	확인필요	Q2 PDF 암호 처리	없음	overlay
+web/src/hooks/use-document-password.ts	확인필요	Q2 PDF 암호 처리	없음	overlay
+web/src/hooks/use-embedding-migration.ts	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+web/src/hooks/use-file-request.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/hooks/use-github-request.ts	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/hooks/use-knowledge-request.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/hooks/use-llm-request.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/hooks/use-login-request.ts	B+확인필요	Q5 웹 요청 계층 통합·오류 처리	일부	patches.json
+web/src/hooks/use-user-setting-request.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/hooks/use-user-setting-response.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/interfaces/database/agent.ts	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+web/src/interfaces/database/client-ocr.ts	C	C1 개인 PC OCR	없음	overlay
+web/src/interfaces/database/document.ts	확인필요	Q2 PDF 암호 처리	없음	patches.json
+web/src/interfaces/database/embedding-migration.ts	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+web/src/layouts/components/app-sidebar/help-menu.test.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/layouts/components/app-sidebar/help-menu.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/layouts/components/app-sidebar/index.test.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/layouts/components/app-sidebar/index.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/lib/editor/mermaid-node.tsx	B	B	전부	patches.json
+web/src/lib/editor/plugins/floating-selection-toolbar.tsx	B+확인필요	Q5 웹 요청 계층 통합·오류 처리	일부	patches.json
+web/src/lib/editor/plugins/table-actions-plugin.tsx	B	B	전부	patches.json
+web/src/lib/editor/plugins/toolbar-plugin.tsx	B	B	전부	patches.json
+web/src/locales/config.ts	C	C3 한국어·서울 시간대 기본값	없음	patches.json
+web/src/locales/en.ts	B+확인필요	Q6 한국어 템플릿·번역	일부	patches.json
+web/src/locales/ko.ts	B+확인필요	Q6 한국어 템플릿·번역	일부	patches.json
+web/src/locales/zh.ts	B	B	전부	patches.json
+web/src/main.tsx	B+확인필요	Q2 PDF 암호 처리	일부	patches.json
+web/src/pages/404.tsx	B	B	전부	patches.json
+web/src/pages/admin/layouts/navigation-layout.tsx	B	B	전부	patches.json
+web/src/pages/admin/login.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/pages/admin/sandbox-settings.tsx	B	B	전부	patches.json
+web/src/pages/admin/task-executor-detail.tsx	B	B	전부	patches.json
+web/src/pages/admin/utils.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/agent/canvas/context-menu/index.tsx	B+확인필요	Q5 웹 요청 계층 통합·오류 처리	일부	patches.json
+web/src/pages/agent/canvas/node/card.tsx	B	B	전부	patches.json
+web/src/pages/agent/debug-content/uploader.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/agent/debug-content/uploader.tsx	B	B	전부	patches.json
+web/src/pages/agent/explore/components/session-chat.tsx	B	B	전부	patches.json
+web/src/pages/agent/form-sheet/single-debug-sheet/index.tsx	B	B	전부	patches.json
+web/src/pages/agent/form-sheet/title-input.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/agent/form-sheet/title-input.tsx	B	B	전부	patches.json
+web/src/pages/agent/form/agent-form/agent-tools.tsx	B	B	전부	patches.json
+web/src/pages/agent/form/agent-form/dynamic-prompt.tsx	B	B	전부	patches.json
+web/src/pages/agent/form/agent-form/dynamic-tool.tsx	B	B	전부	patches.json
+web/src/pages/agent/form/agent-form/tool-popover/tool-command.tsx	B	B	전부	patches.json
+web/src/pages/agent/form/begin-form/use-edit-query.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/agent/form/begin-form/webhook/index.tsx	B	B	전부	patches.json
+web/src/pages/agent/form/begin-form/webhook/response.tsx	B	B	전부	patches.json
+web/src/pages/agent/form/categorize-form/dynamic-categorize.tsx	B	B	전부	patches.json
+web/src/pages/agent/form/code-form/expanded-editor.tsx	B	B	전부	patches.json
+web/src/pages/agent/form/code-form/index.tsx	B	B	전부	patches.json
+web/src/pages/agent/form/components/form-wrapper.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	overlay
+web/src/pages/agent/form/components/form-wrapper.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/agent/form/components/select-with-secondary-menu.tsx	B+확인필요	Q5 웹 요청 계층 통합·오류 처리	일부	patches.json
+web/src/pages/agent/form/components/structured-output-secondary-menu.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/agent/form/extractor-form/use-tag-file-tree.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/agent/form/parser-form/common-form-fields.tsx	C	C1 개인 PC OCR	없음	patches.json
+web/src/pages/agent/form/parser-form/image-form-fields.test.tsx	C	C1 개인 PC OCR	없음	patches.json
+web/src/pages/agent/form/parser-form/image-form-fields.tsx	C	C1 개인 PC OCR	없음	patches.json
+web/src/pages/agent/form/parser-form/spreadsheet-form-fields.test.tsx	C	C1 개인 PC OCR	없음	patches.json
+web/src/pages/agent/form/switch-form/index.tsx	B	B	전부	patches.json
+web/src/pages/agent/form/variable-assigner-form/dynamic-variables.tsx	B	B	전부	patches.json
+web/src/pages/agent/hooks/use-get-begin-query.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	overlay
+web/src/pages/agent/hooks/use-get-begin-query.tsx	B+확인필요	Q5 웹 요청 계층 통합·오류 처리	일부	patches.json
+web/src/pages/agent/log-sheet/index.tsx	B	B	전부	patches.json
+web/src/pages/agent/log-sheet/tool-timeline-item.tsx	B	B	전부	patches.json
+web/src/pages/agent/log-sheet/workflow-timeline.tsx	B	B	전부	patches.json
+web/src/pages/agent/options.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/agent/share/index.tsx	B	B	전부	patches.json
+web/src/pages/agent/store.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/agent/use-agent-history-manager.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/agent/utils.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/agent/utils/pipeline-connection.test.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/agent/webhook-sheet/timeline.tsx	B	B	전부	patches.json
+web/src/pages/agents/agent-log-page.tsx	B+확인필요	Q5 웹 요청 계층 통합·오류 처리	일부	patches.json
+web/src/pages/chunk/components/chunk-card/index.tsx	B	B	전부	patches.json
+web/src/pages/dataflow-result/components/chunk-card/index.tsx	B	B	전부	patches.json
+web/src/pages/dataflow-result/components/parse-editer/hook.ts	B	B	전부	patches.json
+web/src/pages/dataflow-result/components/parse-editer/index.tsx	B	B	전부	patches.json
+web/src/pages/dataflow-result/components/parse-editer/interface.ts	B	B	전부	patches.json
+web/src/pages/dataflow-result/components/parse-editer/json-parser.tsx	B	B	전부	patches.json
+web/src/pages/dataflow-result/components/parse-editer/value.test.ts	B	B	전부	overlay
+web/src/pages/dataflow-result/components/parse-editer/value.ts	B	B	전부	overlay
+web/src/pages/dataflow-result/components/time-line/index.tsx	B	B	전부	patches.json
+web/src/pages/dataflow-result/parser.tsx	B	B	전부	patches.json
+web/src/pages/dataset/components/metedata/manage-modal-column.tsx	B	B	전부	patches.json
+web/src/pages/dataset/dataset/change-parser-dialog.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/dataset/dataset/dataset-action-cell.test.tsx	확인필요	Q2 PDF 암호 처리	없음	patches.json
+web/src/pages/dataset/dataset/dataset-action-cell.tsx	확인필요	Q2 PDF 암호 처리	없음	patches.json
+web/src/pages/dataset/dataset/document-password-button.test.tsx	확인필요	Q2 PDF 암호 처리	없음	overlay
+web/src/pages/dataset/dataset/document-password-button.tsx	확인필요	Q2 PDF 암호 처리	없음	overlay
+web/src/pages/dataset/dataset/index.tsx	확인필요	Q2 PDF 암호 처리	없음	patches.json
+web/src/pages/dataset/dataset/parsing-status-cell.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/dataset/dataset/use-change-document-parser.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/dataset/dataset/use-dataset-table-columns.tsx	B	B	전부	patches.json
+web/src/pages/dataset/dataset/use-upload-document.test.ts	확인필요	Q2 PDF 암호 처리	없음	patches.json
+web/src/pages/dataset/dataset/use-upload-document.ts	확인필요	Q2 PDF 암호 처리	없음	patches.json
+web/src/pages/dataset/index.availability.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	overlay
+web/src/pages/dataset/index.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/dataset/index.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/dataset/knowledge-graph/util.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/dataset/process-log-modal.tsx	B	B	전부	patches.json
+web/src/pages/dataset/setting/apply-parser-config-dialog.tsx	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+web/src/pages/dataset/setting/category-panel.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/pages/dataset/setting/common-item.tsx	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+web/src/pages/dataset/setting/embedding-model-form-field.tsx	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+web/src/pages/dataset/setting/embedding-select.tsx	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+web/src/pages/dataset/setting/hooks.ts	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+web/src/pages/dataset/setting/index.test.tsx	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+web/src/pages/dataset/setting/index.tsx	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+web/src/pages/dataset/testing/testing-result.tsx	B	B	전부	patches.json
+web/src/pages/datasets/dataset-card.test.tsx	C	C5 팀 읽기 전용 권한·직접 멤버 추가	없음	patches.json
+web/src/pages/datasets/dataset-card.tsx	C	C5 팀 읽기 전용 권한·직접 멤버 추가	없음	patches.json
+web/src/pages/files/files-table.tsx	B	B	전부	patches.json
+web/src/pages/files/link-to-dataset-dialog.tsx	B	B	전부	patches.json
+web/src/pages/home/banner-carousel.test.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/pages/home/banner-carousel.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/pages/home/banner.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/pages/home/index.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/pages/home/templates/template-grid.test.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/pages/home/use-banner-slides.ts	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/pages/login-next/bg.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/pages/login-next/card.tsx	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/pages/login-next/index.less	C	C2 LIG 브랜드·폐쇄망 화면	없음	patches.json
+web/src/pages/login-next/index.test.tsx	B+C	C2 LIG 브랜드·폐쇄망 화면	일부	patches.json
+web/src/pages/login-next/index.tsx	B+C	C2 LIG 브랜드·폐쇄망 화면	일부	patches.json
+web/src/pages/login-next/login-channels.tsx	B	B	전부	overlay
+web/src/pages/memories/constants/index.tsx	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+web/src/pages/memory/memory-message/message-table.tsx	B	B	전부	patches.json
+web/src/pages/memory/memory-setting/hook.ts	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+web/src/pages/memory/memory-setting/memory-model-form.tsx	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	patches.json
+web/src/pages/next-chats/hooks/use-create-chat.test.tsx	B	B	전부	overlay
+web/src/pages/next-chats/hooks/use-create-chat.ts	B	B	전부	patches.json
+web/src/pages/next-chats/share/index.tsx	B	B	전부	patches.json
+web/src/pages/next-search/search-home.tsx	B	B	전부	patches.json
+web/src/pages/next-search/search-view.tsx	B	B	전부	patches.json
+web/src/pages/next-searches/hooks.test.tsx	B	B	전부	overlay
+web/src/pages/next-searches/hooks.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/skills/components/code-viewer.tsx	B	B	전부	patches.json
+web/src/pages/skills/components/skill-card.tsx	B	B	전부	patches.json
+web/src/pages/skills/components/skill-detail.tsx	B	B	전부	patches.json
+web/src/pages/skills/hooks.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/skills/types.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/user-setting/chat-channel/add-channel-modal.tsx	B	B	전부	patches.json
+web/src/pages/user-setting/chat-channel/component/added-channel-card.tsx	B	B	전부	patches.json
+web/src/pages/user-setting/data-source/component/box-token-field.tsx	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+web/src/pages/user-setting/data-source/component/gmail-token-field.tsx	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+web/src/pages/user-setting/data-source/component/google-drive-token-field.tsx	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+web/src/pages/user-setting/data-source/log-summary.tsx	B+확인필요	Q5 웹 요청 계층 통합·오류 처리	일부	patches.json
+web/src/pages/user-setting/mcp/edit-mcp-form.tsx	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+web/src/pages/user-setting/preferences/hooks/use-preferences.test.tsx	C	C3 한국어·서울 시간대 기본값	없음	patches.json
+web/src/pages/user-setting/setting-model/index.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/user-setting/setting-model/instance-card/available-models.tsx	B	B	전부	patches.json
+web/src/pages/user-setting/setting-model/instance-card/components/draft-mode-card.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/user-setting/setting-model/instance-card/components/saved-mode-card.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/user-setting/setting-model/instance-card/gpustack-instance-card.tsx	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+web/src/pages/user-setting/setting-model/instance-card/models-section/hooks.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/user-setting/setting-model/instance-card/models-section/index.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/pages/user-setting/setting-model/instance-card/saved-provider-config.ts	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	patches.json
+web/src/pages/user-setting/setting-model/langfuse/langfuse-configuration-form.tsx	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+web/src/pages/user-setting/setting-model/layout/sidebar.test.tsx	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	overlay
+web/src/pages/user-setting/setting-model/layout/sidebar.tsx	B+확인필요	Q5 웹 요청 계층 통합·오류 처리	일부	patches.json
+web/src/pages/user-setting/setting-model/provider-schema/field-config/local-llm-configs.test.ts	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	patches.json
+web/src/pages/user-setting/setting-model/provider-schema/field-config/paddleocr-http.test.ts	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	overlay
+web/src/pages/user-setting/setting-model/provider-schema/field-config/provider-config-map.ts	확인필요	Q4 PaddleOCR HTTP 드라이버	없음	patches.json
+web/src/pages/user-setting/setting-team/add-user-modal.tsx	C	C5 팀 읽기 전용 권한·직접 멤버 추가	없음	patches.json
+web/src/pages/user-setting/setting-team/index.test.tsx	B	B	전부	overlay
+web/src/pages/user-setting/setting-team/index.tsx	B+C	C5 팀 읽기 전용 권한·직접 멤버 추가	일부	patches.json
+web/src/services/__tests__/knowledge-service-chunk-image.test.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/services/__tests__/knowledge-service-chunk-list.test.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/services/admin-service.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/services/agent-service.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/services/chat-channel-service.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/services/client-ocr-service.ts	C	C1 개인 PC OCR	없음	overlay
+web/src/services/data-source-service.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/services/document-ingest-adapter.test.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/services/document-ingest-adapter.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/services/document-password-service.ts	확인필요	Q2 PDF 암호 처리	없음	overlay
+web/src/services/embedding-migration-service.ts	확인필요	Q1 임베딩 모델 전환·색인 세대	없음	overlay
+web/src/services/file-manager-service.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/services/knowledge-parser-config.test.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/services/knowledge-service.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/services/llm-service.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/services/mcp-server-service.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/services/model-wait.test.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	overlay
+web/src/services/plugin-service.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/services/request-contracts.test.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	overlay
+web/src/services/skill-space-service.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/services/user-service.ts	B+확인필요	Q5 웹 요청 계층 통합·오류 처리	일부	patches.json
+web/src/utils/__tests__/authorization-util.test.ts	B	B	전부	overlay
+web/src/utils/__tests__/chat.test.ts	B+확인필요	Q5 웹 요청 계층 통합·오류 처리	일부	patches.json
+web/src/utils/__tests__/dom-util.test.ts	B	B	전부	overlay
+web/src/utils/__tests__/file-util.test.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/utils/__tests__/source-locate.test.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/utils/agent-template.ts	확인필요	Q6 한국어 템플릿·번역	없음	patches.json
+web/src/utils/api.ts	B	B	전부	patches.json
+web/src/utils/authorization-util.ts	B	B	전부	patches.json
+web/src/utils/chat.ts	B+확인필요	Q5 웹 요청 계층 통합·오류 처리	일부	patches.json
+web/src/utils/date.ts	C	C3 한국어·서울 시간대 기본값	없음	patches.json
+web/src/utils/dom-util.ts	B	B	전부	patches.json
+web/src/utils/file-util.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/utils/llm-cache.test.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	overlay
+web/src/utils/llm-cache.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/utils/next-request.test.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	overlay
+web/src/utils/next-request.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/utils/register-server.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
+web/src/utils/request.ts	확인필요	Q5 웹 요청 계층 통합·오류 처리	없음	patches.json
