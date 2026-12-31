@@ -55,46 +55,15 @@
 
 :root {
   --font-sans: 'Pretendard', 'Montserrat', system-ui, sans-serif;
-  --primary: 214 100% 21%;
-  --primary-foreground: 0 0% 100%;
-  --accent-primary: 0 47 109;
-  --border-accent: #002f6d;
-  --button-blue-text: #002f6d;
-  --colors-text-core-standard: #002f6d;
-  --colors-outline-sentiment-primary: #002f6d;
-  --background-core-standard: #002f6d;
-  --background-core-weak: #e8eef5;
-  --ring: 214 100% 21%;
-  --radius: 0.375rem;
 }
-
-.dark {
-  --background: 214 45% 8%;
-  --popover: 214 42% 10%;
-  --card: 214 42% 10%;
-  --border: 210 18% 24%;
-  --input: 210 18% 24%;
-  --accent-primary: 208 211 212;
-  --border-accent: #d0d3d4;
-  --colors-text-core-standard: #d0d3d4;
-  --colors-outline-sentiment-primary: #d0d3d4;
-  --bg-base: #0b1725;
-  --bg-component: #101f31;
-  --bg-card: rgba(208, 211, 212, 0.08);
-  --bg-canvas: 11 23 37;
-  --bg-list: 16 31 49;
-}
-
 html,
 body,
 #root {
   font-family: var(--font-sans);
 }
-
 body {
   letter-spacing: -0.012em;
 }
-
 button,
 [role='button'],
 input,
@@ -102,47 +71,63 @@ select,
 textarea {
   font-family: inherit;
 }
-
 .lig-brand-mark {
   display: block;
-  width: 2.3rem;
-  height: 1.25rem;
-  overflow: hidden;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
 }
-
 .lig-brand-mark img {
-  width: auto;
+  display: block;
+  width: 100%;
   height: 100%;
-  max-width: none;
+  object-fit: contain;
 }
-
-.lig-logo-dark {
+.lig-brand-lockup {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+}
+.lig-brand-wordmark,
+.lig-sidebar-wordmark {
+  color: hsl(var(--primary));
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.lig-sidebar-wordmark {
+  font-size: 0.875rem;
+}
+.lig-brand-mark .lig-logo-dark,
+.lig-login-corporate-signature .lig-logo-dark {
   display: none;
 }
-
-.dark .lig-logo-light {
+.dark .lig-brand-mark .lig-logo-light,
+.dark .lig-login-corporate-signature .lig-logo-light {
   display: none;
 }
-
-.dark .lig-logo-dark {
+.dark .lig-brand-mark .lig-logo-dark,
+.dark .lig-login-corporate-signature .lig-logo-dark {
   display: block;
 }
-
 .lig-login-shell {
-  min-height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(480px, 0.85fr);
-  background: #fff;
+  grid-template-columns: minmax(0, 1.1fr) minmax(440px, 0.9fr);
+  background: var(--bg-base);
 }
-
 .lig-login-visual {
   position: relative;
   min-height: 100vh;
+  min-height: 100dvh;
   overflow: hidden;
   background: #002f6d;
   color: #fff;
 }
-
 .lig-login-media {
   position: absolute;
   inset: 0;
@@ -150,186 +135,211 @@ textarea {
   height: 100%;
   object-fit: cover;
 }
-
 .lig-login-shade {
   position: absolute;
   inset: 0;
-  background: linear-gradient(105deg, rgba(0, 25, 58, 0.92), rgba(0, 47, 109, 0.58) 55%, rgba(0, 20, 46, 0.32));
+  background: rgb(0 20 46 / 78%);
 }
-
+.lig-login-brand {
+  position: absolute;
+  z-index: 1;
+  top: clamp(36px, 5vw, 64px);
+  left: clamp(48px, 6vw, 96px);
+}
+.lig-login-brand .lig-brand-mark {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.lig-login-brand .lig-brand-wordmark {
+  color: #fff;
+  font-size: 1.5rem;
+}
+.lig-login-brand .lig-logo-light {
+  display: none;
+}
+.lig-login-brand .lig-logo-dark {
+  display: block;
+}
 .lig-login-visual-content {
   position: relative;
   z-index: 1;
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   padding: clamp(48px, 6vw, 96px);
 }
-
-.lig-login-signature {
-  position: absolute;
-  top: clamp(36px, 5vw, 64px);
-  left: clamp(48px, 6vw, 96px);
-  width: min(280px, 45%);
-}
-
-.lig-diagonal-mark {
-  width: 72px;
-  height: 8px;
-  margin-bottom: 28px;
-  background: #d0d3d4;
-  transform: skewX(-35deg);
-  transform-origin: left;
-}
-
 .lig-login-kicker {
   margin: 0 0 16px;
-  font-family: 'Montserrat', sans-serif;
+  font-family: 'Montserrat', 'Pretendard', sans-serif;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.14em;
 }
-
 .lig-login-visual h1 {
   max-width: 680px;
   margin: 0;
   font-family: 'Montserrat', 'Pretendard', sans-serif;
-  font-size: clamp(42px, 5vw, 76px);
-  line-height: 1.02;
-  letter-spacing: -0.055em;
+  font-size: clamp(42px, 5vw, 72px);
+  line-height: 1.08;
+  letter-spacing: -0.045em;
 }
-
 .lig-login-tagline {
   max-width: 620px;
   margin: 24px 0 0;
-  color: rgba(255, 255, 255, 0.86);
-  font-size: clamp(17px, 1.6vw, 24px);
+  color: rgb(255 255 255 / 88%);
+  font-size: clamp(17px, 1.6vw, 23px);
+  line-height: 1.6;
 }
-
 .lig-login-form-panel {
   position: relative;
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
+  min-width: 0;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 40px clamp(24px, 4vw, 72px);
-  background: #f8f9fa;
-  color: #14191f;
+  padding: 32px clamp(24px, 4vw, 72px) 24px;
+  background: var(--bg-base);
+  color: rgb(var(--text-primary));
 }
-
 .lig-login-form-wrap {
   width: 100%;
   max-width: 560px;
+  min-width: 0;
+  margin: auto 0;
+  padding: 40px 0;
 }
-
-.dark .lig-login-form-panel {
-  background: #0b1725;
-  color: #f8f9fa;
-}
-
-.dark .lig-login-form-panel .lig-login-mobile-brand {
-  color: #f8f9fa;
-}
-
-.dark .lig-login-copyright {
-  color: #b7c1cc;
-}
-
 .lig-login-mobile-brand {
   display: none;
 }
-
 .lig-login-card {
-  border: 1px solid #e1e4e6;
-  border-radius: 6px;
-  box-shadow: 0 24px 60px rgba(0, 28, 65, 0.1);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  background: var(--bg-component);
+  box-shadow: 0 20px 50px rgb(0 47 109 / 8%);
 }
-
+.dark .lig-login-card {
+  box-shadow: none;
+}
 .lig-primary-button {
   min-height: 44px;
-  border: 1px solid #002f6d !important;
-  border-radius: 4px !important;
-  background: #002f6d !important;
-  color: #fff !important;
-  box-shadow: none !important;
+  border: 1px solid hsl(var(--primary));
+  border-radius: 6px;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  box-shadow: none;
 }
-
 .lig-primary-button:hover {
-  background: #001f49 !important;
+  border-color: hsl(var(--primary));
+  background: color-mix(in srgb, hsl(var(--primary)) 88%, #000);
+  color: hsl(var(--primary-foreground));
 }
-
-.lig-login-copyright {
-  margin: 24px 0 0;
-  color: #7b8288;
-  font-family: 'Montserrat', sans-serif;
+.lig-primary-button:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+}
+.lig-login-footer {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  color: rgb(var(--text-secondary));
+}
+.lig-login-corporate-signature {
+  width: 112px;
+  flex: none;
+}
+.lig-login-corporate-signature img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.lig-login-attribution {
+  min-width: 0;
+  text-align: right;
+}
+.lig-login-attribution p {
+  margin: 0;
   font-size: 10px;
-  letter-spacing: 0.04em;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.lig-login-attribution p:last-child {
+  color: rgb(var(--text-secondary) / 80%);
+}
+.lig-search-brand {
+  margin: 0;
+}
+.lig-search-brand .lig-brand-mark {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.lig-search-brand .lig-brand-wordmark {
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+}
+.lig-embed-mark {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+@media (min-width: 768px) {
+  .lig-embed-mark {
+    width: 2rem;
+    height: 2rem;
+  }
 }
 
 @media (max-width: 900px) {
   .lig-login-shell {
     display: block;
   }
-
   .lig-login-visual {
     display: none;
   }
-
   .lig-login-form-panel {
     min-height: 100vh;
-    padding: 28px 20px;
+    min-height: 100dvh;
+    padding: 28px 20px 20px;
   }
-
   .lig-login-mobile-brand {
     display: flex;
     width: 100%;
     max-width: 540px;
     align-items: center;
-    gap: 16px;
-    margin-bottom: 28px;
-    color: #002f6d;
-    font-family: 'Montserrat', sans-serif;
+    margin-bottom: 12px;
   }
-
-  .lig-login-mobile-signature {
-    width: 150px;
-  }
-
-  .lig-login-copyright {
-    text-align: center;
+  .lig-login-form-wrap {
+    padding: 24px 0;
   }
 }
-
 @media (max-width: 560px) {
-  .lig-dataset-settings-form label {
-    white-space: normal;
-    overflow-wrap: anywhere;
+  .lig-login-mobile-brand .lig-brand-lockup {
+    gap: 10px;
   }
-
-  .lig-dataset-settings-form input,
-  .lig-dataset-settings-form textarea,
-  .lig-dataset-settings-form button {
-    min-width: 0;
-    max-width: 100%;
+  .lig-login-mobile-brand .lig-brand-mark {
+    width: 36px;
+    height: 36px;
   }
-
-  .lig-dataset-settings-form p {
-    overflow-wrap: anywhere;
+  .lig-login-mobile-brand .lig-brand-wordmark {
+    font-size: 18px;
   }
-
-  .lig-login-mobile-brand {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
   .lig-login-card {
-    padding: 32px 24px 4px !important;
+    padding: 32px 20px 4px !important;
   }
-
+  .lig-login-footer {
+    align-items: center;
+    gap: 12px;
+  }
+  .lig-login-corporate-signature {
+    width: 88px;
+  }
+  .lig-login-attribution {
+    max-width: 210px;
+  }
 }
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
