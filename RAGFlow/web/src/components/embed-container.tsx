@@ -15,6 +15,7 @@ import controlLocale from 'i18next';
  *  limitations under the License.
  */
 
+import { BrandMark } from '@/brand/brand-logo';
 import { useFetchAppConf } from '@/hooks/logic-hooks';
 import { RefreshCcw } from 'lucide-react';
 import { PropsWithChildren } from 'react';
@@ -56,7 +57,7 @@ export function EmbedContainer({
             </div>
           </div>
           <div className="flex items-center gap-2 md:ml-auto md:mr-3 shrink-0">
-            <img src="/logo.svg" alt="" className="h-6 md:h-8" />
+            <BrandMark className="lig-embed-mark" />
             <span className="hidden md:inline-block text-lg font-bold text-foreground">
               {appConf.appName}
             </span>
@@ -69,7 +70,9 @@ export function EmbedContainer({
             >
               <div className="flex gap-1 items-center">
                 <RefreshCcw size={14} />
-                <span className="hidden text-lg md:inline-block">{controlLocale.t('controls.reset')}</span>
+                <span className="hidden text-lg md:inline-block">
+                  {controlLocale.t('controls.reset')}
+                </span>
               </div>
             </Button>
           )}

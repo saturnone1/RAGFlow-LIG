@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="Aletheia">
+  <polygon points="32,6 38,13 32,20 26,13" fill="currentColor" />
+  <polygon points="25,20 8,56 19.5,56 30.5,31.5" fill="currentColor" />
+  <polygon points="39,20 56,56 44.5,56 33.5,31.5" fill="currentColor" />
+  <rect x="24" y="45" width="16" height="6" fill="currentColor" />
+</svg>

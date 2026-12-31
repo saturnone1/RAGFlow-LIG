@@ -71,18 +71,18 @@ body,
 
 /* Track */
 ::-webkit-scrollbar-track {
-  background: rgb(219, 218, 218);
+  background: var(--bg-component);
 }
 
 /* Handle */
 ::-webkit-scrollbar-thumb {
-  background: #aaaaaa;
+  background: var(--border-default);
   border-radius: 5px;
 }
 
 /* Handle on hover */
 ::-webkit-scrollbar-thumb:hover {
-  background: #888;
+  background: rgb(var(--text-secondary));
 }
 
 .Highlight--scrolledTo .Highlight__part {

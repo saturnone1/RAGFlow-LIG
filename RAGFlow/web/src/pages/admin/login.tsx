@@ -116,7 +116,7 @@ function AdminLogin() {
         {t('loginTitle', { keyPrefix: 'admin' })}
       </h1>
       <div className="w-full max-w-[540px]">
-        <Card className="w-full bg-bg-component rounded-2xl shadow-none backdrop-blur-sm">
+        <Card className="lig-login-card w-full bg-bg-component">
           <CardContent className="px-10 pt-14 pb-10">
             <Form {...form}>
               <form
@@ -203,7 +203,7 @@ function AdminLogin() {
               size="lg"
               block
               type="submit"
-              className="font-medium bg-[#002F6D] text-white hover:bg-[#002654]"
+              className="lig-primary-button font-medium"
               loading={loading}
             >
               {t('login')}

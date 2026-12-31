@@ -206,7 +206,7 @@ function MessageItem({
           {visibleAvatar &&
             (item.role === MessageType.User ? (
               <RAGFlowAvatar
-                avatar={avatar ?? '/logo.svg'}
+                avatar={avatar ?? '/brand/aletheia-icon.svg'}
                 name={nickname}
                 isPerson
               />

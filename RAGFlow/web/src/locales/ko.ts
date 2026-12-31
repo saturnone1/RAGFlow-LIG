@@ -30,7 +30,7 @@ export default {
       "theseSettingsApplyToTheFloating": "이 설정은 화면에 떠 있는 위젯에 적용됩니다.",
       "chatSupport": "채팅 지원",
       "weTypicallyReplyInstantly": "보통 바로 답변합니다.",
-      "poweredByRagflow": "RAGFlow 기반",
+      "poweredByRagflow": "Aletheia 기반",
       "widgetAccentColor": "위젯 강조색",
       "backgroundColor": "배경색",
       "textColor": "텍스트 색상",

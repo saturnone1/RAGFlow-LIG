@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 261.460 64" width="261.460" height="64" fill="#FFFFFF" role="img" aria-label="ALETHEIA">
+  <polygon points="32,6 38,13 32,20 26,13" fill="#A9C9F1" />
+  <polygon points="25,20 8,56 19.5,56 30.5,31.5" fill="#FFFFFF" />
+  <polygon points="39,20 56,56 44.5,56 33.5,31.5" fill="#FFFFFF" />
+  <rect x="24" y="45" width="16" height="6" fill="#A9C9F1" />
+  <path d="M-9 0 303 700H463L776 0H606L350 618H414L157 0ZM147 150 190 273H550L594 150Z" transform="translate(72.000 43) scale(0.0300000 -0.0300000)" />
+  <path d="M83 0V700H245V132H596V0Z" transform="translate(98.480 43) scale(0.0300000 -0.0300000)" />
+  <path d="M232 418H569V292H232ZM244 130H625V0H83V700H612V570H244Z" transform="translate(120.100 43) scale(0.0300000 -0.0300000)" />
+  <path d="M228 0V568H4V700H614V568H390V0Z" transform="translate(143.730 43) scale(0.0300000 -0.0300000)" />
+  <path d="M563 700H725V0H563ZM245 0H83V700H245ZM575 287H233V424H575Z" transform="translate(165.770 43) scale(0.0300000 -0.0300000)" />
+  <path d="M232 418H569V292H232ZM244 130H625V0H83V700H612V570H244Z" transform="translate(193.510 43) scale(0.0300000 -0.0300000)" />
+  <path d="M83 0V700H245V0Z" transform="translate(217.140 43) scale(0.0300000 -0.0300000)" />
+  <path d="M-9 0 303 700H463L776 0H606L350 618H414L157 0ZM147 150 190 273H550L594 150Z" transform="translate(230.480 43) scale(0.0300000 -0.0300000)" />
+</svg>

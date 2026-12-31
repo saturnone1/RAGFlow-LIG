@@ -126,13 +126,19 @@ function AppSidebarContent() {
             className={cn(
               'flex size-10 shrink-0 items-center justify-center',
               collapsedSecondarySidebar && 'max-md:hidden',
+              !collapsed && 'md:w-auto md:gap-3',
             )}
           >
             <BrandMark />
+            {!collapsed && (
+              <span className="lig-sidebar-wordmark hidden md:inline">
+                {LIG_BRAND.wordmark}
+              </span>
+            )}
           </Link>
         )}
         {!collapsed && (
-          <div className="hidden w-36 shrink-0 md:block">
+          <div className="hidden min-w-0 flex-1 md:block">
             <EnterpriseSidebarTenantSwitcher />
           </div>
         )}

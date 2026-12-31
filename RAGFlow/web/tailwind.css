@@ -4,75 +4,74 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
+    --background: 216 33.333% 97.059%;
 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted: 214 30% 93%;
+    --muted-foreground: 216 18% 40%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 47.4% 11.2%;
+    --popover-foreground: 216.316 45.238% 16.471%;
 
-    --input: 214.3 31.8% 91.4%;
+    --input: 213.333 30% 88.235%;
 
-    --primary: 222.2 47.4% 11.2%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 214.128 100% 21.373%;
+    --primary-foreground: 0 0% 100%;
 
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
+    --accent: 214 30% 93%;
+    --accent-foreground: 214.128 100% 21.373%;
 
-    --destructive: 0 100% 50%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 350.943 49.074% 42.353%;
+    --destructive-foreground: 0 0% 100%;
 
-    --ring: 215 20.2% 65.1%;
+    --ring: 218.102 97.163% 27.647%;
 
-    --radius: 0.5rem;
+    --radius: 0.375rem;
 
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.3% 26.1%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 216.316 45.238% 16.471%;
+    --sidebar-accent: 214 30% 93%;
+    --sidebar-accent-foreground: 214.128 100% 21.373%;
+    --sidebar-border: 213.333 30% 88.235%;
+    --sidebar-ring: 218.102 97.163% 27.647%;
 
-    --text-badge: rgba(151, 154, 171, 1);
+    --text-badge: #52657c;
 
-    --text-title: rgba(22, 22, 24, 1);
-    --text-sub-title: rgba(151, 154, 171, 1);
-    --text-sub-title-invert: rgba(91, 93, 106, 1);
+    --text-title: rgba(23, 38, 61, 1);
+    --text-sub-title: #52657c;
+    --text-sub-title-invert: #52657c;
 
-    --background-header-bar: rgba(0, 0, 0, 0.05);
-    --text-title-invert: rgba(255, 255, 255, 1);
-    --background-card: rgba(22, 22, 24, 0.05);
+    --background-header-bar: #ffffff;
+    --text-title-invert: rgba(242, 246, 255, 1);
+    --background-card: rgba(0, 47, 109, 0.07);
 
-    --background-highlight: rgba(76, 164, 231, 0.1);
+    --background-highlight: rgba(2, 52, 139, 0.1);
 
-    --input-border: rgba(22, 22, 24, 0.2);
+    --input-border: #d0d3d4;
 
     --metallic: #46464a;
 
-    --bg-title: #f6f6f7;
+    --bg-title: #ffffff;
     /* design colors */
 
-    --bg-base: #ffffff;
+    --bg-base: #f5f7fa;
     /* card color , dividing line */
-    --bg-card: rgba(0, 0, 0, 0.05);
+    --bg-card: rgba(0, 47, 109, 0.07);
     --bg-component: #ffffff;
-    --bg-input: rgba(0, 0, 0, 0.05);
-    --bg-canvas: 246 246 247;
-    --bg-list: 246 246 247;
+    --bg-input: #ffffff;
+    --bg-canvas: 245 247 250;
+    --bg-list: 245 247 250;
     /* Button ,Body text, Input completed text */
 
-    /* #161618 */
-    --text-primary: 22 22 24;
-    --text-secondary: 117 120 122;
-    --text-disabled: #b2b5b7;
+    --text-primary: 23 38 61;
+    --text-secondary: 82 101 124;
+    --text-disabled: #738196;
     /* Input  default color */
-    --border-default: rgba(0, 0, 0, 0.2);
+    --border-default: #d0d3d4;
     /* Input accent color */
-    --border-accent: #000000;
-    --border-button: rgba(0, 0, 0, 0.1);
+    --border-accent: #02348b;
+    --border-button: #d8e0ea;
     /* Regulators, parsing, switches, variables */
-    --accent-primary: 0 190 180;
+    --accent-primary: 2 52 139;
     /* Categorical graph fills shared by light and dark themes. */
     --graph-node-1: #4e79a7;
     --graph-node-2: #b96b1d;
@@ -86,13 +85,12 @@
     --graph-node-10: #677d8d;
     --graph-node-other: #777777;
     /* Output Variables Box */
-    --bg-accent: rgba(76, 164, 231, 0.05);
+    --bg-accent: rgba(2, 52, 139, 0.05);
 
-    /* --state-success: #3ba05c; */
-    --state-success: 59 160 92;
-    /* --state-warning: #767573; */
-    --state-warning: 250 173 20;
-    --state-error: 216 73 75;
+    --state-success: 34 99 79;
+    --state-warning: 128 83 23;
+    --state-error: 161 55 71;
+    --state-info: 51 93 134;
 
     --team-group: #5ab77e;
     --team-member: #5c96c8;
@@ -100,79 +98,86 @@
     --bg-member: rgba(92, 150, 200, 0.1);
 
     /* --*-inverse: colors in dark mode */
-    --text-primary-inverse: 246 246 247;
-    --text-secondary-inverse: 178 181 183;
+    --text-primary-inverse: 242 246 255;
+    --text-secondary-inverse: 184 198 218;
   }
 
   .dark {
-    --background: 247.5 28.57% 5.49%;
+    --background: 215.455 40.741% 10.588%;
 
-    --muted: 223 47% 11%;
-    --muted-foreground: 215.4 16.3% 56.9%;
+    --muted: 215.172 36.709% 15.49%;
+    --muted-foreground: 215.294 31.481% 78.824%;
 
-    --accent: 216 34% 17%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 215 31% 21%;
+    --accent-foreground: 221.538 100% 97.451%;
 
-    --popover: 224 71% 4%;
-    --popover-foreground: 215 20.2% 65.1%;
+    --popover: 215.172 36.709% 15.49%;
+    --popover-foreground: 221.538 100% 97.451%;
 
-    --input: 216 34% 17%;
+    --input: 213 24% 31%;
 
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 1.2%;
+    --primary: 213.333 72% 80.392%;
+    --primary-foreground: 215.455 40.741% 10.588%;
 
-    --destructive: 0 63% 31%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 350.943 49.074% 42.353%;
+    --destructive-foreground: 0 0% 100%;
 
-    --ring: 216 34% 17%;
+    --ring: 213.333 72% 80.392%;
 
-    --radius: 0.5rem;
+    --radius: 0.375rem;
 
-    --text-badge: rgba(151, 154, 171, 1);
+    --text-badge: #b8c6da;
 
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-background: 215.172 36.709% 15.49%;
+    --sidebar-foreground: 221.538 100% 97.451%;
+    --sidebar-accent: 215 31% 21%;
+    --sidebar-accent-foreground: 221.538 100% 97.451%;
+    --sidebar-border: 213 24% 31%;
+    --sidebar-ring: 213.333 72% 80.392%;
 
-    --text-title: rgba(255, 255, 255, 1);
-    --text-sub-title: rgba(91, 93, 106, 1);
-    --text-sub-title-invert: rgba(151, 154, 171, 1);
-    --background-header-bar: rgba(11, 11, 12, 1);
+    --text-title: rgba(242, 246, 255, 1);
+    --text-sub-title: #b8c6da;
+    --text-sub-title-invert: #b8c6da;
+    --background-header-bar: #192536;
 
-    --text-title-invert: rgba(22, 22, 24, 1);
+    --text-title-invert: rgba(23, 38, 61, 1);
 
-    --background-card: rgba(255, 255, 255, 0.05);
+    --background-card: rgba(169, 201, 241, 0.08);
 
-    --background-highlight: rgba(76, 164, 231, 0.1);
+    --background-highlight: rgba(169, 201, 241, 0.12);
 
-    --input-border: rgba(255, 255, 255, 0.2);
+    --input-border: #3b4b61;
 
     --metallic: #fafafa;
 
-    --bg-title: #38383a;
+    --bg-title: #192536;
     /* design colors */
 
-    --bg-base: #161618;
-    --bg-card: rgba(255, 255, 255, 0.05);
-    --bg-component: #202025;
-    --bg-input: rgba(255, 255, 255, 0.05);
-    --bg-canvas: 0 0 0;
-    --bg-list: 56 56 58;
+    --bg-base: #101926;
+    --bg-card: rgba(169, 201, 241, 0.08);
+    --bg-component: #192536;
+    --bg-input: #192536;
+    --bg-canvas: 16 25 38;
+    --bg-list: 25 37 54;
 
-    /* #f6f6f7 */
-    --text-primary: 246 246 247;
-    --text-secondary: 178 181 183;
-    --text-disabled: #75787a;
-    --border-default: rgba(255, 255, 255, 0.2);
-    --border-accent: #ffffff;
-    --border-button: rgba(255, 255, 255, 0.1);
+    --text-primary: 242 246 255;
+    --text-secondary: 184 198 218;
+    --text-disabled: #8292a8;
+    --border-default: #3b4b61;
+    --border-accent: #a9c9f1;
+    --border-button: #33445a;
 
-    /* *-inverse: colors in light mode */
-    --text-primary-inverse: 22 22 24;
-    --text-secondary-inverse: 117 120 122;
+    --accent-primary: 169 201 241;
+
+    --bg-accent: rgba(169, 201, 241, 0.08);
+
+    --state-success: 109 180 152;
+    --state-warning: 205 165 108;
+    --state-error: 216 137 148;
+    --state-info: 169 201 241;
+
+    --text-primary-inverse: 23 38 61;
+    --text-secondary-inverse: 82 101 124;
   }
 }
 
