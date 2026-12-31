@@ -54,6 +54,13 @@ flowchart LR
 | `LIG-UI/` | 한국어 UI 오버레이와 자산 |
 | `LIG-Migration/` | 버전별 마이그레이션 기록 |
 
+## 브랜치 구조
+
+- `upstream` — 공식 [infiniflow/ragflow](https://github.com/infiniflow/ragflow) `main` 미러(직접 수정·LIG 변경 금지, 공식 업데이트 수신 전용).
+- `improve` — 업스트림 개선 계층(범용 수정·업스트림 PR 후보, `main`의 조상 관계 유지).
+- `main` — LIG 제품 정본(`RAGFlow/` 서브트리 + LIG 전용 구성, PR 필수).
+- 버전 스냅샷(`base/v1.1.0`, `lig/v1.1.0`, 태그 `archive/improve-v1.1.0`)과 상세 작업 흐름은 [`LIG-Migration/v1.1.0/BRANCHES.ko.md`](LIG-Migration/v1.1.0/BRANCHES.ko.md)를 참고하십시오.
+
 ## 빠른 시작
 
 ```powershell
