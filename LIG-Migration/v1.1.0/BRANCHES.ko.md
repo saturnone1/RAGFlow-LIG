@@ -69,9 +69,9 @@ patches.json 428건 중 나머지 2건은 `RAGFlow-MCP-LIG/src`의 파일이며 
 
 `index_generation > 0`인 데이터셋은 올린 뒤 이전 테이블을 읽으므로 문서를 다시 처리해야 한다. 올리기 전 확인 질의는 `../../LIG-Release/SERVER.ko.md`에 있다.
 
-### improve와 lig가 일부러 다른 것
+### improve와 lig의 문서 암호 정렬
 
-문서 암호는 improve가 `document_secret` 테이블과 `DOCUMENT_PASSWORD_KEY*` 설정을, lig가 기존 `lig_document_secret` 테이블과 `LIG_*` 설정을 쓴다. 이미 저장된 암호를 옮기지 않기 위해서다. 그래서 이 파일들은 improve를 병합할 때 충돌할 수 있고, lig 쪽 이름을 유지한다.
+문서 암호는 `improve`와 `lig` 모두 `document_secret` 테이블과 `DOCUMENT_PASSWORD_KEY*` 설정으로 정렬했다. 기존 LIG 배포의 `lig_document_secret` 테이블과 `LIG_DOCUMENT_PASSWORD_*`·`LIG_PDF_PASSWORD_KEY` 환경변수, 옛 암호문 형식(`v1`~`v4`)·`parser_config` 기록 호환은 `RAGFlow/internal/documentsecret/legacy.go`와 `RAGFlow/internal/migration/lig_schema.go`에 격리해, `--migrate` 시 `lig_document_secret`을 `document_secret`으로 자동 복사하고 옛 키·형식을 손실 없이 복호화한다.
 
 ## improve의 커밋
 

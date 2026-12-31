@@ -215,7 +215,7 @@ function Ensure-LigSecrets {
     }
     elseif (Test-Path -LiteralPath $persistentSecretFile -PathType Leaf) {
         $localValues = Get-EnvFileValues $secretFile
-        $localKey = $localValues["LIG_DOCUMENT_PASSWORD_KEY"]
+        $localKey = if (-not [string]::IsNullOrWhiteSpace($localValues["DOCUMENT_PASSWORD_KEY"])) { $localValues["DOCUMENT_PASSWORD_KEY"] } else { $localValues["LIG_DOCUMENT_PASSWORD_KEY"] }
         if ([string]::IsNullOrWhiteSpace($localKey) -or $localKey -eq "generate-a-base64-encoded-32-byte-key") {
             Copy-Item -LiteralPath $persistentSecretFile -Destination $secretFile -Force
         }

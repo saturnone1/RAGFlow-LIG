@@ -40,7 +40,9 @@ class DeploymentContractTests(unittest.TestCase):
         self.assertNotIn("entrypoint:", self.compose)
 
     def test_document_password_key_is_optional_and_vl_ocr_is_wired(self) -> None:
+        self.assertIn("DOCUMENT_PASSWORD_KEY: ${DOCUMENT_PASSWORD_KEY:-}", self.compose)
         self.assertIn("LIG_DOCUMENT_PASSWORD_KEY: ${LIG_DOCUMENT_PASSWORD_KEY:-}", self.compose)
+        self.assertNotIn("DOCUMENT_PASSWORD_KEY=$(New-RandomSecret)", self.launcher)
         self.assertNotIn("LIG_DOCUMENT_PASSWORD_KEY=$(New-RandomSecret)", self.launcher)
         self.assertIn("PADDLEOCR_VL_BASE_URL: http://paddleocr-vl:8080", self.compose)
         self.assertIn("PADDLEOCR_VL_ACCESS_TOKEN: ${PADDLEOCR_VL_INTERNAL_TOKEN:-}", self.compose)

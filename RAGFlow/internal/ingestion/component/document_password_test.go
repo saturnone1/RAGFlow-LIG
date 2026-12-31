@@ -46,10 +46,9 @@ func plainPasswordFixture(t *testing.T) []byte {
 
 func TestDocumentPasswordParserIntegration(t *testing.T) {
 	t.Setenv("LIG_CLIENT_OCR_ONLY", "true")
-	t.Setenv("LIG_DOCUMENT_PASSWORD_KEY", "")
-	t.Setenv("LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS", "")
-	t.Setenv("LIG_DOCUMENT_PASSWORD_KEY_ID", "")
-	t.Setenv("LIG_PDF_PASSWORD_KEY", "")
+	t.Setenv("DOCUMENT_PASSWORD_KEY", "")
+	t.Setenv("DOCUMENT_PASSWORD_PREVIOUS_KEYS", "")
+	t.Setenv("DOCUMENT_PASSWORD_KEY_ID", "")
 	t.Setenv("RAGFLOW_SECRET_KEY", "public-integration-test-secret")
 	db, err := gorm.Open(sqlite.Open("file:"+url.QueryEscape(t.Name())+"?mode=memory&cache=shared"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
@@ -86,10 +85,10 @@ func TestDocumentPasswordParserIntegration(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if err := db.Exec("DELETE FROM lig_document_secret WHERE document_id = ?", "doc").Error; err != nil {
+			if err := db.Exec("DELETE FROM document_secret WHERE document_id = ?", "doc").Error; err != nil {
 				t.Fatal(err)
 			}
-			if err := db.Table("lig_document_secret").Create(map[string]any{"document_id": "doc", "ciphertext": secret, "updated_at": time.Now()}).Error; err != nil {
+			if err := db.Table("document_secret").Create(map[string]any{"document_id": "doc", "ciphertext": secret, "updated_at": time.Now()}).Error; err != nil {
 				t.Fatal(err)
 			}
 			component := &ParserComponent{setups: map[string]schema.ParserSetup{"pdf": {"parse_method": "plain_text"}}}

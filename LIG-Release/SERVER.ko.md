@@ -6,7 +6,7 @@
 
 아래는 **새 namespace/PVC에 설치하는 절차**입니다. 기존 0.27.2 환경에 바로 적용하지 마십시오. MySQL·MinIO·Infinity를 일관되게 백업하고 원래 암호화 키·세션 키를 보관한 뒤 별도 복원본에서 마이그레이션을 확인해야 합니다. NATS/Kvrocks는 새 구성입니다. 운영 데이터 이전 자동화는 포함하지 않습니다. 기존 namespace 이름이 겹치면 YAML 전체의 namespace와 DNS/Service 이름을 일관되게 변경하십시오.
 
-새 설치는 문서용 암호화 키·Keyring을 별도로 생성하지 않습니다. 서버가 공통 키를 Kvrocks에 한 번 생성·영구 저장하고 API/admin/worker가 공유합니다. **Kvrocks는 이 키의 보관소이므로 임의 초기화하거나 캐시 정리 대상으로 취급하지 마십시오.** MySQL의 암호화된 PDF 비밀번호와 함께 Kvrocks도 백업/복원해야 합니다. 키를 유실하면 저장된 비밀번호를 읽을 수 없습니다. 기존 배포에서 `LIG_DOCUMENT_PASSWORD_KEY`, `RAGFLOW_SECRET_KEY`, 이전 키 목록 또는 `LIG_PDF_PASSWORD_KEY`를 사용했다면 원래 Secret 값을 보존하여 전달하십시오. 새 키 자동 생성이 기존 키를 복원해 주지는 않습니다.
+새 설치는 문서용 암호화 키·Keyring을 별도로 생성하지 않습니다. 서버가 공통 키를 Kvrocks에 한 번 생성·영구 저장하고 API/admin/worker가 공유합니다. **Kvrocks는 이 키의 보관소이므로 임의 초기화하거나 캐시 정리 대상으로 취급하지 마십시오.** MySQL의 암호화된 PDF 비밀번호와 함께 Kvrocks도 백업/복원해야 합니다. 키를 유실하면 저장된 비밀번호를 읽을 수 없습니다. 기존 배포에서 `DOCUMENT_PASSWORD_KEY`(또는 이전 `LIG_DOCUMENT_PASSWORD_KEY`), `RAGFLOW_SECRET_KEY`, 이전 키 목록 또는 `LIG_PDF_PASSWORD_KEY`를 사용했다면 원래 Secret 값을 보존하여 전달하십시오. `--migrate` 실행 시 기존 `lig_document_secret` 테이블 기록은 공통 `document_secret` 테이블로 자동 복사됩니다. 새 키 자동 생성이 기존 키를 복원해 주지는 않습니다.
 
 ## 1. 이미지와 사전 조건
 
@@ -29,7 +29,7 @@ secrets.example.yaml을 안전한 경로로 복사하고 REPLACE_로 시작하�
 - MYSQL_ROOT_PASSWORD와 service_conf.yaml의 mysql.password는 같아야 합니다.
 - MINIO_ROOT_USER/PASSWORD와 minio.user/password는 같아야 합니다.
 - kvrocks.conf의 requirepass와 kvrocks.password는 같아야 합니다. 공백 없는 긴 비밀번호를 사용하십시오.
-- 새 설치에서는 LIG_DOCUMENT_PASSWORD_KEY와 RAGFLOW_SECRET_KEY를 직접 만들거나 입력하지 않습니다. 공통 키가 Kvrocks에 자동 생성되며 API/admin/worker가 공유합니다.
+- 새 설치에서는 DOCUMENT_PASSWORD_KEY(이전 LIG_DOCUMENT_PASSWORD_KEY 호환)와 RAGFLOW_SECRET_KEY를 직접 만들거나 입력하지 않습니다. 공통 키가 Kvrocks에 자동 생성되며 API/admin/worker가 공유합니다.
 - 기존 데이터 이전 시에만 원래 문서 암호화 키·공통 키를 같은 이름으로 보존합니다. 새 키로 교체하지 마십시오.
 - Secret 안 service_conf.yaml은 API/admin/worker/마이그레이션이 공유하는 유일한 서버 설정 파일입니다.
 

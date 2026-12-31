@@ -34,10 +34,9 @@ import (
 // The submitted OCR result is a fixture; no inference model is loaded.
 func TestPersonalOCRPullPipelineDecryptsAndResumesWithoutDuplicateJobs(t *testing.T) {
 	t.Setenv("LIG_CLIENT_OCR_ONLY", "true")
-	t.Setenv("LIG_DOCUMENT_PASSWORD_KEY", "")
-	t.Setenv("LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS", "")
-	t.Setenv("LIG_DOCUMENT_PASSWORD_KEY_ID", "")
-	t.Setenv("LIG_PDF_PASSWORD_KEY", "")
+	t.Setenv("DOCUMENT_PASSWORD_KEY", "")
+	t.Setenv("DOCUMENT_PASSWORD_PREVIOUS_KEYS", "")
+	t.Setenv("DOCUMENT_PASSWORD_KEY_ID", "")
 	t.Setenv("RAGFLOW_SECRET_KEY", "public-bridge-test-secret")
 	db, err := gorm.Open(sqlite.Open("file:"+url.QueryEscape(t.Name())+"?mode=memory&cache=shared"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {

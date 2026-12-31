@@ -66,8 +66,8 @@ $secret = [ordered]@{
         PADDLEOCR_INTERNAL_TOKEN = New-RandomValue
         PADDLEOCR_VL_INTERNAL_TOKEN = New-RandomValue
         DEFAULT_SUPERUSER_PASSWORD = New-RandomValue
-        LIG_DOCUMENT_PASSWORD_KEY_ID = "primary"
-        LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS = ""
+        DOCUMENT_PASSWORD_KEY_ID = "primary"
+        DOCUMENT_PASSWORD_PREVIOUS_KEYS = ""
     }
 }
 

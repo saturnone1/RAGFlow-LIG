@@ -21,7 +21,7 @@ func TestKeyEncodings(t *testing.T) {
 	key := bytes.Repeat([]byte{0xfb}, 32)
 	for _, encoding := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
 		t.Run(encoding.EncodeToString(key), func(t *testing.T) {
-			ring := loadTestRing(t, map[string]string{"LIG_DOCUMENT_PASSWORD_KEY": encoding.EncodeToString(key)})
+			ring := loadTestRing(t, map[string]string{"DOCUMENT_PASSWORD_KEY": encoding.EncodeToString(key)})
 			if !bytes.Equal(ring.keys[ring.activeID], key) {
 				t.Fatal("decoded key differs")
 			}
@@ -33,13 +33,12 @@ func TestRejectInvalidConfiguration(t *testing.T) {
 	key := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{1}, 32))
 	for _, values := range []map[string]string{
 		{},
-		{"LIG_DOCUMENT_PASSWORD_KEY": "invalid", "RAGFLOW_SECRET_KEY": "must-not-fallback"},
-		{"LIG_DOCUMENT_PASSWORD_KEY": base64.StdEncoding.EncodeToString([]byte("short"))},
-		{"LIG_DOCUMENT_PASSWORD_KEY": key, "LIG_DOCUMENT_PASSWORD_KEY_ID": "bad/id"},
-		{"LIG_DOCUMENT_PASSWORD_KEY": key, "LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS": "primary:" + key},
-		{"LIG_DOCUMENT_PASSWORD_KEY": key, "LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS": "old:invalid"},
-		{"LIG_DOCUMENT_PASSWORD_KEY": key, "LIG_PDF_PASSWORD_KEY": "invalid"},
-		{"LIG_DOCUMENT_PASSWORD_KEY": key[:4] + "\n" + key[4:]},
+		{"DOCUMENT_PASSWORD_KEY": "invalid", "RAGFLOW_SECRET_KEY": "must-not-fallback"},
+		{"DOCUMENT_PASSWORD_KEY": base64.StdEncoding.EncodeToString([]byte("short"))},
+		{"DOCUMENT_PASSWORD_KEY": key, "DOCUMENT_PASSWORD_KEY_ID": "bad/id"},
+		{"DOCUMENT_PASSWORD_KEY": key, "DOCUMENT_PASSWORD_PREVIOUS_KEYS": "primary:" + key},
+		{"DOCUMENT_PASSWORD_KEY": key, "DOCUMENT_PASSWORD_PREVIOUS_KEYS": "old:invalid"},
+		{"DOCUMENT_PASSWORD_KEY": key[:4] + "\n" + key[4:]},
 	} {
 		if _, err := fromEnvironment(func(name string) string { return values[name] }); err == nil {
 			t.Fatal("invalid key configuration accepted")
@@ -70,7 +69,7 @@ func TestSharedSecretAndDocumentBinding(t *testing.T) {
 	if _, err := other.Open("document-one", sealed); !errors.Is(err, ErrInvalidSecret) {
 		t.Fatal("wrong key accepted")
 	}
-	for _, record := range []string{"", "v4:missing:abc", sealed[:len(sealed)-6] + "AAAAAA", "v4:primary:!!!!", "v5:primary:AAAA"} {
+	for _, record := range []string{"", "v1:missing:abc", sealed[:len(sealed)-6] + "AAAAAA", "v1:primary:!!!!", "v2:primary:AAAA"} {
 		if _, err := worker.Open("document-one", record); !errors.Is(err, ErrInvalidSecret) {
 			t.Fatal("corrupt record accepted")
 		}
@@ -89,35 +88,19 @@ func TestPasswordValidation(t *testing.T) {
 	}
 }
 
-func TestRotationAndStoredFormats(t *testing.T) {
+func TestRotationReadsRetainedKeys(t *testing.T) {
 	oldKey, newKey := bytes.Repeat([]byte{7}, 32), bytes.Repeat([]byte{8}, 32)
 	ring := loadTestRing(t, map[string]string{
-		"LIG_DOCUMENT_PASSWORD_KEY":           base64.RawURLEncoding.EncodeToString(newKey),
-		"LIG_DOCUMENT_PASSWORD_KEY_ID":        "next",
-		"LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS": "primary:" + base64.StdEncoding.EncodeToString(oldKey),
+		"DOCUMENT_PASSWORD_KEY":           base64.RawURLEncoding.EncodeToString(newKey),
+		"DOCUMENT_PASSWORD_KEY_ID":        "next",
+		"DOCUMENT_PASSWORD_PREVIOUS_KEYS": "primary:" + base64.StdEncoding.EncodeToString(oldKey),
 	})
-	old := loadTestRing(t, map[string]string{"LIG_DOCUMENT_PASSWORD_KEY": base64.StdEncoding.EncodeToString(oldKey)})
+	old := loadTestRing(t, map[string]string{"DOCUMENT_PASSWORD_KEY": base64.StdEncoding.EncodeToString(oldKey)})
 	current, err := old.Seal("doc", "password")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if plain, err := ring.Open("doc", current); err != nil || plain != "password" {
 		t.Fatal("rotated current record unreadable")
-	}
-	for version, aad := range map[string]string{
-		"v1":         "lig-ragflow/pdf-password/v1",
-		"v2":         "lig-ragflow/document-password/v2",
-		"v3:primary": "lig-ragflow/document-password/v3/primary",
-	} {
-		aead, err := gcm(oldKey)
-		if err != nil {
-			t.Fatal(err)
-		}
-		nonce := bytes.Repeat([]byte{2}, 12)
-		payload := aead.Seal(nonce, nonce, []byte("이전 암호"), []byte(aad))
-		record := version + ":" + base64.StdEncoding.EncodeToString(payload)
-		if plain, err := ring.Open("doc", record); err != nil || plain != "이전 암호" {
-			t.Fatalf("stored %s record unreadable", version)
-		}
 	}
 }

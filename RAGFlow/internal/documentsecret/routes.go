@@ -49,7 +49,7 @@ func RegisterRoutes(engine *gin.Engine, authenticate gin.HandlerFunc, db *gorm.D
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			var doc entity.Document
 			err = db.WithContext(c.Request.Context()).Select("parser_config").Where("id = ?", id).Take(&doc).Error
-			row.Ciphertext = storedPassword(doc.ParserConfig)
+			row.Ciphertext = configPassword(doc.ParserConfig)
 		}
 		if err != nil {
 			c.JSON(503, gin.H{"code": 503, "message": "Document password storage is unavailable"})

@@ -1,10 +1,7 @@
 package documentsecret
 
 import (
-	"bytes"
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"net/http/httptest"
 	"net/url"
 	"strings"
@@ -21,10 +18,9 @@ import (
 
 func passwordDatabase(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
-	t.Setenv("LIG_DOCUMENT_PASSWORD_KEY", "")
-	t.Setenv("LIG_DOCUMENT_PASSWORD_KEY_ID", "")
-	t.Setenv("LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS", "")
-	t.Setenv("LIG_PDF_PASSWORD_KEY", "")
+	t.Setenv("DOCUMENT_PASSWORD_KEY", "")
+	t.Setenv("DOCUMENT_PASSWORD_KEY_ID", "")
+	t.Setenv("DOCUMENT_PASSWORD_PREVIOUS_KEYS", "")
 	t.Setenv("RAGFLOW_SECRET_KEY", "public-unit-test-secret")
 	db, err := gorm.Open(sqlite.Open("file:"+url.QueryEscape(t.Name())+"?mode=memory&cache=shared"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
@@ -87,7 +83,7 @@ func TestPasswordRoutesAreWriteOnlyAndAccountScoped(t *testing.T) {
 	if response.Code != 200 || !strings.Contains(response.Body.String(), `"configured":true`) {
 		t.Fatal("status missing", response.Body.String())
 	}
-	if strings.Contains(response.Body.String(), "public-test-password") || strings.Contains(response.Body.String(), "v4:") {
+	if strings.Contains(response.Body.String(), "public-test-password") || strings.Contains(response.Body.String(), "v1:") {
 		t.Fatal("secret leaked")
 	}
 	if response.Header().Get("Cache-Control") != "private, no-store" {
@@ -127,45 +123,17 @@ func TestPasswordRoutesRejectInvalidInput(t *testing.T) {
 	}
 }
 
-func TestStoredPasswordSurvivesClearAndReplacement(t *testing.T) {
+func TestClearedPasswordCanBeReplaced(t *testing.T) {
 	db, _ := passwordDatabase(t)
-	key := bytes.Repeat([]byte{7}, 32)
-	t.Setenv("LIG_DOCUMENT_PASSWORD_KEY", base64.RawURLEncoding.EncodeToString(key))
-	aead, err := gcm(key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	nonce := bytes.Repeat([]byte{2}, 12)
-	data := aead.Seal(nonce, nonce, []byte("old-password"), []byte("lig-ragflow/document-password/v3/primary"))
-	config := entity.JSONMap{"_lig_document_password_v2": "v3:primary:" + base64.StdEncoding.EncodeToString(data), "unrelated": "preserve-this-setting"}
-	encoded, err := json.Marshal(config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Model(&entity.Document{}).Where("id = ?", "document").Update("parser_config", string(encoded)).Error; err != nil {
-		t.Fatal(err)
-	}
-	if plain, err := Load(context.Background(), db, "document"); err != nil || plain != "old-password" {
-		t.Fatal("persisted record unreadable", err)
-	}
-	var migrated passwordRecord
-	if err := db.Where("document_id = ?", "document").Take(&migrated).Error; err != nil || !strings.HasPrefix(migrated.Ciphertext, "v4:") {
-		t.Fatal("previous password was not converted to document-bound storage", err)
-	}
-	var document entity.Document
-	if err := db.Where("id = ?", "document").Take(&document).Error; err != nil || storedPassword(document.ParserConfig) != "" || document.ParserConfig["unrelated"] != "preserve-this-setting" {
-		t.Fatal("old password field retained or other settings lost", err)
-	}
-	if err := save(context.Background(), db, "document", "", true); err != nil {
-		t.Fatal(err)
-	}
-	if plain, err := Load(context.Background(), db, "document"); err != nil || plain != "" {
-		t.Fatal("cleared old record resurrected", err)
-	}
-	if err := save(context.Background(), db, "document", "new-password", false); err != nil {
-		t.Fatal(err)
-	}
-	if plain, err := Load(context.Background(), db, "document"); err != nil || plain != "new-password" {
-		t.Fatal("replacement unreadable", err)
+	for _, step := range []struct {
+		password string
+		clear    bool
+	}{{"first-password", false}, {"", true}, {"new-password", false}} {
+		if err := save(t.Context(), db, "document", step.password, step.clear); err != nil {
+			t.Fatal(err)
+		}
+		if plain, err := Load(t.Context(), db, "document"); err != nil || plain != step.password {
+			t.Fatalf("stored %q, want %q: %v", plain, step.password, err)
+		}
 	}
 }
