@@ -3,13 +3,13 @@
   "files": {
     "Dockerfile": {
       "source_sha256": "8ab2df2aeb91fd34f22f89b07a35b621bedfb16c2fa4dce5d4e54b89590df22f",
-      "output_sha256": "bd72ee557775f05f29e6523c2a204fb620348070bf0e378fb40a21e034a102ab",
+      "output_sha256": "5c97a44958487d7af01f99a15bf449b3d1488c43bbdd5db4fe28c90e85cfed14",
       "start": 173,
       "end": 330,
       "lines": [
         "# Stamp the build version into /ragflow/VERSION. This directory is a subtree of\n",
         "# the LIG repository and has no .git of its own, so the version is passed in.\n",
-        "ARG RAGFLOW_VERSION=v1.1.0-lig.4\n",
+        "ARG RAGFLOW_VERSION=v1.1.0-lig.5\n",
         "RUN echo \"$RAGFLOW_VERSION\" > /ragflow/VERSION\n",
         "\n",
         "\n",

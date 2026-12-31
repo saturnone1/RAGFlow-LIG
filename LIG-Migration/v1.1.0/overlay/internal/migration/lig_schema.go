@@ -8,6 +8,7 @@ import (
 	"gorm.io/gorm"
 
 	"ragflow/internal/common"
+	"ragflow/internal/documentsecret"
 	"ragflow/internal/entity"
 )
 
@@ -65,12 +66,16 @@ func ligSchemaPending(ctx context.Context, db *gorm.DB) (bool, error) {
 	if err != nil || legacy {
 		return legacy, err
 	}
+	if pending, err := documentsecret.LegacyRecordsPending(ctx, db); err != nil || pending {
+		return pending, err
+	}
 	return modelInstanceAPIKeyNeedsWidening(db)
 }
 
 // applyLIGSchema widens api_key to TEXT when a shared-baseline database still
 // carries the bounded varchar, and drops the retired numbered record so the
-// upstream sequence owns every version number.
+// upstream sequence owns every version number. It also copies document passwords
+// from the LIG table into the shared document_secret table.
 func applyLIGSchema(ctx context.Context, db *gorm.DB) error {
 	db = db.WithContext(ctx)
 	widen, err := modelInstanceAPIKeyNeedsWidening(db)
@@ -92,6 +97,9 @@ func applyLIGSchema(ctx context.Context, db *gorm.DB) error {
 			Delete(&entity.DatabaseVersion{}).Error; err != nil {
 			return fmt.Errorf("remove retired LIG database version: %w", err)
 		}
+	}
+	if err := documentsecret.MigrateLegacyRecords(ctx, db); err != nil {
+		return fmt.Errorf("copy document passwords from lig_document_secret: %w", err)
 	}
 	return nil
 }
