@@ -37,11 +37,7 @@ type ServerArgs struct {
 	UI                 *bool
 	UIReadyFile        *string
 	AllowNewerDatabase bool
-	// PruneOrphanChunkTables lists Infinity chunk tables of datasets that no
-	// longer exist and exits; DeleteOrphanChunkTables also drops them.
-	PruneOrphanChunkTables  bool
-	DeleteOrphanChunkTables bool
-	InitSuperUser     bool         // Used by admin;
+	InitSuperUser      bool         // Used by admin;
 	Port               *int         // Used by admin, api
 	Name               *string      // server name
 	EnablePProf        *bool        // enable pprof

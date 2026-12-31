@@ -40,7 +40,9 @@ class DeploymentContractTests(unittest.TestCase):
         self.assertNotIn("entrypoint:", self.compose)
 
     def test_document_password_key_is_optional_and_vl_ocr_is_wired(self) -> None:
+        self.assertIn("DOCUMENT_PASSWORD_KEY: ${DOCUMENT_PASSWORD_KEY:-}", self.compose)
         self.assertIn("LIG_DOCUMENT_PASSWORD_KEY: ${LIG_DOCUMENT_PASSWORD_KEY:-}", self.compose)
+        self.assertNotIn("DOCUMENT_PASSWORD_KEY=$(New-RandomSecret)", self.launcher)
         self.assertNotIn("LIG_DOCUMENT_PASSWORD_KEY=$(New-RandomSecret)", self.launcher)
         self.assertIn("PADDLEOCR_VL_BASE_URL: http://paddleocr-vl:8080", self.compose)
         self.assertIn("PADDLEOCR_VL_ACCESS_TOKEN: ${PADDLEOCR_VL_INTERNAL_TOKEN:-}", self.compose)
@@ -180,6 +182,16 @@ class DeploymentContractTests(unittest.TestCase):
         self.assertIn("$manifest.uiImage", required_images)
         self.assertIn("$manifest.mcpImage", required_images)
         self.assertNotIn("$manifest.ocrImage", required_images)
+
+
+    def test_document_upload_size_limit_is_disabled_in_lig_configs(self) -> None:
+        env_lig = (self.repository / "LIG-Deployment/.env.lig").read_text(encoding="utf-8")
+        k8s_cfg = (self.repository / "LIG-Kubernetes/templates/config.yaml").read_text(encoding="utf-8")
+        for key in ("MAX_CONTENT_LENGTH=0", "MAX_MULTIPART_CONTENT_LENGTH=0", "MAX_DOCUMENT_UPLOAD_SIZE=0"):
+            self.assertIn(key, env_lig)
+        for key in ('MAX_CONTENT_LENGTH: "0"', 'MAX_MULTIPART_CONTENT_LENGTH: "0"', 'MAX_DOCUMENT_UPLOAD_SIZE: "0"'):
+            self.assertIn(key, k8s_cfg)
+        self.assertIn("client_max_body_size 0;", (self.repository / "LIG-Release/nginx.conf").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

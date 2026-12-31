@@ -70,7 +70,7 @@ func setupTenantModelInstanceDAOTestDB(t *testing.T) *gorm.DB {
 	if err != nil {
 		t.Fatalf("failed to open sqlite: %v", err)
 	}
-	if err = db.AutoMigrate(&entity.TenantModelInstance{}, &entity.TenantModel{}, &entity.Knowledgebase{}, &entity.EmbeddingMigration{}); err != nil {
+	if err = db.AutoMigrate(&entity.TenantModelInstance{}); err != nil {
 		t.Fatalf("failed to migrate tenant_model_instance: %v", err)
 	}
 	return db

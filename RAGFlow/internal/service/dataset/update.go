@@ -13,7 +13,6 @@ import (
 	"ragflow/internal/engine"
 	"ragflow/internal/engine/types"
 	"ragflow/internal/entity"
-	"ragflow/internal/indexstate"
 	pipelinepkg "ragflow/internal/ingestion/pipeline"
 	"ragflow/internal/permission"
 	permissionresponse "ragflow/internal/permission/response"
@@ -206,7 +205,6 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 
 	txCode := common.CodeSuccess
 	var updatedKB *entity.Knowledgebase
-	var embeddingMigration *entity.EmbeddingMigration
 	var linkedConnectors []*dao.ConnectorDatasetListItem
 	var scheduledTaskIDs []string
 	var pagerankUpdate *datasetPagerankUpdate
@@ -300,26 +298,29 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 		if parserIDProvided {
 			updates["parser_id"] = parserID
 		}
-		if embdIDProvided && embdID != "" && embdID != lockedKB.EmbdID && embdID != ptrStringValue(lockedKB.TenantEmbdID) {
-			modelCtx := permission.WithIdentity(ctx, permission.UserIDFromContext(ctx), lockedKB.TenantID)
-			target, err := service.NewModelFactory().ResolveInfo(modelCtx, entity.ModelTypeEmbedding, embdID)
-			if err != nil {
-				txCode = common.CodeDataError
-				return err
-			}
-			if target.ID != "" && target.ID == ptrStringValue(lockedKB.TenantEmbdID) {
-				// Another spelling of the serving model is not a migration.
+		if embdIDProvided {
+			effectiveEmbdID := embdID
+			tenantEmbdID := ptrStringValue(lockedKB.TenantEmbdID)
+			if effectiveEmbdID == "" {
+				effectiveEmbdID = lockedKB.EmbdID
 			} else {
-				if engine.Type(d.docEngine) != engine.EngineInfinity {
-					txCode = common.CodeDataError
-					return errors.New("embedding model changes require the Infinity shadow-index backend")
-				}
-				embeddingMigration, err = indexstate.New(dao.DB).EnqueueLocked(ctx, tx, lockedKB, userID, service.ModelReference(target), target.ID)
-				if err != nil {
-					txCode = common.CodeConflict
-					return err
+				tenantEmbdID = ""
+			}
+			// Resolve the model in the dataset tenant without changing the caller.
+			modelCtx := permission.WithIdentity(ctx, permission.UserIDFromContext(ctx), lockedKB.TenantID)
+			ok, message := d.verifyEmbeddingAvailability(modelCtx, effectiveEmbdID, lockedKB.TenantID)
+			if !ok {
+				txCode = common.CodeDataError
+				return errors.New(message)
+			}
+			if effectiveEmbdID != "" && tenantEmbdID == "" {
+				target, err := service.NewModelFactory().ResolveInfo(modelCtx, entity.ModelTypeEmbedding, effectiveEmbdID)
+				if err == nil {
+					tenantEmbdID = target.ID
 				}
 			}
+			updates["embd_id"] = effectiveEmbdID
+			updates["tenant_embd_id"] = stringPtrIfNotEmpty(tenantEmbdID)
 		}
 
 		// Design §5 fallback chains (v5.1/v5.2): when the request omits a field,
@@ -615,9 +616,6 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 
 	data := datasetToMap(ctx, updatedKB)
 	data["connectors"] = datasetConnectorsOrEmpty(linkedConnectors)
-	if embeddingMigration != nil {
-		data["embedding_migration"] = embeddingMigration
-	}
 	return data, common.CodeSuccess, nil
 }
 

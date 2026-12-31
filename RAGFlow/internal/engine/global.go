@@ -22,9 +22,7 @@ import (
 	"sync"
 
 	"ragflow/internal/common"
-	"ragflow/internal/engine/infinity"
 	"ragflow/internal/engine/nats"
-	"ragflow/internal/indexstate"
 	"ragflow/internal/server"
 	"ragflow/internal/tokenizer"
 
@@ -39,16 +37,13 @@ var (
 )
 
 // InitDocEngine initializes document engine
-func InitDocEngine(ctx context.Context, indexes *indexstate.Store) error {
+func InitDocEngine(ctx context.Context) error {
 
 	var initErr error
 	once.Do(func() {
 		engineType = server.GetConfig().DocEngineType()
 		tokenizer.SetEngineType(engineType)
 		engine, err := newDocEngine(ctx, engineType)
-		if backend, ok := engine.(*infinity.Engine); ok && err == nil && indexes != nil {
-			err = backend.ConfigureDatasetIndexes(ctx, indexes)
-		}
 		globalEngine = engine
 
 		if err != nil {

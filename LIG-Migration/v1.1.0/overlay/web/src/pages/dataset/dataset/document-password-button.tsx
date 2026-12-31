@@ -27,8 +27,9 @@ export function DocumentPasswordDialog({
   parseOnSave?: boolean;
   onSaved?: () => void;
 }) {
-  const { i18n } = useTranslation();
-  const ko = (i18n.resolvedLanguage ?? i18n.language).startsWith('ko');
+  const { t } = useTranslation('translation', {
+    keyPrefix: 'knowledgeDetails.documentPassword',
+  });
   const { configured, loading, saving, failed, save } =
     useDocumentPassword(documentId);
   const [password, setPassword] = useState('');
@@ -64,15 +65,9 @@ export function DocumentPasswordDialog({
     <Dialog open onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[440px]">
         <DialogHeader>
-          <DialogTitle>{ko ? '문서 비밀번호' : 'Document password'}</DialogTitle>
+          <DialogTitle>{t('title')}</DialogTitle>
           <DialogDescription>
-            {parseOnSave
-              ? ko
-                ? '암호를 저장한 뒤 이 문서의 파싱을 시작합니다. 암호가 맞는지는 파싱 단계에서 검증하며 원본은 유지합니다.'
-                : 'Save the password to start parsing this document. Parsing verifies the password; the original is preserved.'
-              : ko
-                ? '일반 문서 열기 비밀번호를 저장합니다. 원본 파일은 유지되며, 저장 후 문서 파싱을 다시 시작하세요.'
-                : 'Save the standard Document opening password. The original file is preserved. Restart parsing after saving.'}
+            {parseOnSave ? t('parseDescription') : t('saveDescription')}
           </DialogDescription>
           {documentName && (
             <p className="break-words text-sm text-text-secondary">
@@ -82,21 +77,9 @@ export function DocumentPasswordDialog({
         </DialogHeader>
         <form id={formId} onSubmit={handleSubmit} className="space-y-3">
           <p role="status">
-            {loading
-              ? ko
-                ? '확인 중…'
-                : 'Checking…'
-              : configured
-                ? ko
-                  ? '비밀번호가 저장되어 있습니다. 변경할 때만 새로 입력하세요.'
-                  : 'A password is saved. Enter a new value only to replace it.'
-                : ko
-                  ? '저장된 비밀번호 없음'
-                  : 'No saved password'}
+            {loading ? t('checking') : configured ? t('saved') : t('notSaved')}
           </p>
-          <label htmlFor={inputId}>
-            {ko ? '문서 열기 비밀번호' : 'Document opening password'}
-          </label>
+          <label htmlFor={inputId}>{t('openingPassword')}</label>
           <Input
             id={inputId}
             type="password"
@@ -105,13 +88,7 @@ export function DocumentPasswordDialog({
             disabled={busy}
             onChange={handlePasswordChange}
           />
-          {failed && (
-            <p role="alert">
-              {ko
-                ? '처리하지 못했습니다. 문서 권한과 서버 상태를 확인한 뒤 다시 시도하세요.'
-                : 'The request failed. Check document access and server status, then try again.'}
-            </p>
-          )}
+          {failed && <p role="alert">{t('failed')}</p>}
         </form>
         <DialogFooter>
           {!onSaved && (
@@ -120,17 +97,11 @@ export function DocumentPasswordDialog({
               disabled={busy || !configured}
               onClick={handleClear}
             >
-              {ko ? '저장된 암호 삭제' : 'Clear saved password'}
+              {t('clear')}
             </Button>
           )}
           <Button variant="outline" disabled={saving} onClick={close}>
-            {onSaved
-              ? ko
-                ? '나중에 입력'
-                : 'Enter later'
-              : ko
-                ? '취소'
-                : 'Cancel'}
+            {onSaved ? t('enterLater') : t('cancel')}
           </Button>
           <Button
             type="submit"
@@ -138,7 +109,7 @@ export function DocumentPasswordDialog({
             disabled={busy || password.length === 0}
             loading={saving}
           >
-            {ko ? '저장' : 'Save'}
+            {t('save')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -154,10 +125,10 @@ export function DocumentPasswordButton({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const { i18n } = useTranslation();
-  const label = (i18n.resolvedLanguage ?? i18n.language).startsWith('ko')
-    ? '문서 비밀번호'
-    : 'Document password';
+  const { t } = useTranslation('translation', {
+    keyPrefix: 'knowledgeDetails.documentPassword',
+  });
+  const label = t('title');
   const handleOpen = () => setOpen(true);
   const handleClose = () => setOpen(false);
   return (

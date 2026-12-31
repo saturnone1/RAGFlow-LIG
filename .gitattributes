@@ -1,0 +1,5 @@
+# 공식 v1.1.0이 CRLF로 보관하는 파일이다. Windows의 줄바꿈 자동 변환을 막는다.
+/RAGFlow/.rooignore -text
+/RAGFlow/internal/ingestion/component/chunker/testdata/tables/retrieval_md_20_ret.md -text
+/RAGFlow/web/src/assets/svg/data-source/r2.svg -text
+/RAGFlow/web/src/assets/svg/database.svg -text

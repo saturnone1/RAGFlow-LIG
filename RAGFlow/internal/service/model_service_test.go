@@ -560,8 +560,6 @@ func setupModelProviderServiceTestDB(t *testing.T) *gorm.DB {
 		&entity.TenantModelProvider{},
 		&entity.TenantModelInstance{},
 		&entity.TenantModel{},
-		&entity.Knowledgebase{},
-		&entity.EmbeddingMigration{},
 	); err != nil {
 		t.Fatalf("failed to migrate model service tables: %v", err)
 	}

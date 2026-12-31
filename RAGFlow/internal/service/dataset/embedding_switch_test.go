@@ -31,9 +31,9 @@ import (
 
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
-	"ragflow/internal/embedding"
 	"ragflow/internal/entity"
 	"ragflow/internal/ingestion/component"
+	"ragflow/internal/ingestion/task"
 	"ragflow/internal/ingestion/task/indexdoc"
 	"ragflow/internal/service"
 
@@ -100,7 +100,7 @@ func TestCheckEmbeddingMatchesIngestion(t *testing.T) {
 		t.Fatal(err)
 	}
 	tokenizer, err := component.NewTokenizerComponentWithResolver(params, func(context.Context, string, string) (component.Embedder, string, error) {
-		return embedding.NewEncoder(model), modelID, nil
+		return task.NewEmbeddingEncoder(model), modelID, nil
 	})
 	if err != nil {
 		t.Fatal(err)

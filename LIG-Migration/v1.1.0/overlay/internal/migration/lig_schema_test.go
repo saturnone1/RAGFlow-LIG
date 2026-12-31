@@ -110,3 +110,33 @@ func TestMigrateAppliesUpstreamStepOnRetiredLIGNumber(t *testing.T) {
 		t.Fatalf("version 2 record = %+v, err = %v", row, err)
 	}
 }
+
+func TestMigrateCopiesLegacyDocumentPasswords(t *testing.T) {
+	ctx := t.Context()
+	db := openMigrationTestDB(t)
+	if err := Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec("CREATE TABLE lig_document_secret (document_id varchar(32) PRIMARY KEY, ciphertext text NOT NULL, updated_at datetime NOT NULL)").Error; err != nil {
+		t.Fatal(err)
+	}
+	if needed, err := NeedsMigration(ctx, db, false); err != nil || needed {
+		t.Fatalf("empty earlier table needs migration = %v, err = %v", needed, err)
+	}
+	if err := db.Exec("INSERT INTO lig_document_secret VALUES ('doc', 'v4:primary:AAAA', '2026-12-30 01:02:03')").Error; err != nil {
+		t.Fatal(err)
+	}
+	if needed, err := NeedsMigration(ctx, db, false); err != nil || !needed {
+		t.Fatalf("earlier passwords need migration = %v, err = %v", needed, err)
+	}
+	if err := Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	var ciphertext string
+	if err := db.Table("document_secret").Select("ciphertext").Where("document_id = ?", "doc").Scan(&ciphertext).Error; err != nil || ciphertext != "v4:primary:AAAA" {
+		t.Fatalf("copied ciphertext = %q, err = %v", ciphertext, err)
+	}
+	if needed, err := NeedsMigration(ctx, db, false); err != nil || needed {
+		t.Fatalf("migrated database needs migration = %v, err = %v", needed, err)
+	}
+}

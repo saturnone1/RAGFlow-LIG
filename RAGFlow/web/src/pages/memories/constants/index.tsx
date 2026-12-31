@@ -45,7 +45,7 @@ export const createMemoryFields = (t: TFunction) =>
       required: true,
       // hideLabel: true,
       // type: 'custom',
-      render: (field) => <EmbeddingSelect field={field} />,
+      render: (field) => <EmbeddingSelect field={field} isEdit={false} />,
     },
     {
       name: 'llm_id',

@@ -43,7 +43,7 @@ pwsh ./Test-LigKubernetes.ps1
 pwsh ./Export-LigKubernetes.ps1 -Destination D:\Transfer\LIG-Kubernetes
 ```
 
-기본 Secret 이름을 바꾸려면 두 스크립트에 같은 `-Name`/`-SecretName`을 전달합니다. 설치 스크립트가 Chart 값도 같은 이름으로 고정합니다. 새 설치는 `LIG_DOCUMENT_PASSWORD_KEY` 없이 Kvrocks 공통 비밀에서 키가 파생되므로 Kvrocks PVC와 백업을 보존하십시오. 키를 지정해 운영 중이면 이를 잃을 때 저장된 문서 암호를 복호화할 수 없으므로 Secret을 별도 백업하십시오.
+기본 Secret 이름을 바꾸려면 두 스크립트에 같은 `-Name`/`-SecretName`을 전달합니다. 설치 스크립트가 Chart 값도 같은 이름으로 고정합니다. 새 설치는 `DOCUMENT_PASSWORD_KEY` 없이 Kvrocks 공통 비밀에서 키가 파생되므로 Kvrocks PVC와 백업을 보존하십시오. 키를 지정해 운영 중이면 이를 잃을 때 저장된 문서 암호를 복호화할 수 없으므로 Secret을 별도 백업하십시오.
 
 ## 선택 기능
 
@@ -107,6 +107,6 @@ Docker 볼륨 백업을 Kubernetes PVC에 복원하는 작업은 실제 StorageC
 - 신규 설치인지 기존 Docker 데이터 승계인지
 - 백업 파일을 올릴 임시 PVC 또는 사내 오브젝트 저장소
 - StatefulSet 정지와 PVC 단독 마운트 절차
-- 기존 MySQL·Kvrocks·MinIO 비밀번호와, 기존 설치가 사용 중이던 경우에만 `LIG_DOCUMENT_PASSWORD_KEY` 승계
+- 기존 MySQL·Kvrocks·MinIO 비밀번호와, 기존 설치가 사용 중이던 경우에만 `DOCUMENT_PASSWORD_KEY`(또는 기존 `LIG_DOCUMENT_PASSWORD_KEY`) 승계
 - 첫 관리자 비밀번호 `DEFAULT_SUPERUSER_PASSWORD`는 Secret `lig-ragflow-secrets`에 두며 파드를 다시 만들어도 유지됩니다. `New-LigRagFlowSecret.ps1`을 기존 Secret에 다시 실행하면 이 값이 없을 때만 추가하고 다른 값은 바꾸지 않습니다. 관리자 계정이 이미 있는 DB에서는 이 값이 쓰이지 않으므로 기존 비밀번호는 그대로입니다.
 - 복원 후 Infinity 인덱스와 문서 개수 대조

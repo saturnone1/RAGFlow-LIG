@@ -26,7 +26,6 @@ import (
 	"ragflow/internal/dao"
 	"ragflow/internal/engine"
 	"ragflow/internal/engine/kvrocks"
-	"ragflow/internal/reembedding"
 	"strconv"
 	"time"
 
@@ -178,28 +177,6 @@ func Run(ctx context.Context, serverType common.ServerType, serverName string, c
 	var httpServer *http.Server
 	var listener net.Listener
 	defer func() { shutdownIngestor(context.WithoutCancel(ctx), ingestor, httpServer, listener) }()
-
-	// The embedding-model switch builds its shadow index here, next to the
-	// workers that own dataset writes. The builder stops before the ingestor.
-	buildCtx, cancelBuilds := context.WithCancel(ctx)
-	buildsDone := make(chan struct{})
-	if engine.Type(engine.Get()) == engine.EngineInfinity {
-		builder, builderErr := reembedding.NewRunner(dao.DB, engine.Get())
-		if builderErr != nil {
-			cancelBuilds()
-			return builderErr
-		}
-		go func() { defer close(buildsDone); builder.Run(buildCtx) }()
-	} else {
-		close(buildsDone)
-	}
-	defer func() {
-		cancelBuilds()
-		select {
-		case <-buildsDone:
-		case <-time.After(30 * time.Second):
-		}
-	}()
 
 	errorChannel := make(chan error, 2)
 	addr := net.JoinHostPort(host, strconv.Itoa(ingestorPort))

@@ -10,9 +10,7 @@ import (
 
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
-	"ragflow/internal/engine/types"
 	"ragflow/internal/entity"
-	"ragflow/internal/indexstate"
 	pipelinepkg "ragflow/internal/ingestion/pipeline"
 	"ragflow/internal/permission"
 	permissionresponse "ragflow/internal/permission/response"
@@ -497,40 +495,21 @@ func (d *DatasetService) DeleteDatasets(ctx context.Context, ids []string, delet
 	}
 
 	successCount := 0
-	kbIDs := make([]string, 0, len(kbs))
 	for _, kb := range kbs {
-		kbIDs = append(kbIDs, kb.ID)
-	}
-	// One mutation lease covers the whole batch, so deleting N datasets does
-	// not cost N extra dataset reads.
-	// Stop in-flight ingestion before removing the rows and objects it uses.
-	// This waits, and the mutation lease refuses datasets with running tasks,
-	// so it happens before the lease and outside the delete transaction.
-	for _, kb := range kbs {
+		// Stop in-flight ingestion before removing the rows and objects it uses.
+		// This waits, so it stays outside the delete transaction.
 		if err := d.stopDatasetIngestionTasks(ctx, kb, datasetNameAndID(kb)); err != nil {
-			common.Warn("deleteDataset failed", zap.String("dataset", datasetNameAndID(kb)), zap.String("kb_id", kb.ID), zap.Error(err))
 			return nil, common.CodeServerError, err
 		}
-	}
-	err = indexstate.New(dao.DB).WithMutation(indexstate.WithDatasetDeletion(ctx), kbIDs, func(bound context.Context) error {
-		for _, kb := range kbs {
-			plan, err := d.DeleteDatasetTx(bound, dao.DB, kb)
-			if err != nil {
-				common.Warn("deleteDataset failed", zap.String("dataset", datasetNameAndID(kb)), zap.String("kb_id", kb.ID), zap.Error(err))
-				return err
-			}
-			// dao.DB is a standalone handle: DeleteDatasetTx committed on return, so
-			// it is now safe to remove the non-transactional external resources.
-			d.CleanupDatasetExternal(ctx, plan)
-			successCount++
+		plan, err := d.DeleteDatasetTx(ctx, dao.DB, kb)
+		if err != nil {
+			common.Warn("DeleteDatasetTx failed", zap.String("dataset", datasetNameAndID(kb)), zap.String("kb_id", kb.ID), zap.Error(err))
+			return nil, common.CodeServerError, err
 		}
-		return nil
-	})
-	if err != nil {
-		if errors.Is(err, indexstate.ErrPaused) {
-			return nil, common.CodeConflict, err
-		}
-		return nil, common.CodeServerError, err
+		// dao.DB is a standalone handle: DeleteDatasetTx committed on return, so
+		// it is now safe to remove the non-transactional external resources.
+		d.CleanupDatasetExternal(ctx, plan)
+		successCount++
 	}
 
 	return map[string]interface{}{
@@ -549,9 +528,6 @@ type DatasetCleanupPlan struct {
 	DatasetName  string
 	DocLocations []string
 	DocIDs       []string
-	// Stores are the chunk-store generations the dataset owned, read before the
-	// rows that record them are deleted.
-	Stores []types.DatasetIndexSnapshot
 }
 
 // DeleteDatasetTx deletes a dataset's metadata rows through the caller-supplied
@@ -567,6 +543,7 @@ func (d *DatasetService) DeleteDatasetTx(ctx context.Context, db *gorm.DB, kb *e
 	var plan DatasetCleanupPlan
 	db = db.WithContext(ctx)
 	datasetNameID := datasetNameAndID(kb)
+
 	if err := db.Transaction(func(tx *gorm.DB) error {
 		// Match the run-identity paths: lock documents before ingestion tasks.
 		// Project only the columns the external cleanup needs.
@@ -583,11 +560,6 @@ func (d *DatasetService) DeleteDatasetTx(ctx context.Context, db *gorm.DB, kb *e
 			plan.DocLocations = append(plan.DocLocations, *document.Location)
 		}
 		docIDs := plan.DocIDs
-		stores, err := indexstate.DeletionStores(tx, kb)
-		if err != nil {
-			return fmt.Errorf("list index generations for dataset %s: %w", kb.ID, err)
-		}
-		plan.Stores = stores
 
 		// Serialize cleanup with event writers on the task rows before deleting logs.
 		var ingestionTaskIDs []string
@@ -651,9 +623,6 @@ func (d *DatasetService) DeleteDatasetTx(ctx context.Context, db *gorm.DB, kb *e
 		if err := d.deleteDatasetVersionsTxEE(ctx, tx, kb.ID); err != nil {
 			return fmt.Errorf("delete dataset error for %s", kb.ID)
 		}
-		if err := tx.Where("dataset_id = ?", kb.ID).Delete(&entity.EmbeddingMigration{}).Error; err != nil {
-			return err
-		}
 		// The per-chunk history and index state of the removed documents have no
 		// other collector: the removed-document cleanup only walks removal rows,
 		// and a dataset delete never writes one.
@@ -710,7 +679,9 @@ func (d *DatasetService) CleanupDatasetExternal(ctx context.Context, plan Datase
 	} else if err := storageImpl.RemoveBucket(cleanupCtx, plan.KBID); err != nil {
 		common.Error("Dataset cleanup could not remove bucket", err, zap.String("dataset", plan.DatasetName), zap.String("kb_id", plan.KBID))
 	}
-	d.deleteDatasetEngineData(cleanupCtx, plan)
+	if len(plan.DocIDs) > 0 {
+		d.deleteDatasetEngineData(cleanupCtx, &entity.Knowledgebase{ID: plan.KBID, TenantID: plan.TenantID}, plan.DocIDs)
+	}
 	// The metadata values of the removed documents live in the document engine,
 	// which the DB transaction cannot reach: drop them once the rows that named
 	// them are committed away.
@@ -1008,26 +979,20 @@ func extractDocIDs(docs []entity.Document) []string {
 	return ids
 }
 
-// deleteDatasetEngineData drops the dataset's per-dataset chunk stores and metadata
-// after its rows are committed away. Failures are logged: the rows that named
-// the data are already gone, so a retry has no handle left.
-func (d *DatasetService) deleteDatasetEngineData(ctx context.Context, plan DatasetCleanupPlan) {
-	if d.docEngine == nil {
+// deleteDatasetEngineData cleans up engine-level chunks and metadata for all
+// documents in a dataset being deleted. Called before the DB transaction
+// because engine operations are not transactional.
+func (d *DatasetService) deleteDatasetEngineData(ctx context.Context, kb *entity.Knowledgebase, docIDs []string) {
+	if d.docEngine == nil || len(docIDs) == 0 {
 		return
 	}
-	indexName := fmt.Sprintf("ragflow_%s", plan.TenantID)
+	indexName := fmt.Sprintf("ragflow_%s", kb.TenantID)
 
-	if cleaner, ok := d.docEngine.(interface {
-		DropDatasetStores(context.Context, string, []types.DatasetIndexSnapshot) error
-	}); ok {
-		if err := cleaner.DropDatasetStores(ctx, indexName, plan.Stores); err != nil {
-			common.Warn("deleteDataset: failed to drop chunk stores", zap.String("kb_id", plan.KBID), zap.Error(err))
-		}
-	} else if err := d.docEngine.DropChunkStore(ctx, indexName, plan.KBID); err != nil && !errors.Is(err, types.ErrIndexNotFound) {
-		common.Warn("deleteDataset: failed to drop chunk store", zap.String("kb_id", plan.KBID), zap.Error(err))
+	if _, err := d.docEngine.DeleteChunks(ctx, map[string]interface{}{"doc_id": docIDs}, indexName, kb.ID); err != nil {
+		common.Logger.Warn(fmt.Sprintf("deleteDataset: failed to delete chunks for kb %s: %v", kb.ID, err))
 	}
-	if _, err := d.docEngine.DeleteMetadata(ctx, map[string]interface{}{"kb_id": plan.KBID}, plan.TenantID); err != nil && !errors.Is(err, types.ErrIndexNotFound) {
-		common.Warn("deleteDataset: failed to delete metadata", zap.String("kb_id", plan.KBID), zap.Error(err))
+	if _, err := d.docEngine.DeleteMetadata(ctx, map[string]interface{}{"kb_id": kb.ID}, kb.TenantID); err != nil {
+		common.Logger.Warn(fmt.Sprintf("deleteDataset: failed to delete metadata for kb %s: %v", kb.ID, err))
 	}
 }
 

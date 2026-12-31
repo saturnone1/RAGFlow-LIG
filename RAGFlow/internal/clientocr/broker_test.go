@@ -92,7 +92,7 @@ type testBroker struct {
 
 func newTestBroker(t *testing.T) *testBroker {
 	t.Helper()
-	t.Setenv("LIG_DOCUMENT_PASSWORD_KEY", "")
+	t.Setenv("DOCUMENT_PASSWORD_KEY", "")
 	t.Setenv("RAGFLOW_SECRET_KEY", "")
 	db, err := gorm.Open(sqlite.Open("file:"+url.QueryEscape(t.Name())+"?mode=memory&cache=shared"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {

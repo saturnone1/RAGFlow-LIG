@@ -297,7 +297,7 @@ func (r *Router) Setup(engine *gin.Engine) {
 			}
 
 			// Document routes
-			documents := v1.Group("/documents", DocumentMutationAdmission())
+			documents := v1.Group("/documents")
 			{
 				documents.POST("/upload", r.documentHandler.UploadInfo)
 				documents.GET("", r.documentHandler.ListDocuments)
@@ -340,14 +340,12 @@ func (r *Router) Setup(engine *gin.Engine) {
 			v1.POST("/retrieval", r.datasetsHandler.SearchDatasets)
 
 			// Dataset routes
-			datasets := v1.Group("/datasets", ToggleDataset(), DatasetMutationAdmission())
+			datasets := v1.Group("/datasets", ToggleDataset())
 			{
 				datasets.GET("", r.datasetsHandler.ListDatasets)
 				datasets.GET("/tags/aggregation", r.datasetsHandler.AggregateTags)
 				datasets.GET("/:dataset_id", r.datasetsHandler.GetDataset)
 				datasets.PUT("/:dataset_id", r.datasetsHandler.UpdateDataset)
-				datasets.GET("/:dataset_id/embedding-migration", r.datasetsHandler.GetEmbeddingMigration)
-				datasets.POST("/:dataset_id/embedding-migration/:migration_id/cancel", r.datasetsHandler.CancelEmbeddingMigration)
 				datasets.GET("/:dataset_id/graph", r.datasetsHandler.GetKnowledgeGraph)
 				datasets.POST("/:dataset_id/embedding/check", r.datasetsHandler.CheckEmbedding)
 				datasets.POST("/:dataset_id/documents/batch-update-status", r.documentHandler.BatchUpdateDocumentStatus)

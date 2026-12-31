@@ -30,7 +30,6 @@ import (
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
 	"ragflow/internal/entity"
-	"ragflow/internal/indexstate"
 	"ragflow/internal/ingestion"
 	"ragflow/internal/ingestion/knowledge_compile"
 	pipelinepkg "ragflow/internal/ingestion/pipeline"
@@ -595,11 +594,6 @@ func (e *Ingestor) handleAndExecute(w *worker, handle common.TaskHandle) {
 
 	task, err := e.ingestionTaskSvc.TransitionTaskToRunning(taskRootCtx, taskMessage.TaskID)
 	if err != nil {
-		if errors.Is(err, indexstate.ErrPaused) {
-			common.Info("Embedding migration pending; deferring queued ingestion", zap.String("task_id", taskMessage.TaskID))
-			e.nackHandle(hb, handle, taskMessage.TaskID)
-			return
-		}
 		if errors.Is(err, common.ErrTaskNotFound) {
 			common.Warn(fmt.Sprintf("task %s not found, skipping", taskMessage.TaskID))
 			e.ackHandle(hb, handle, taskMessage.TaskID)
@@ -987,7 +981,7 @@ func (e *Ingestor) runTask(ctx context.Context, task *entity.IngestionTask) bool
 
 	if err := e.runDocumentTask(ctx, task); err != nil {
 		e.clearPendingCompileEvent(task.ID)
-		if (errors.Is(err, clientocr.ErrPending) || errors.Is(err, indexstate.ErrPaused)) && ctx.Err() == nil {
+		if errors.Is(err, clientocr.ErrPending) && ctx.Err() == nil {
 			taskpkg.RequestRetry(ctx, 5*time.Second)
 			common.Info("Document work pending; returning worker slot and deferring delivery", zap.String("task_id", task.ID), zap.String("reason", err.Error()))
 			return false
@@ -1221,7 +1215,7 @@ func (e *Ingestor) ackOrNack(taskCtx *taskpkg.TaskContext, terminal bool) {
 		}
 		return
 	}
-	// An intentional wait (personal OCR PC offline, index paused) asks for a
+	// An intentional wait (personal OCR PC offline) asks for a
 	// delayed redelivery and is never bounded: the work must survive days.
 	if delay := taskpkg.RetryDelay(taskCtx.Ctx); delay > 0 {
 		if handle, ok := taskCtx.Handle.(interface{ NackAfter(time.Duration) error }); ok {
@@ -1441,7 +1435,7 @@ func (e *Ingestor) defaultRunDocumentTask(ctx context.Context, ingestionTask *en
 		pipelineID = parserID // builtin: parser_id acts as the logical pipeline identifier
 	}
 
-	ctx = docTaskCtx.Ctx
+	docTaskCtx.Ctx = ctx
 	// The sink owns all document/ingestion_task_log/ingestion_task.component_total
 	// writes for this run; inject it into the executor so the pipeline reports
 	// progress to the service layer instead of touching the DAO directly.

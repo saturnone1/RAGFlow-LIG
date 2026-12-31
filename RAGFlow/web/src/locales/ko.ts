@@ -751,6 +751,22 @@ export default {
       dataFlowRequired: '데이터 흐름을 선택해 주세요',
     },
     knowledgeDetails: {
+      documentPassword: {
+        title: '문서 비밀번호',
+        parseDescription:
+          '암호를 저장한 뒤 이 문서의 파싱을 시작합니다. 암호가 맞는지는 파싱 단계에서 검증하며 원본은 유지합니다.',
+        saveDescription:
+          '일반 문서 열기 비밀번호를 저장합니다. 원본 파일은 유지되며, 저장 후 문서 파싱을 다시 시작하세요.',
+        checking: '확인 중…',
+        saved: '비밀번호가 저장되어 있습니다. 변경할 때만 새로 입력하세요.',
+        notSaved: '저장된 비밀번호 없음',
+        openingPassword: '문서 열기 비밀번호',
+        failed: '처리하지 못했습니다. 문서 권한과 서버 상태를 확인한 뒤 다시 시도하세요.',
+        clear: '저장된 암호 삭제',
+        enterLater: '나중에 입력',
+        cancel: '취소',
+        save: '저장',
+      },
       infoFields: {
         name: '이름',
         size: '크기',

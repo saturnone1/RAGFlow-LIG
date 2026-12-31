@@ -7,7 +7,6 @@ import { KnowledgeBaseProvider } from '../contexts/knowledge-base-context';
 import { PageFrame } from '@/components/page-frame';
 import { ParserTreeSelect } from '@/components/parser-tree-select';
 import { DatasetAccessPanel } from '@/brand/dataset-access';
-import { EmbeddingMigrationPanel } from '@/brand/embedding-migration';
 import { SettingsFormLayout } from '@/components/settings-form-layout';
 import { useParserTreeData } from '@/components/parser-tree-select/use-parser-tree-data';
 import { usePrefillLatestPipelineVersion } from '@/components/parser-tree-select/use-prefill-latest-pipeline-version';
@@ -392,17 +391,10 @@ function DatasetSettingForm() {
               actions={settingsActions}
             >
               <fieldset
-                disabled={
-                  readOnly ||
-                  saveLoading ||
-                  form.formState.isSubmitting ||
-                  datasetSettingLoading
-                }
-                aria-busy={saveLoading || form.formState.isSubmitting}
+                disabled={readOnly}
                 className="m-0 w-full min-w-0 space-y-5 border-0 p-0 text-text-secondary"
               >
                 <DatasetAccessPanel />
-                <EmbeddingMigrationPanel />
                 <fieldset
                   disabled={readOnly}
                   className="m-0 w-full min-w-0 space-y-5 border-0 p-0"

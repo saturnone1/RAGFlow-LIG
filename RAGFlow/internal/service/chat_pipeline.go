@@ -33,7 +33,6 @@ import (
 	"ragflow/internal/engine"
 	"ragflow/internal/entity"
 	modelModule "ragflow/internal/entity/models"
-	"ragflow/internal/indexstate"
 	"ragflow/internal/permission"
 	ragprompts "ragflow/internal/rag/prompts"
 	"ragflow/internal/service/file"
@@ -524,12 +523,6 @@ func (s *ChatPipelineService) AsyncChat(
 				Answer: fmt.Sprintf("**ERROR**: %s", err.Error()),
 				Final:  true,
 			})
-			return
-		}
-
-		ctx, err = indexstate.BindDatasetIndexes(ctx, kbs...)
-		if err != nil {
-			sendResult(AsyncChatResult{Answer: fmt.Sprintf("**ERROR**: %s", err.Error()), Final: true})
 			return
 		}
 
@@ -2485,13 +2478,9 @@ func (s *ChatPipelineService) getModels(ctx context.Context, chat *entity.Chat) 
 		if err := ValidateDatasetEmbeddingModels(ctx, dao.DB, kbs); err != nil {
 			return nil, nil, nil, nil, nil, err
 		}
-		embeddingID := kbs[0].EmbdID
-		if kbs[0].TenantEmbdID != nil && *kbs[0].TenantEmbdID != "" {
-			embeddingID = *kbs[0].TenantEmbdID
-		}
-		if embeddingID != "" {
+		if kbs[0].EmbdID != "" {
 			embdTenantID := kbs[0].TenantID
-			model, err := s.ModelFactory.NewEmbeddingModel(permission.WithTenantID(ctx, embdTenantID), embeddingID)
+			model, err := s.ModelFactory.NewEmbeddingModel(permission.WithTenantID(ctx, embdTenantID), kbs[0].EmbdID)
 			if err != nil {
 				common.Warn("Failed to get embedding model for chat retrieval",
 					zap.String("embdID", kbs[0].EmbdID),

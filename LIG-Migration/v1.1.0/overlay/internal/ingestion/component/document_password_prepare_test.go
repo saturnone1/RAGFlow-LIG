@@ -22,10 +22,9 @@ import (
 )
 
 func TestPrepareProtectedDocumentUsesSavedPassword(t *testing.T) {
-	t.Setenv("LIG_DOCUMENT_PASSWORD_KEY", "")
-	t.Setenv("LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS", "")
-	t.Setenv("LIG_DOCUMENT_PASSWORD_KEY_ID", "")
-	t.Setenv("LIG_PDF_PASSWORD_KEY", "")
+	t.Setenv("DOCUMENT_PASSWORD_KEY", "")
+	t.Setenv("DOCUMENT_PASSWORD_PREVIOUS_KEYS", "")
+	t.Setenv("DOCUMENT_PASSWORD_KEY_ID", "")
 	t.Setenv("RAGFLOW_SECRET_KEY", "public-integration-test-secret")
 	db, err := gorm.Open(sqlite.Open("file:"+url.QueryEscape(t.Name())+"?mode=memory&cache=shared"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
@@ -51,8 +50,8 @@ func TestPrepareProtectedDocumentUsesSavedPassword(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		db.Exec("DELETE FROM lig_document_secret WHERE document_id = ?", "doc")
-		if err := db.Table("lig_document_secret").Create(map[string]any{"document_id": "doc", "ciphertext": sealed, "updated_at": time.Now()}).Error; err != nil {
+		db.Exec("DELETE FROM document_secret WHERE document_id = ?", "doc")
+		if err := db.Table("document_secret").Create(map[string]any{"document_id": "doc", "ciphertext": sealed, "updated_at": time.Now()}).Error; err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -630,14 +630,12 @@ func (s *FileService) MoveFiles(ctx context.Context, srcFileIDs []string, destFi
 	}
 
 	if destFolder != nil {
-		return s.withLinkedDatasetMutation(ctx, files, func(bound context.Context) error {
-			for _, fileID := range srcFileIDs {
-				if err := s.moveEntryRecursive(bound, filesByID[fileID], destFolder, newName); err != nil {
-					return err
-				}
+		for _, fileID := range srcFileIDs {
+			if err := s.moveEntryRecursive(ctx, filesByID[fileID], destFolder, newName); err != nil {
+				return err
 			}
-			return nil
-		})
+		}
+		return nil
 	}
 	if newName == "" {
 		return errors.New("new_name is required for rename")
@@ -646,17 +644,13 @@ func (s *FileService) MoveFiles(ctx context.Context, srcFileIDs []string, destFi
 		return errors.New("Source files not found!")
 	}
 	file := filesByID[srcFileIDs[0]]
-	return s.withLinkedDatasetMutation(ctx, []*entity.File{file}, func(bound context.Context) error {
-		return dao.DB.WithContext(bound).Transaction(func(tx *gorm.DB) error {
-			if err := s.fileDAO.UpdateByID(bound, tx, file.ID, map[string]interface{}{"name": newName}); err != nil {
-				return fmt.Errorf("database error (File rename): %w", err)
-			}
-			if err := s.renameLinkedDocuments(bound, tx, file.ID, newName); err != nil {
-				return fmt.Errorf("database error (Document rename): %w", err)
-			}
-			return nil
-		})
-	})
+	if err := s.fileDAO.UpdateByID(ctx, dao.DB, file.ID, map[string]interface{}{"name": newName}); err != nil {
+		return fmt.Errorf("Database error (File rename)!: %w", err)
+	}
+	if err := s.renameLinkedDocuments(ctx, file.ID, newName); err != nil {
+		return fmt.Errorf("Database error (Document rename)!: %w", err)
+	}
+	return nil
 }
 
 // checkSourcesDisjoint reports false with a message when a selected source
@@ -695,11 +689,9 @@ func (s *FileService) checkSourcesDisjoint(ctx context.Context, files []*entity.
 
 // renameLinkedDocuments renames every knowledgebase document linked to the
 // given file so the new name is reflected in all linked datasets. Only the
-// document name is synced: the Python reference (_rename_linked_documents in
-// api/apps/services/file_api_service.py) updates no other denormalized field
-// on rename.
-func (s *FileService) renameLinkedDocuments(ctx context.Context, db *gorm.DB, fileID, newName string) error {
-	informs, err := s.file2DocumentDAO.GetByFileID(ctx, db, fileID)
+// document name is synced; no other denormalized field is updated on rename.
+func (s *FileService) renameLinkedDocuments(ctx context.Context, fileID, newName string) error {
+	informs, err := s.file2DocumentDAO.GetByFileID(ctx, dao.DB, fileID)
 	if err != nil {
 		return err
 	}
@@ -708,7 +700,7 @@ func (s *FileService) renameLinkedDocuments(ctx context.Context, db *gorm.DB, fi
 		if inform.DocumentID == nil {
 			continue
 		}
-		if err := documentDAO.UpdateByID(ctx, db, *inform.DocumentID, map[string]interface{}{"name": newName}); err != nil {
+		if err := documentDAO.UpdateByID(ctx, dao.DB, *inform.DocumentID, map[string]interface{}{"name": newName}); err != nil {
 			return err
 		}
 	}
@@ -825,7 +817,7 @@ func (s *FileService) moveEntryRecursive(ctx context.Context, sourceFile *entity
 
 	// Update names of all linked documents if renamed
 	if overrideName != "" {
-		if err := s.renameLinkedDocuments(ctx, dao.DB, sourceFile.ID, overrideName); err != nil {
+		if err := s.renameLinkedDocuments(ctx, sourceFile.ID, overrideName); err != nil {
 			return fmt.Errorf("database error (Document rename): %w", err)
 		}
 	}

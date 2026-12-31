@@ -16,6 +16,8 @@ const Work = mkdtempSync(join(tmpdir(), 'lig-v110-verify-'));
 const Targets = JSON.parse(readFileSync(join(Directory, 'targets.json'), 'utf8'));
 const BrandFiles = ['brand-login-shell.tsx', 'brand-logo.tsx', 'brand-video.tsx', 'brand.css', 'config.ts'];
 const sameText = (a, b) => a.equals(b) || (isUtf8(a) && isUtf8(b) && a.toString('utf8').replaceAll('\r\n', '\n') === b.toString('utf8').replaceAll('\r\n', '\n'));
+// 공식 소스에는 대상이 없는 심볼릭 링크가 있어 링크는 링크 값으로 비교한다.
+const readEntry = (path) => lstatSync(path).isSymbolicLink() ? Buffer.from(readlinkSync(path)) : readFileSync(path);
 
 try {
   for (const name of Targets) {
@@ -53,8 +55,8 @@ try {
       if (entry.isDirectory()) { visit(join(directory, entry.name), `${name}/`); continue; }
       if (Managed.has(name)) continue;
       const expected = join(Expected, name);
-      if (!existsSync(expected)) { Unlisted.push(`Deleted: ${name}`); continue; }
-      if (!sameText(readFileSync(join(directory, entry.name)), readFileSync(expected))) Unlisted.push(name);
+      if (!lstatSync(expected, { throwIfNoEntry: false })) { Unlisted.push(`Deleted: ${name}`); continue; }
+      if (!sameText(readEntry(join(directory, entry.name)), readEntry(expected))) Unlisted.push(name);
       Unchanged++;
     }
   };

@@ -24,7 +24,6 @@ import (
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
 	"ragflow/internal/entity"
-	"ragflow/internal/indexstate"
 
 	"gorm.io/gorm"
 )
@@ -140,15 +139,6 @@ func LoadFromIngestionTask(ctx context.Context, db *gorm.DB, ingestionTask *enti
 	}
 
 	pipelineID := resolvePipelineID(doc)
-	ctx, err = indexstate.BindDatasetIndexes(ctx, kb)
-	if err != nil {
-		return nil, err
-	}
-	runID := ""
-	if ingestionTask.PipelineLogID != nil {
-		runID = *ingestionTask.PipelineLogID
-	}
-	ctx = indexstate.WithIngestionRun(ctx, ingestionTask.ID, runID)
 
 	return &TaskContext{
 		Ctx:               ctx,

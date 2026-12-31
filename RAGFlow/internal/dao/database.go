@@ -609,8 +609,6 @@ func autoMigrateModels() []interface{} {
 		&entity.TenantModel{},
 		&entity.TenantModelProvider{},
 		&entity.IngestionTask{},
-		&entity.EmbeddingMigration{},
-		&entity.DatasetMutation{},
 		&entity.IngestionTaskLog{},
 		&entity.KnowledgeCompileDataset{},
 		&entity.KnowledgeCompileBacklog{},

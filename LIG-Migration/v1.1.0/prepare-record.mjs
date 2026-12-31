@@ -2,7 +2,7 @@
 // 사용: node prepare-record.mjs <official-v1.1.0-source>
 // 이후 `node apply.mjs record <official-v1.1.0-source> ../../RAGFlow`로 patches.json을 기록한다.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { isUtf8 } from 'node:buffer';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,14 +16,17 @@ if (!process.argv[2] || !existsSync(Source)) throw new Error('Usage: node prepar
 const BrandSources = ['brand-login-shell.tsx', 'brand-logo.tsx', 'brand-video.tsx', 'brand.css', 'config.ts'].map((n) => `web/src/brand/${n}`);
 const IsBrandAsset = (name) => BrandSources.includes(name) || name.startsWith('web/public/brand/');
 const BinaryExtensions = /\.(png|jpe?g|gif|webp|ico|woff2?|ttf|otf|mp4|webm|zip|gz|tar|so|a|bin|pdf|docx|xlsx|pptx)$/i;
+// 공식 소스에는 대상이 없는 심볼릭 링크가 있어 링크는 따라가지 않고 링크 값으로 비교한다.
+const present = (path) => !!lstatSync(path, { throwIfNoEntry: false });
 const normalized = (path) => {
+  if (lstatSync(path).isSymbolicLink()) return Buffer.from(readlinkSync(path));
   const bytes = readFileSync(path);
   if (BinaryExtensions.test(path) || bytes.includes(0) || !isUtf8(bytes)) return bytes;
   return Buffer.from(bytes.toString('utf8').replaceAll('\r\n', '\n'));
 };
 
 const listed = execFileSync('git', ['-C', Ours, 'ls-files', '-co', '--exclude-standard', '-z'], { maxBuffer: 1 << 29 })
-  .toString('utf8').split('\0').filter(Boolean).filter((name) => existsSync(join(Ours, name)));
+  .toString('utf8').split('\0').filter(Boolean).filter((name) => present(join(Ours, name)));
 const oursFiles = new Set(listed);
 
 const targets = [];
@@ -31,7 +34,7 @@ const overlay = [];
 for (const name of listed) {
   if (IsBrandAsset(name)) continue;
   const official = join(Source, name);
-  if (!existsSync(official)) { overlay.push(name); continue; }
+  if (!present(official)) { overlay.push(name); continue; }
   if (!normalized(join(Ours, name)).equals(normalized(official))) targets.push(name);
 }
 // 공식 파일을 LIG가 지운 경우는 명시적 삭제 대상이다.

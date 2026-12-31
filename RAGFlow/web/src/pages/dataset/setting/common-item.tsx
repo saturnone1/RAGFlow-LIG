@@ -54,6 +54,7 @@ export function EmbeddingModelItem({
             <div className={cn('text-text-primary', { 'w-3/4': line === 1 })}>
               <FormControl>
                 <EmbeddingSelect
+                  isEdit={!!isEdit}
                   field={field}
                   disabled={disabled}
                   testId="ds-settings-basic-embedding-model-select"

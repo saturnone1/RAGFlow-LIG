@@ -6,7 +6,7 @@
 
 아래는 **새 namespace/PVC에 설치하는 절차**입니다. 기존 0.27.2 환경에 바로 적용하지 마십시오. MySQL·MinIO·Infinity를 일관되게 백업하고 원래 암호화 키·세션 키를 보관한 뒤 별도 복원본에서 마이그레이션을 확인해야 합니다. NATS/Kvrocks는 새 구성입니다. 운영 데이터 이전 자동화는 포함하지 않습니다. 기존 namespace 이름이 겹치면 YAML 전체의 namespace와 DNS/Service 이름을 일관되게 변경하십시오.
 
-새 설치는 문서용 암호화 키·Keyring을 별도로 생성하지 않습니다. 서버가 공통 키를 Kvrocks에 한 번 생성·영구 저장하고 API/admin/worker가 공유합니다. **Kvrocks는 이 키의 보관소이므로 임의 초기화하거나 캐시 정리 대상으로 취급하지 마십시오.** MySQL의 암호화된 PDF 비밀번호와 함께 Kvrocks도 백업/복원해야 합니다. 키를 유실하면 저장된 비밀번호를 읽을 수 없습니다. 기존 배포에서 `LIG_DOCUMENT_PASSWORD_KEY`, `RAGFLOW_SECRET_KEY`, 이전 키 목록 또는 `LIG_PDF_PASSWORD_KEY`를 사용했다면 원래 Secret 값을 보존하여 전달하십시오. 새 키 자동 생성이 기존 키를 복원해 주지는 않습니다.
+새 설치는 문서용 암호화 키·Keyring을 별도로 생성하지 않습니다. 서버가 공통 키를 Kvrocks에 한 번 생성·영구 저장하고 API/admin/worker가 공유합니다. **Kvrocks는 이 키의 보관소이므로 임의 초기화하거나 캐시 정리 대상으로 취급하지 마십시오.** MySQL의 암호화된 PDF 비밀번호와 함께 Kvrocks도 백업/복원해야 합니다. 키를 유실하면 저장된 비밀번호를 읽을 수 없습니다. 기존 배포에서 `DOCUMENT_PASSWORD_KEY`(또는 이전 `LIG_DOCUMENT_PASSWORD_KEY`), `RAGFLOW_SECRET_KEY`, 이전 키 목록 또는 `LIG_PDF_PASSWORD_KEY`를 사용했다면 원래 Secret 값을 보존하여 전달하십시오. `--migrate` 실행 시 기존 `lig_document_secret` 테이블 기록은 공통 `document_secret` 테이블로 자동 복사됩니다. 새 키 자동 생성이 기존 키를 복원해 주지는 않습니다.
 
 ## 1. 이미지와 사전 조건
 
@@ -29,7 +29,7 @@ secrets.example.yaml을 안전한 경로로 복사하고 REPLACE_로 시작하�
 - MYSQL_ROOT_PASSWORD와 service_conf.yaml의 mysql.password는 같아야 합니다.
 - MINIO_ROOT_USER/PASSWORD와 minio.user/password는 같아야 합니다.
 - kvrocks.conf의 requirepass와 kvrocks.password는 같아야 합니다. 공백 없는 긴 비밀번호를 사용하십시오.
-- 새 설치에서는 LIG_DOCUMENT_PASSWORD_KEY와 RAGFLOW_SECRET_KEY를 직접 만들거나 입력하지 않습니다. 공통 키가 Kvrocks에 자동 생성되며 API/admin/worker가 공유합니다.
+- 새 설치에서는 DOCUMENT_PASSWORD_KEY(이전 LIG_DOCUMENT_PASSWORD_KEY 호환)와 RAGFLOW_SECRET_KEY를 직접 만들거나 입력하지 않습니다. 공통 키가 Kvrocks에 자동 생성되며 API/admin/worker가 공유합니다.
 - 기존 데이터 이전 시에만 원래 문서 암호화 키·공통 키를 같은 이름으로 보존합니다. 새 키로 교체하지 마십시오.
 - Secret 안 service_conf.yaml은 API/admin/worker/마이그레이션이 공유하는 유일한 서버 설정 파일입니다.
 
@@ -100,7 +100,7 @@ HTTP 기본 구성을 사용할 때 브라우저와 OCR 클라이언트에 인�
 
 Web NGINX는 API 주소를 시작할 때 한 번만 고정하지 않고 DNS로 다시 조회합니다. 기본값은 k3s의 `kube-dns.kube-system.svc.cluster.local`, API는 `lig-ragflow-api.lig-ragflow.svc.cluster.local`입니다. namespace·cluster domain·DNS Service 이름을 변경했다면 ConfigMap의 `nginx.conf` 안 두 주소도 맞추십시오. CoreDNS Service의 주소 변경 후에는 Web도 재시작합니다.
 
-배포 기본값은 `MAX_DOCUMENT_UPLOAD_SIZE=0`, `MAX_MULTIPART_CONTENT_LENGTH=0`으로 파일당/요청당 업로드 상한을 끕니다. Ingress와 Web NGINX도 본문 상한을 두지 않습니다. 파일은 여전히 서버 RAM·임시 디스크·MinIO 공간을 사용하므로 큰 파일의 자원을 확인하십시오. 운영자가 필요하면 위 환경변수에 양의 바이트 수를 명시할 수 있습니다. 이 설정은 일반 JSON·웹훅·인증 요청의 보호 정책을 해제하지 않습니다.
+배포 기본값은 `MAX_DOCUMENT_UPLOAD_SIZE=0`, `MAX_MULTIPART_CONTENT_LENGTH=0`으로 파일당/요청당 업로드 상한을 끕니다. Ingress와 별도 Web NGINX(`LIG-Release/nginx.conf`)도 본문 상한을 두지 않습니다(`client_max_body_size 0`). 참고로 컨테이너 내장 `RAGFlow/docker/nginx/nginx.conf`(Docker Compose/Helm 기본)는 업스트림 기본값 `client_max_body_size 1024M`을 유지하므로 1 GiB 초과 업로드가 필요하면 NGINX 설정을 `client_max_body_size 0`으로 마운트하거나 오버라이드하십시오. 파일은 여전히 서버 RAM·임시 디스크·MinIO 공간을 사용하므로 큰 파일의 자원을 확인하십시오. 운영자가 필요하면 위 환경변수에 양의 바이트 수를 명시할 수 있습니다. 이 설정은 일반 JSON·웹훅·인증 요청의 보호 정책을 해제하지 않습니다.
 
 전송 경로는 `NGINX Ingress → Web NGINX → Go API`이며, 두 프록시 모두 요청/응답 버퍼링을 끄고 upstream 읽기/쓰기 유휴 타임아웃을 3600초로 맞춥니다. Ingress의 `proxy-body-size: "0"`과 Web의 `client_max_body_size 0`은 요청 본문 설정입니다. 응답은 버퍼 크기를 전체 파일 크기 제한으로 취급하지 않고 스트리밍합니다. 3600초는 전체 작업 완료 제한이나 용량 무제한 보장이 아니며, 실제 저장공간·API별 응답 제한·클라이언트 타임아웃은 별개입니다. 특히 Log Analyzer 자체의 요청 타임아웃은 이 설정으로 바뀌지 않습니다.
 
@@ -116,12 +116,32 @@ LIG MCP와 공식 MCP 모두 호출자의 RAGFlow Bearer API 키를 전달하십
 
 ### 임베딩 모델 변경
 
-데이터셋 소유자가 설정에서 새 임베딩 모델을 선택하고 저장하면 별도 색인을 만듭니다. 같은 차원이어도 다른 모델이면 재임베딩합니다. 진행 중이던 작업을 마무리한 뒤 새 색인을 생성·검증하며, 검증이 끝나야 검색 모델과 색인이 함께 전환됩니다. 그동안 기존 검색은 계속 사용할 수 있습니다.
+임베딩 모델 전환(그림자 색인) 기능은 제거했으며 공식 RAGFlow v1.1.0과 같이 동작합니다. 청크가 있는 데이터셋에서 모델을 바꾸면 화면이 먼저 새 모델과 기존 벡터의 유사도를 검사하고, 맞지 않으면 바꾸지 않습니다. 맞지 않는 모델로 옮기려면 새 데이터셋을 만들어 문서를 다시 처리하십시오. 저장된 청크를 자동으로 재임베딩하지 않으며, 전환 진행 표시·취소, 전환 중 쓰기 대기, 사용 중인 모델의 삭제 차단도 없습니다.
 
-- 새 청킹·청크 편집·연결된 원본 파일 변경/삭제는 잠시 멈춥니다. 쓰기 요청의 `409`는 데이터 손상이 아니라 전환 중임을 뜻합니다. UI 상태를 확인하고 완료 후 다시 실행하십시오. 이미 큐에 들어간 작업은 새 모델로 재개합니다.
-- 전환 중 모델/공급자 주소·인증정보를 바꾸거나 관련 모델을 삭제하지 못합니다. 먼저 전환을 완료하거나 취소하십시오. 현재 검색에 사용 중인 임베딩 모델의 삭제·비활성화·차원 변경도 거절됩니다. 배치 크기 조정은 전환이 없을 때 가능합니다.
-- 실패/취소 시 기존 검색을 유지합니다. 모델 연결을 고친 뒤 대상을 다시 선택하고 저장하면 새 작업을 시작합니다. 중단된 worker는 저장된 체크포인트와 자동 임대 인계로 복구합니다. 재시작 직후 인계까지 약 60초의 대기가 생길 수 있습니다.
-- 새 색인만큼의 추가 디스크 공간이 필요합니다. 진행 중 검색의 안전을 위해 이전/취소 색인 세대를 즉시 자동 삭제하지 않습니다. 데이터셋을 정상 삭제하면 해당 데이터셋의 모든 세대도 정리합니다. 공간 회수를 목적으로 데이터셋을 삭제하지 말고, 반복 전환 전 저장소 여유를 확인하십시오. 이전 세대만 자동 회수하는 별도 보존기간 정책은 없습니다.
+#### (a) 배포 전 확인 쿼리·절차
+
+**이 버전으로 올리기 전에** MySQL에서 `LIG-Migration/v1.1.0/q1-predeploy-check.sql` 또는 아래 읽기 전용 질의를 실행하십시오. 모델을 전환한 적이 있는 데이터셋은 이 버전이 읽지 않는 세대별 색인 표(`ragflow_<tenant>_g<hex>_<dataset>`)에 최신 벡터가 있어, 그대로 올리면 기본 표(`ragflow_<tenant>_<dataset>`)를 읽게 되어 검색 결과가 비거나 전환 전 내용으로 돌아갑니다.
+
+```sql
+SELECT id, name, tenant_id, embd_id, index_generation FROM knowledgebase WHERE index_generation > 0;
+SELECT id, dataset_id, phase, target_embedding_id, target_generation FROM lig_embedding_migration WHERE phase IN ('waiting', 'building');
+```
+
+Infinity에 세대별 표(`_g<hex>_`)가 남아 있는지도 HTTP API(`GET http://<infinity>:23820/databases/default_db/tables`)로 읽기 전용 확인할 수 있습니다. 두 MySQL 질의가 모두 비어 있거나 해당 표·열이 없다고 나오면 업그레이드 영향이 없습니다.
+
+#### (b) 진행 중 전환 취소 및 `index_generation > 0` 데이터셋 재처리
+
+1. **진행 중 전환(`phase IN ('waiting', 'building')`)이 있는 경우**: 새 버전으로 올리기 전에 기존 버전(`v1.1.0-lig.4` 이하)에서 데이터셋 설정 화면의 전환 취소 버튼으로 먼저 취소하고, 재조회 시 0건인지 확인하십시오.
+2. **`index_generation > 0` 데이터셋이 있는 경우**: 업그레이드 전에 해당 데이터셋 ID 목록을 기록해 두고, 새 버전 배포 후 데이터셋의 문서를 다시 처리(재파싱)해 기본 표(`ragflow_<tenant>_<dataset>`)를 최신 임베딩 모델로 채운 뒤 검색 결과를 확인하십시오.
+
+#### (c) Q1 잔여 스키마 및 세대별 표 정리 (선택, 백업 후 수동 실행)
+
+기존 DB에 남는 `lig_embedding_migration`, `lig_dataset_mutation` 표와 `knowledgebase.index_generation` 열은 새 버전에서 사용하지 않으며 안전을 위해 서버가 자동으로 지우지 않습니다. 업그레이드·재처리·검색 검증을 모두 마친 뒤 정리하려면 다음 순서를 따르십시오.
+
+1. **백업**: MySQL(`mysqldump --single-transaction rag_flow`)과 Infinity 데이터 디렉터리/PVC를 먼저 백업합니다.
+2. **MySQL 정리**: `LIG-Migration/v1.1.0/q1-cleanup.sql`을 실행해 `lig_embedding_migration`, `lig_dataset_mutation` 테이블과 `knowledgebase.index_generation` 컬럼을 제거합니다.
+3. **Infinity 세대별 표 정리**: 위 HTTP 조회에서 확인된 `ragflow_<tenant>_g<hex>_<dataset>` 표는 기본 표 재구축 및 검색 검증이 끝난 뒤에만 Infinity에서 삭제(`DELETE /databases/default_db/tables/<table_name>`)하십시오.
+4. **롤백**: `v1.1.0-lig.4` 이하로 되돌려야 하면 정리 직전 백업한 MySQL 덤프와 Infinity 데이터를 함께 복원하십시오.
 
 ## 인수 확인과 백업
 

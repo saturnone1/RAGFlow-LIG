@@ -755,6 +755,24 @@ Example: A 1 KB message with 1024-dim embedding uses ~9 KB. The 5 MB default lim
       dataFlowRequired: 'Data flow is required',
     },
     knowledgeDetails: {
+      documentPassword: {
+        title: 'Document password',
+        parseDescription:
+          'Save the password to start parsing this document. Parsing verifies the password; the original is preserved.',
+        saveDescription:
+          'Save the standard Document opening password. The original file is preserved. Restart parsing after saving.',
+        checking: 'Checking…',
+        saved:
+          'A password is saved. Enter a new value only to replace it.',
+        notSaved: 'No saved password',
+        openingPassword: 'Document opening password',
+        failed:
+          'The request failed. Check document access and server status, then try again.',
+        clear: 'Clear saved password',
+        enterLater: 'Enter later',
+        cancel: 'Cancel',
+        save: 'Save',
+      },
       infoFields: {
         name: 'Name',
         size: 'Size',

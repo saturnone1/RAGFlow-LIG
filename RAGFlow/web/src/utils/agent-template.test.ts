@@ -25,10 +25,16 @@ describe('normalizeAgentTemplates', () => {
 
     expect(normalized.title).toEqual({
       en: 'template-1',
+      ko: 'template-1',
       zh: 'template-1',
       de: 'template-1',
     });
-    expect(normalized.description).toEqual({ en: '', zh: '', de: '' });
+    expect(normalized.description).toEqual({
+      en: '',
+      ko: '',
+      zh: '',
+      de: '',
+    });
   });
 
   it('filters templates with empty or whitespace-only ids', () => {
@@ -53,11 +59,13 @@ describe('normalizeAgentTemplates', () => {
 
     expect(normalized.title).toEqual({
       en: 'English title',
+      ko: 'English title',
       zh: 'English title',
       de: 'English title',
     });
     expect(normalized.description).toEqual({
       en: '',
+      ko: '',
       zh: '',
       de: 'Beschreibung',
     });

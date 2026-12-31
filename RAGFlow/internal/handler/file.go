@@ -21,7 +21,6 @@ import (
 	"fmt"
 	"net/http"
 	"ragflow/internal/common"
-	"ragflow/internal/indexstate"
 	permissionresponse "ragflow/internal/permission/response"
 	"ragflow/internal/storage"
 	"ragflow/internal/utility"
@@ -353,18 +352,11 @@ func (h *FileHandler) DeleteFiles(c *gin.Context) {
 		if respondPermissionErrorIf(c, err, true) {
 			return
 		}
-		common.RespondError(c, fileMutationErrorCode(err), err.Error())
+		common.RespondError(c, common.CodeBadRequest, err.Error())
 		return
 	}
 
 	common.RespondSuccess(c, nil, common.CodeSuccess.Message())
-}
-
-func fileMutationErrorCode(err error) common.ErrorCode {
-	if errors.Is(err, indexstate.ErrPaused) {
-		return common.CodeConflict
-	}
-	return common.CodeBadRequest
 }
 
 // MoveFileRequest represents the request body for move files operation
@@ -420,7 +412,7 @@ func (h *FileHandler) MoveFiles(c *gin.Context) {
 		if respondPermissionErrorIf(c, err, true) {
 			return
 		}
-		common.RespondError(c, fileMutationErrorCode(err), err.Error())
+		common.RespondError(c, common.CodeBadRequest, err.Error())
 		return
 	}
 

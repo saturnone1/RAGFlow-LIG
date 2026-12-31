@@ -11,7 +11,6 @@ import (
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
 	"ragflow/internal/entity"
-	"ragflow/internal/indexstate"
 	ingestionpipeline "ragflow/internal/ingestion/pipeline"
 	"ragflow/internal/observability"
 	"ragflow/internal/permission"
@@ -412,46 +411,13 @@ func (s *IngestionTaskService) TransitionTaskToRunning(ctx context.Context, task
 	if err != nil {
 		return nil, err
 	}
-	if task.Status == common.CREATED || task.Status == common.SCHEDULED || task.Status == common.RUNNING {
-		indexes := indexstate.New(dao.DB)
-		err = dao.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-			// Admission and cutover take the dataset lock before the task lock.
-			// A queued delivery must not become a new running source writer
-			// after the migration has captured its drain set.
-			if err := indexes.LockDataset(ctx, tx, task.DatasetID); err != nil {
-				return err
-			}
-			current, err := s.ingestionTaskDAO.GetByIDForUpdate(ctx, tx, taskID)
-			if err != nil {
-				return err
-			}
-			if current.DatasetID != task.DatasetID {
-				return errors.New("ingestion task dataset changed during admission")
-			}
-			switch current.Status {
-			case common.CREATED, common.SCHEDULED, common.RUNNING:
-				if err := indexes.AdmitIngestion(ctx, tx, current); err != nil {
-					return err
-				}
-				if current.Status != common.RUNNING {
-					updated, err := s.ingestionTaskDAO.UpdateStatusIfCurrent(ctx, tx, taskID, []string{current.Status}, common.RUNNING)
-					if err != nil {
-						return err
-					}
-					if !updated {
-						return errors.New("ingestion task admission lost its state lock")
-					}
-					current.Status = common.RUNNING
-				}
-			}
-			task = current
-			return nil
-		})
+	switch task.Status {
+	case common.CREATED, common.SCHEDULED:
+		task, err = s.transitionFrom(ctx, taskID, []string{common.CREATED, common.SCHEDULED}, common.RUNNING)
 		if err != nil {
 			return nil, err
 		}
-	}
-	switch task.Status {
+		return task, nil
 	case common.STOPPING:
 		// Finalize through the shared path so a redelivered stop task also
 		// resets document.progress to -1, exactly like startup recovery.

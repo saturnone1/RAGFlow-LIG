@@ -24,7 +24,7 @@ export function useCopyBuiltinPipeline() {
       name?: string;
     }) => {
       try {
-        // request (umi-request) resolves to the backend envelope
+        // request resolves to the backend envelope
         // { code, message, data }, so data here is that envelope.
         const { data } = await agentService.getBuiltinPipeline(id);
         const dsl = data?.data?.dsl;

@@ -9,8 +9,7 @@ import { useTranslate } from '@/hooks/common-hooks';
 import { cn } from '@/lib/utils';
 import { useFormContext } from 'react-hook-form';
 import { EmbeddingSelect } from './embedding-select';
-import { useDatasetEmbeddingMigration } from '@/hooks/use-embedding-migration';
-import { isEmbeddingMigrationActive } from '@/interfaces/database/embedding-migration';
+import { useHasParsedDocument } from './hooks';
 
 interface IProps {
   line?: 1 | 2;
@@ -26,8 +25,7 @@ export function EmbeddingModelItem({
 }: IProps & { resourceTenantId?: string }) {
   const { t } = useTranslate('knowledgeConfiguration');
   const form = useFormContext();
-  const { data: migration } = useDatasetEmbeddingMigration(!!isEdit);
-  const disabled = isEmbeddingMigrationActive(migration);
+  const disabled = useHasParsedDocument(isEdit);
   return (
     <>
       <FormField
@@ -53,6 +51,7 @@ export function EmbeddingModelItem({
               <div className={cn('text-text-primary', { 'w-3/4': line === 1 })}>
                 <FormControl>
                   <EmbeddingSelect
+                    isEdit={!!isEdit}
                     field={field}
                     disabled={disabled}
                     testId="ds-settings-basic-embedding-model-select"

@@ -70,7 +70,7 @@ Copy-Item .env.secret.example .env.secret
 
 `config`는 OCR 내부 통신 토큰만 생성합니다. MCP 인증 정보는 서버에 만들지 않으며 각 클라이언트가 개인 RAGFlow API 키를 Bearer로 전달합니다. `verify-cpu-images.ps1`은 별도 테스트 패키지를 설치하지 않고 빌드된 이미지 안에서 암호 PDF의 실제 본문 보존, 일반 문서의 잔존 암호 제거, 청킹 방식 변경 시 봉인 암호 승계, OCR/청킹 런타임 패치 포함, 한국어 PP-OCRv5 모델 메타데이터와 대형 페이지 축소 계산, MCP .NET 런타임을 검사합니다.
 
-서버 이미지 `lig/ragflow:v1.1.0-lig.4`은 `RAGFlow/Dockerfile`로 `lig-ragflow.ps1 ragflow-build`가 만듭니다(인터넷 연결 PC, `infiniflow/ragflow_deps` 필요). 로컬 이미지가 없으면 `start`가 이 절차를 안내하며 중단합니다. 이전 v0.27.2 UI/GPU 이미지는 지원하지 않습니다. 서버 서비스는 공식 `entrypoint.sh`와 Go `ragflow_server`를 그대로 사용하며, 시작 전에 `ragflow-migrate`(`--migrate`)가 한 번 실행됩니다. `RAGFlow/docker/.env`는 v1.1.0 공식 기본값 사본입니다.
+서버 이미지 `lig/ragflow:v1.1.0-lig.5`은 `RAGFlow/Dockerfile`로 `lig-ragflow.ps1 ragflow-build`가 만듭니다(인터넷 연결 PC, `infiniflow/ragflow_deps` 필요). 로컬 이미지가 없으면 `start`가 이 절차를 안내하며 중단합니다. 이전 v0.27.2 UI/GPU 이미지는 지원하지 않습니다. 서버 서비스는 공식 `entrypoint.sh`와 Go `ragflow_server`를 그대로 사용하며, 시작 전에 `ragflow-migrate`(`--migrate`)가 한 번 실행됩니다. `RAGFlow/docker/.env`는 v1.1.0 공식 기본값 사본입니다.
 
 RAGFlow UI에서 **설정 → 모델 공급자 → NVIDIA**를 열어 다음 임베딩 모델을 등록하고 기본 Embedding 모델로 지정합니다.
 
@@ -132,13 +132,13 @@ upstream Compose의 `deepdoc` 서비스는 선택 프로파일이며 LIG 기본 
 
 한국어 스캔 PDF용 `paddleocr-cpu`는 임베딩 서비스처럼 선택 실행합니다. 기본 `start`에는 포함되지 않으며 필요할 때 `paddleocr-start`, 확인은 `paddleocr-test`, 중지는 `paddleocr-stop`을 사용합니다. 일반 PP-OCRv5는 CPU에서만 실행되어 선택형 PaddleOCR-VL VLM과 VRAM을 다투지 않습니다. 한국어·영어·숫자를 지원하는 모델은 이미지에 선탑재하므로 에어갭에서도 추가 다운로드가 없습니다. 업로드 원본과 페이지별 JSONL 결과는 임시 디스크에 순차 기록하고 작업 만료 후 삭제하므로 대형 PDF 전체를 Python 메모리에 유지하지 않습니다. 데이터셋 언어를 `Korean`, 청킹 방식을 `Naive`, PDF 파서를 `paddleocr-from-env`로 선택하기 전에 서비스를 시작하십시오. 각 작업은 해당 페이지만 새 PDF로 구성해 OCR 서비스에 전송하므로 전체 원본을 작업마다 반복 처리하지 않습니다. 텍스트 선택과 복사가 정상인 PDF는 OCR 없이 `Plain Text`가 더 빠르고 정확합니다.
 
-**파일 열기 암호**를 설정한 PDF, Word(`.docx`/`.doc`), Excel(`.xlsx`/`.xls`), PowerPoint(`.pptx`/`.ppt`) 및 HWPX는 업로드 창에서 파일별 비밀번호를 입력할 수 있습니다. 업로드 단계에서 암호를 검증한 뒤 원본 암호화 문서는 그대로 저장하고, 비밀번호는 `.env.secret`의 `LIG_DOCUMENT_PASSWORD_KEY`로 AES-256-GCM 암호화해 문서 설정에 보관합니다. 작업자는 파싱 직전에 메모리에서 문서를 복호화해 기존 파서로 전달합니다. HWPX는 한컴의 AES-256-CBC/PBKDF2 형식을 복호화하고 XML 본문을 텍스트로 변환하며, 일반 HWP 5와 HWPX도 텍스트 문서로 처리합니다. 잘못된 암호는 업로드 오류로 바로 표시되며, 문서의 청킹 방식 설정에서 새 암호를 저장하고 재실행할 수도 있습니다.
+**파일 열기 암호**를 설정한 PDF, Word(`.docx`/`.doc`), Excel(`.xlsx`/`.xls`), PowerPoint(`.pptx`/`.ppt`) 및 HWPX는 업로드 창에서 파일별 비밀번호를 입력할 수 있습니다. 업로드 단계에서 암호를 검증한 뒤 원본 암호화 문서는 그대로 저장하고, 비밀번호는 `.env.secret`의 `DOCUMENT_PASSWORD_KEY`(이전 `LIG_DOCUMENT_PASSWORD_KEY` 호환)로 AES-256-GCM 암호화해 문서 설정에 보관합니다. 작업자는 파싱 직전에 메모리에서 문서를 복호화해 기존 파서로 전달합니다. HWPX는 한컴의 AES-256-CBC/PBKDF2 형식을 복호화하고 XML 본문을 텍스트로 변환하며, 일반 HWP 5와 HWPX도 텍스트 문서로 처리합니다. 잘못된 암호는 업로드 오류로 바로 표시되며, 문서의 청킹 방식 설정에서 새 암호를 저장하고 재실행할 수도 있습니다.
 
 암호 PDF 처리 기록이 `OCR started`까지 진행됐다면 입력한 파일 열기 암호는 이미 검증된 것입니다. 권한 제한 PDF에 소유자 암호가 필요한 경우에는 OCR 전에 별도 오류로 중단됩니다. 현재 이미지는 Adobe 계열 암호 PDF를 복호화할 때 암호화된 문서 카탈로그를 복제하지 않고 각 페이지를 새 비암호 PDF로 재구성하여, 페이지 수만 남고 OCR 본문이 비는 문제를 방지합니다.
 
 암호화된 바이너리 HWP는 검증된 공개 복호화 구현이 없어 현재 명시적으로 거부하며 HWPX 또는 DOCX로 다시 저장해야 합니다. HWP 배포용 문서, PDF 권한 제한, Office 편집·시트 보호처럼 열람이 아니라 사용 권한을 제한하는 문서는 우회하지 않습니다. Microsoft IRM/MIP/AIP, FASOO 등 계정·인증서·권한 서버 기반 DRM도 대상이 아닙니다. 레거시 `.xls`와 `.ppt`의 오래된 암호 규격은 복호화 라이브러리의 실험적·부분 지원 범위에 따라 거부될 수 있습니다.
 
-`LIG_DOCUMENT_PASSWORD_KEY`는 새 설치에서 비워 두며, 서버가 Kvrocks의 공통 비밀에서 키를 파생합니다(Kvrocks 데이터와 백업을 보존하십시오). 기존 설치가 이 값을 쓰고 있으면 `.env.secret`의 값(또는 실행 중 컨테이너의 값, 기존 `LIG_PDF_PASSWORD_KEY`)을 `config`/`start`가 그대로 승계하며 설정된 키가 항상 우선합니다. 이전 키는 `LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS`로 계속 읽습니다. 키 없이 운영을 시작한 뒤 새 키를 지정하거나, 키를 쓰던 설치에서 값을 지우면 기존에 저장한 문서 비밀번호를 해제할 수 없으므로 `.env.secret`을 운영 백업에 포함하되 Git이나 에어갭 배포 묶음에는 넣지 마십시오. 비밀번호 평문과 내부 암호문은 API 응답 및 진단 출력에 포함되지 않습니다. 운영 중 키는 `rotate-document-password-key.ps1 audit|rotate`로 감사·회전하며, 회전 전 백업과 DB를 같은 복구 시점으로 관리합니다.
+`DOCUMENT_PASSWORD_KEY`(이전 `LIG_DOCUMENT_PASSWORD_KEY` 호환)는 새 설치에서 비워 두며, 서버가 Kvrocks의 공통 비밀에서 키를 파생합니다(Kvrocks 데이터와 백업을 보존하십시오). 기존 설치가 이 값을 쓰고 있으면 `.env.secret`의 값(또는 실행 중 컨테이너의 값, 기존 `LIG_PDF_PASSWORD_KEY`)을 `config`/`start`가 그대로 승계하며 설정된 키가 항상 우선합니다. 이전 키는 `DOCUMENT_PASSWORD_PREVIOUS_KEYS`(및 `LIG_DOCUMENT_PASSWORD_PREVIOUS_KEYS`)로 계속 읽습니다. 키 없이 운영을 시작한 뒤 새 키를 지정하거나, 키를 쓰던 설치에서 값을 지우면 기존에 저장한 문서 비밀번호를 해제할 수 없으므로 `.env.secret`을 운영 백업에 포함하되 Git이나 에어갭 배포 묶음에는 넣지 마십시오. 비밀번호 평문과 내부 암호문은 API 응답 및 진단 출력에 포함되지 않습니다. 운영 중 키는 `rotate-document-password-key.ps1 audit|rotate`로 감사·회전하며, 회전 전 백업과 DB를 같은 복구 시점으로 관리합니다.
 
 DeepDOC는 삭제하지 않습니다. DeepDOC는 OCR뿐 아니라 레이아웃, 표, 좌표와 이미지 영역을 처리하며 영어·중국어 문서 및 복잡한 편집 문서에서 여전히 별도 가치가 있습니다. 한국어 스캔 문서에서는 DeepDOC 문자 사전에 한글이 없어 PaddleOCR를 사용합니다.
 
@@ -279,11 +279,16 @@ Windows에서 `Wsl/0x80070422`가 발생하면 `WSLService`의 시작 유형이 
 
 파서 설정은 공유 DB에 저장되며 새 문서 실행부터 적용됩니다. 이미 큐에 등록된 페이지 작업은 같은 문서 실행의 설정 스냅샷을 공유합니다. 처리 도중 저장한다고 한 문서의 앞·뒤 페이지에 서로 다른 파서 설정을 섞지 않습니다. 기존 청크에 새 파서 설정을 적용하려면 재처리하십시오.
 
-Infinity 구성에서 데이터셋 임베딩 모델을 변경하면 기존 검색을 유지하며 별도의 새 색인을 생성합니다. 기존 작업이 끝나면 저장된 청크를 재임베딩하므로 PDF OCR을 다시 수행하지 않습니다. 수동 청크, 청크 ID, 내용, 이미지 참조와 메타데이터를 유지합니다. 새 색인의 검증이 끝난 뒤 모델과 색인 참조를 같은 DB 트랜잭션으로 전환합니다. 실패하면 기존 모델·색인을 유지하고 설정 화면에 실패 상태가 표시됩니다. 대상 모델을 다시 선택해 저장하면 재시도할 수 있습니다.
+임베딩 모델 전환(그림자 색인) 기능은 제거했으며 공식 RAGFlow v1.1.0과 같이 동작합니다. 청크가 있는 데이터셋에서 모델을 바꾸면 화면이 먼저 새 모델과 기존 벡터의 유사도를 검사하고, 맞지 않으면 바꾸지 않습니다. 맞지 않는 모델로 옮기려면 새 데이터셋을 만들어 문서를 다시 처리하십시오. 저장된 청크를 자동으로 재임베딩하지 않으며, 전환 진행 표시·취소, 전환 중 쓰기 대기, 사용 중인 모델의 삭제 차단도 없습니다.
 
-색인 복사 중에는 원본이 바뀌지 않도록 문서·청크 수정 및 재처리를 잠시 거부하며 검색은 계속 가능합니다. 설정 화면에서 전환을 취소할 수 있습니다. API/MCP에서는 소유자의 개인 키로 `DELETE /api/v1/datasets/<dataset-id>/embedding-transition`을 호출합니다. 팀원은 취소할 수 없습니다. 서비스 재시작 후에는 DB 체크포인트와 Redis 잠금을 확인해 이어서 처리합니다.
+**이 버전으로 올리기 전에** MySQL에서 다음을 확인하십시오. 모델을 전환한 적이 있는 데이터셋은 이 버전이 읽지 않는 별도 색인에 최신 벡터가 있어, 그대로 올리면 검색 결과가 비거나 전환 전 내용으로 돌아갑니다.
 
-전환이 끝날 때까지 기존 임베딩 서버와 모델 프로파일을 유지하십시오. 사용 중인 모델 프로파일의 서버 주소·모델 실체를 덮어쓰는 대신 새 프로파일을 등록해 전환하십시오. 전환 중에는 새 색인만큼 디스크 여유가 추가로 필요합니다. 이전 색인은 진행 중인 기존 모델 요청을 위해 보존되며 데이터셋 삭제 시 함께 정리됩니다. 백업에는 MySQL과 Infinity를 함께 포함해야 합니다. 다른 문서 엔진 및 Go/Hybrid 실행 경로에서는 이 전환 기능을 지원하지 않으며 안전하지 않은 변경을 거부합니다.
+```sql
+SELECT id, name, embd_id, index_generation FROM knowledgebase WHERE index_generation > 0;
+SELECT id, dataset_id, phase FROM lig_embedding_migration WHERE phase IN ('waiting', 'building');
+```
+
+첫 질의에 나온 데이터셋은 올린 뒤 문서를 다시 처리해야 합니다. 둘째 질의에 행이 있으면 올리기 전에 전환을 취소하십시오. 두 질의가 모두 비어 있거나 표·열이 없다고 나오면 영향이 없습니다. 기존 DB에 남는 `lig_embedding_migration`, `lig_dataset_mutation` 표와 `index_generation` 열은 사용하지 않으며 자동으로 지우지 않습니다.
 
 ## 운영 진단과 GPU 캐시
 
