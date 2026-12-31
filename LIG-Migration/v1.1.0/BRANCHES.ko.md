@@ -1,26 +1,74 @@
-# 세 갈래 브랜치 구조 (항목 #432)
+# 세 갈래 브랜치 구조 (항목 #432, #434)
 
-기준일 2026-12-31. 소유자의 최종 결정(2026-12-31)을 반영했다. 파일별 결과는 `branch-classification.tsv`에 있다.
+기준일 2026-12-31. 소유자의 #432 최종 결정과 #434 브랜치 구조 개편을 반영했다. v1.1.0 파일별 분류 결과는 `branch-classification.tsv`에 있다.
 
-## 브랜치
+## 브랜치 계층
 
-| 브랜치 | 내용 | 소스 위치 |
-|---|---|---|
-| `base/v1.1.0` | 공식 v1.1.0(`43ee1ef65`) 그대로. 커밋하지 않는다 | 저장소 루트 |
-| `improve/v1.1.0` | base 위에 업스트림 PR 이식분과 자체 개선 | 저장소 루트 |
-| `lig/v1.1.0` | 기존 `main` 전체 + improve를 부모로 연결 | `RAGFlow/` |
+```text
+upstream (공식 RAGFlow 원본, 수정 금지)
+   └─▶ improve (일반 개선·업스트림 PR 후보, 저장소 루트)
+          └─▶ main (LIG 제품 정본, RAGFlow/ 서브트리 + LIG 전용 구성)
+```
 
-`main`은 공식 저장소와 공통 조상이 없고 소스가 `RAGFlow/` 아래에 있다. 그래서 `main`의 이력을 고치지 않고, 내용이 `main`과 같은 병합 커밋 하나로 improve를 연결했다. 백업 태그는 `backup/main-before-branch-split-20261230`이다. 최종 결정을 반영하기 전의 세 브랜치는 `backup/*-v1.1.0-before-432-decisions-20261231` 태그에 있다(태그는 로컬에만 있다).
+| 브랜치 | 역할 | 기준 커밋 | 소스 위치 | 비고 |
+|---|---|---|---|---|
+| `upstream` | 공식 `infiniflow/ragflow` `main` 미러 | `74473e963` | 저장소 루트 | 임의 커밋·LIG 변경 금지. 공식 업데이트 수신 전용 |
+| `improve` | 업스트림 개선 계층 (범용 수정·업스트림 PR 후보) | `5b3c77b0b` | 저장소 루트 | `main`의 조상 관계 유지. 기존 `improve/v1.1.0`에서 승격 |
+| `main` | LIG 제품 정본 (LIG 전용 변경·배포 구성 포함) | `6b3128ad0`+ | `RAGFlow/` + 루트 `LIG-*` | 보호 브랜치(PR 필수·상태 검사 필요, 직접/강제 push 불가) |
+
+### 버전 스냅샷 및 백업 태그
+
+기존 v1.1.0 기준 브랜치와 태그는 삭제하지 않고 역사·릴리스·패치 재현 기준으로 보존한다.
+
+| 참조 | 종류 | 커밋 | 역할 |
+|---|---|---|---|
+| `base/v1.1.0` | 브랜치 | `43ee1ef65` | 공식 v1.1.0 스냅샷. 커밋하지 않는다 |
+| `lig/v1.1.0` | 브랜치 | `d1d9191ee` | v1.1.0 LIG 이식·분류 완료 스냅샷(`main` PR #33 병합 원본) |
+| `archive/improve-v1.1.0` | 원격 태그 | `5b3c77b0b` | 기존 `improve/v1.1.0` 스냅샷 보존용. 최상위 `improve` 생성 시 Git ref 경로 충돌(D/F conflict)을 해소하기 위해 태그로 백업한 뒤 `improve/v1.1.0` 브랜치만 정리했다 |
+
+`main`은 공식 저장소와 공통 조상이 없고 소스가 `RAGFlow/` 아래에 있다. 그래서 `main`의 이력을 고치지 않고, 내용이 `main`과 같은 병합 커밋 하나로 `improve` 계층을 부모로 연결했다.
+
+로컬 백업 태그(원격 미푸시): `backup/main-before-branch-split-20261230`, `backup/*-v1.1.0-before-432-decisions-20261231`, `backup/*-before-433-20261231`, `backup/*-before-434-20261231`.
 
 확인 필요로 남은 항목은 없다.
 
-## 작업 순서
+## 작업 흐름
 
-- 범용 수정은 `improve/v1.1.0`에 커밋한 뒤 lig로 병합한다: `git merge -X subtree=RAGFlow improve/v1.1.0`
-- LIG 전용 수정은 `lig/v1.1.0`에만 커밋한다. lig에서 improve로는 병합하지 않는다.
-- lig의 `RAGFlow/`가 바뀌면 이 디렉터리의 patches.json과 overlay도 다시 기록한다(README.ko.txt).
-- 업스트림 PR은 `upstream/main`에서 `pr/<주제>` 브랜치를 만들고 improve의 커밋 하나를 `git cherry-pick`한다. improve를 통째로 올리지 않는다.
-- 새 공식 버전이 나오면 `base/<버전>`, `improve/<버전>`을 새로 만든다. 업스트림에 들어간 커밋은 옮기지 않는다.
+### 1. 공식 업데이트 받기 (`upstream` 동기화)
+
+- 로컬 `upstream` 브랜치는 `origin/upstream`을 추적하고, 공식 저장소는 원격 `upstream`(`https://github.com/infiniflow/ragflow.git`)에서 가져온다.
+- 공식 업데이트 동기화(fast-forward 전용, 직접 커밋 금지):
+  ```bash
+  git fetch upstream
+  git checkout refs/heads/upstream
+  git merge --ff-only upstream/main
+  git push origin upstream
+  ```
+- 로컬 브랜치명(`refs/heads/upstream`)과 원격명(`upstream`)이 같으므로 체크아웃이나 참조 시 필요하면 `refs/heads/upstream`, `upstream/main`으로 구분한다.
+
+### 2. 일반 개선 및 `main` 반영 (`improve` → `main`)
+
+- 범용 수정·개선은 `improve` 기반 작업 브랜치에서 작성해 `improve`에 반영한다.
+- `improve` 변경을 제품 정본(`main`)에 반영할 때는 `main` 기반 작업 브랜치에서 서브트리 병합 후 `main` 대상 PR을 연다:
+  ```bash
+  git checkout -b merge/improve-to-main origin/main
+  git merge -X subtree=RAGFlow origin/improve
+  ```
+- `main`에서 `improve`로는 병합하지 않는다. `improve`에는 LIG 고유 이름·설정·AIS·HWP 코드를 넣지 않는다.
+
+### 3. 업스트림 PR 흐름
+
+- 업스트림 PR은 `upstream/main`(또는 `origin/upstream`)에서 `pr/<주제>` 브랜치를 만들고 `improve`의 커밋을 하나씩 `git cherry-pick`한다. `improve`를 통째로 올리지 않는다.
+
+### 4. LIG 전용 변경 (`main`)
+
+- LIG 전용 수정은 `main` 기반 작업 브랜치에서 커밋하고 `main` 대상 PR로 병합한다(`main` 직접/강제 push 불가).
+- `main`의 `RAGFlow/`가 바뀌면 이 디렉터리의 `patches.json`과 `overlay`도 다시 기록한다(`README.ko.txt`).
+
+### 5. 버전 스냅샷 관리
+
+- `base/v1.1.0`, `lig/v1.1.0`, `archive/improve-v1.1.0`은 v1.1.0 릴리스 기준과 `LIG-Migration/v1.1.0/` 패치 재현을 위해 유지한다.
+- 새 공식 버전으로 이식할 때도 `base/<버전>`, `lig/<버전>`, `archive/improve-<버전>` 식으로 기준을 남기고, 업스트림에 이미 들어간 커밋은 `improve`에서 제외한다.
 
 ## 분류 결과
 

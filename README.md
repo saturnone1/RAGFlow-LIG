@@ -54,6 +54,13 @@ flowchart LR
 | `LIG-UI/` | Korean UI overlay and assets |
 | `LIG-Migration/` | Per-version migration notes |
 
+## Branch layout
+
+- `upstream` — mirror of official [infiniflow/ragflow](https://github.com/infiniflow/ragflow) `main` (no direct commits or LIG changes; used to pull official updates).
+- `improve` — upstream improvement layer (general fixes and upstream PR candidates, maintained as an ancestor of `main`).
+- `main` — canonical LIG product branch (`RAGFlow/` subtree + LIG-specific tooling, PR required).
+- For version snapshots (`base/v1.1.0`, `lig/v1.1.0`, tag `archive/improve-v1.1.0`) and workflows, see [`LIG-Migration/v1.1.0/BRANCHES.ko.md`](LIG-Migration/v1.1.0/BRANCHES.ko.md).
+
 ## Quick start
 
 All documentation is in Korean. The local Compose flow:
