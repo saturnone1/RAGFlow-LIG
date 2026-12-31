@@ -331,7 +331,7 @@ function Assert-LigConfiguration {
             throw "$settingName must be a positive integer. Current value: $settingValue"
         }
     }
-    foreach ($settingName in @("MAX_CONTENT_LENGTH", "PADDLEOCR_MAX_UPLOAD_BYTES", "PADDLEOCR_MAX_PDF_PAGES")) {
+    foreach ($settingName in @("MAX_CONTENT_LENGTH", "MAX_MULTIPART_CONTENT_LENGTH", "MAX_DOCUMENT_UPLOAD_SIZE", "PADDLEOCR_MAX_UPLOAD_BYTES", "PADDLEOCR_MAX_PDF_PAGES")) {
         $settingValue = Get-ConfigurationValue $configuration $settingName
         if ([string]::IsNullOrWhiteSpace($settingValue)) { continue }
         [long]$parsed = 0

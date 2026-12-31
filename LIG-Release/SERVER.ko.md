@@ -100,7 +100,7 @@ HTTP 기본 구성을 사용할 때 브라우저와 OCR 클라이언트에 인�
 
 Web NGINX는 API 주소를 시작할 때 한 번만 고정하지 않고 DNS로 다시 조회합니다. 기본값은 k3s의 `kube-dns.kube-system.svc.cluster.local`, API는 `lig-ragflow-api.lig-ragflow.svc.cluster.local`입니다. namespace·cluster domain·DNS Service 이름을 변경했다면 ConfigMap의 `nginx.conf` 안 두 주소도 맞추십시오. CoreDNS Service의 주소 변경 후에는 Web도 재시작합니다.
 
-배포 기본값은 `MAX_DOCUMENT_UPLOAD_SIZE=0`, `MAX_MULTIPART_CONTENT_LENGTH=0`으로 파일당/요청당 업로드 상한을 끕니다. Ingress와 Web NGINX도 본문 상한을 두지 않습니다. 파일은 여전히 서버 RAM·임시 디스크·MinIO 공간을 사용하므로 큰 파일의 자원을 확인하십시오. 운영자가 필요하면 위 환경변수에 양의 바이트 수를 명시할 수 있습니다. 이 설정은 일반 JSON·웹훅·인증 요청의 보호 정책을 해제하지 않습니다.
+배포 기본값은 `MAX_DOCUMENT_UPLOAD_SIZE=0`, `MAX_MULTIPART_CONTENT_LENGTH=0`으로 파일당/요청당 업로드 상한을 끕니다. Ingress와 별도 Web NGINX(`LIG-Release/nginx.conf`)도 본문 상한을 두지 않습니다(`client_max_body_size 0`). 참고로 컨테이너 내장 `RAGFlow/docker/nginx/nginx.conf`(Docker Compose/Helm 기본)는 업스트림 기본값 `client_max_body_size 1024M`을 유지하므로 1 GiB 초과 업로드가 필요하면 NGINX 설정을 `client_max_body_size 0`으로 마운트하거나 오버라이드하십시오. 파일은 여전히 서버 RAM·임시 디스크·MinIO 공간을 사용하므로 큰 파일의 자원을 확인하십시오. 운영자가 필요하면 위 환경변수에 양의 바이트 수를 명시할 수 있습니다. 이 설정은 일반 JSON·웹훅·인증 요청의 보호 정책을 해제하지 않습니다.
 
 전송 경로는 `NGINX Ingress → Web NGINX → Go API`이며, 두 프록시 모두 요청/응답 버퍼링을 끄고 upstream 읽기/쓰기 유휴 타임아웃을 3600초로 맞춥니다. Ingress의 `proxy-body-size: "0"`과 Web의 `client_max_body_size 0`은 요청 본문 설정입니다. 응답은 버퍼 크기를 전체 파일 크기 제한으로 취급하지 않고 스트리밍합니다. 3600초는 전체 작업 완료 제한이나 용량 무제한 보장이 아니며, 실제 저장공간·API별 응답 제한·클라이언트 타임아웃은 별개입니다. 특히 Log Analyzer 자체의 요청 타임아웃은 이 설정으로 바뀌지 않습니다.
 

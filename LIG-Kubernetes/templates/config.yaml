@@ -40,6 +40,8 @@ data:
   {{- end }}
   EMBEDDING_BATCH_SIZE: {{ .Values.config.embeddingBatchSize | quote }}
   MAX_CONTENT_LENGTH: "0"
+  MAX_MULTIPART_CONTENT_LENGTH: "0"
+  MAX_DOCUMENT_UPLOAD_SIZE: "0"
   {{- range $key, $value := .Values.config.extraEnv }}
   {{ $key }}: {{ $value | quote }}
   {{- end }}
