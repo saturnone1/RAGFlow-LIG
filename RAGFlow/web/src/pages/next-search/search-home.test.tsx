@@ -29,7 +29,7 @@ describe('SearchHome branding', () => {
     renderSearchHome(false);
 
     expect(
-      screen.queryByRole('heading', { name: 'RAGFlow' }),
+      screen.queryByRole('heading', { name: 'ALETHEIA' }),
     ).not.toBeInTheDocument();
     expect(screen.getByText('👋 Hi there')).toBeInTheDocument();
     expect(
@@ -51,7 +51,7 @@ describe('SearchHome branding', () => {
     );
 
     expect(
-      screen.getByRole('heading', { name: 'RAGFlow' }),
+      screen.getByRole('heading', { name: 'ALETHEIA' }),
     ).toBeInTheDocument();
   });
 });

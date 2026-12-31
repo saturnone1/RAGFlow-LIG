@@ -15,17 +15,32 @@ export function BrandSignature({
     />
   );
 }
-// The signature is a wide wordmark; the sidebar slot is square, so only its
-// leading "LIG" lettering is shown and the full name is the accessible label.
-export function BrandMark() {
+
+export function BrandMark({
+  className = '',
+}: {
+  className?: string;
+} = {}) {
   return (
     <span
-      className="lig-brand-mark"
+      className={`lig-brand-mark ${className}`}
       role="img"
       aria-label={LIG_BRAND.productName}
     >
-      <img src={LIG_BRAND.signatureBlue} alt="" className="lig-logo-light" />
-      <img src={LIG_BRAND.signatureWhite} alt="" className="lig-logo-dark" />
+      <img src={LIG_BRAND.mark} alt="" className="lig-logo-light" />
+      <img src={LIG_BRAND.markInverse} alt="" className="lig-logo-dark" />
+    </span>
+  );
+}
+
+export function BrandLockup({ className = '' }: { className?: string }) {
+  return (
+    <span className={`lig-brand-lockup ${className}`}>
+      <span className="lig-brand-mark" aria-hidden="true">
+        <img src={LIG_BRAND.mark} alt="" className="lig-logo-light" />
+        <img src={LIG_BRAND.markInverse} alt="" className="lig-logo-dark" />
+      </span>
+      <span className="lig-brand-wordmark">{LIG_BRAND.wordmark}</span>
     </span>
   );
 }

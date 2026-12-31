@@ -68,7 +68,7 @@ function LoginFormContent({
           {title === 'login' ? t('loginTitle') : t('signUpTitle')}
         </h2>
       </div>
-      <div className=" w-full max-w-[540px] bg-bg-component backdrop-blur-sm rounded-2xl shadow-xl pt-14 pl-10 pr-10 pb-2 border border-border-button ">
+      <div className="lig-login-card w-full max-w-[540px] bg-bg-component pt-14 pl-10 pr-10 pb-2">
         <Form {...form}>
           <form
             className="flex flex-col gap-8 text-text-primary "
@@ -175,7 +175,7 @@ function LoginFormContent({
               data-testid="auth-submit"
               type="submit"
               loading={loading}
-              className="bg-[#002F6D] text-white hover:bg-[#002654] w-full my-8"
+              className="lig-primary-button w-full my-8"
             >
               {title === 'login' ? t('login') : t('continue')}
             </ButtonLoading>

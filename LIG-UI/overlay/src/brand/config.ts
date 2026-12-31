@@ -1,7 +1,15 @@
 export const LIG_BRAND = {
-  productName: 'LIG AI Knowledge Hub',
+  productName: 'Aletheia',
+  localizedProductName: {
+    ko: '알레테이아',
+    en: 'Aletheia',
+  },
+  wordmark: 'ALETHEIA',
   primary: '#002F6D',
   secondary: '#D0D3D4',
+  mark: '/brand/aletheia-mark.svg',
+  markInverse: '/brand/aletheia-mark-inverse.svg',
+  icon: '/brand/aletheia-icon.svg',
   signatureBlue: '/brand/lig-signature-blue.png',
   signatureWhite: '/brand/lig-signature-white.png',
   heroVideo: '/brand/company-hero.mp4',

@@ -14,7 +14,7 @@
  *  limitations under the License.
  */
 
-import { cn } from '@/lib/utils';
+import { BrandLockup } from '@/brand/brand-logo';
 
 export function RAGFlowLogo({
   onClick,
@@ -23,13 +23,8 @@ export function RAGFlowLogo({
 }) {
   return (
     <div className="flex items-center gap-4">
-      <h1
-        onClick={onClick}
-        className={cn(
-          'bg-gradient-to-l from-[#40EBE3] to-[#4A51FF] bg-clip-text text-4xl font-bold',
-        )}
-      >
-        RAGFlow
+      <h1 onClick={onClick} className="lig-search-brand">
+        <BrandLockup />
       </h1>
     </div>
   );

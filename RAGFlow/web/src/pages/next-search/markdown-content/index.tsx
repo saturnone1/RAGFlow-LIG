@@ -278,7 +278,7 @@ const MarkdownContent = ({
   return (
     <div
       dir={dir}
-      className="[&>section.think]:pl-[10px] [&>section.think]:text-[#8b8b8b] [&>section.think]:border-l-2 [&>section.think]:border-l-[#d5d3d3] [&>section.think]:mb-[10px] [&>section.think]:text-xs [&>blockquote]:pl-[10px] [&>blockquote]:border-l-4 [&>blockquote]:border-l-[#ccc] text-sm"
+      className="[&>section.think]:pl-[10px] [&>section.think]:text-text-secondary [&>section.think]:border-l-2 [&>section.think]:border-l-border-default [&>section.think]:mb-[10px] [&>section.think]:text-xs [&>blockquote]:pl-[10px] [&>blockquote]:border-l-4 [&>blockquote]:border-l-border-default text-sm"
     >
       <Markdown
         rehypePlugins={[

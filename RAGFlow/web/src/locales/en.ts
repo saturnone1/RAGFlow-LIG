@@ -30,7 +30,7 @@ export default {
       "theseSettingsApplyToTheFloating": "These settings apply to the floating widget embed.",
       "chatSupport": "Chat Support",
       "weTypicallyReplyInstantly": "We typically reply instantly",
-      "poweredByRagflow": "Powered by RAGFlow",
+      "poweredByRagflow": "Powered by Aletheia",
       "widgetAccentColor": "Widget accent color",
       "backgroundColor": "Background color",
       "textColor": "Text color",
