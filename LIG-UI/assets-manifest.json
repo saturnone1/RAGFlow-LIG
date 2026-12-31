@@ -1,24 +1,24 @@
 {
   "downloadedAt": "2026-07-24",
-  "usage": "Authorized internal LIG AI Knowledge Hub white-label UI",
+  "usage": "Authorized internal Aletheia white-label UI",
   "assets": [
     {
       "path": "public/brand/lig-signature-blue.png",
       "source": "https://www.ligdefenseaerospace.com/res/attachment/Signature_PNG.zip",
       "sha256": "5bcc9e2794be17e0e23a54715467f68f5dcd9950828e4325fcbebdf00913aad3",
-      "usage": "Light surfaces, header, mobile login and favicon"
+      "usage": "Small attribution on light login footer only"
     },
     {
       "path": "public/brand/lig-signature-white.png",
       "source": "https://www.ligdefenseaerospace.com/res/attachment/Signature_PNG.zip",
       "sha256": "b1f621ecbe9ccdee83188ba49edce823124372dce6bb450d854da7fa86d465b6",
-      "usage": "Video overlays and dark surfaces"
+      "usage": "Small attribution on dark login footer only"
     },
     {
       "path": "public/brand/company-hero.mp4",
       "source": "https://www.ligdefenseaerospace.com/res/vdo/new_company_dna.mp4",
       "sha256": "e43e23be2531b761b42b48a55712b5198bdb2518de0a397ef4bacbd1a0ae8a8a",
-      "usage": "Muted login and home hero background"
+      "usage": "Muted login hero background"
     },
     {
       "path": "public/brand/company-hero-poster.jpg",
@@ -60,6 +60,86 @@
       "path": "public/brand/fonts/Montserrat-Bold.woff2",
       "source": "https://www.ligdefenseaerospace.com/res/font/woff2/Montserrat-Bold.woff2",
       "sha256": "9f56e8d4acc04372d4c109b3e96ccda8631ae41b2f2cd0c78c9c504f23636725"
+    },
+    {
+      "path": "public/brand/README.md",
+      "source": "Original Aletheia artwork and brand documentation created for RAG-LIG #451",
+      "sha256": "eb254e958d2bdaccced0467bbec531103c446f8b13fcbf9ed825971420e0a56d"
+    },
+    {
+      "path": "public/brand/aletheia-icon-180.png",
+      "source": "Original Aletheia artwork and brand documentation created for RAG-LIG #451",
+      "sha256": "7305684f04768a8e90df6479cd534006a0205c2b48388f433f72797187b6b2fc"
+    },
+    {
+      "path": "public/brand/aletheia-icon-192.png",
+      "source": "Original Aletheia artwork and brand documentation created for RAG-LIG #451",
+      "sha256": "8d8b18995169062b132bc099636573471a6df08a656277b61d591707fa0a93fb"
+    },
+    {
+      "path": "public/brand/aletheia-icon-48.png",
+      "source": "Original Aletheia artwork and brand documentation created for RAG-LIG #451",
+      "sha256": "2797d92a9f9cfc25670efc27f5555ec6be28485454f66d9ce5ab9861e8c2f6aa"
+    },
+    {
+      "path": "public/brand/aletheia-icon-512.png",
+      "source": "Original Aletheia artwork and brand documentation created for RAG-LIG #451",
+      "sha256": "25999b486055496efb533ed83569ceb89287d4e6fccfa97e3dc121d93aaeae69"
+    },
+    {
+      "path": "public/brand/aletheia-icon-96.png",
+      "source": "Original Aletheia artwork and brand documentation created for RAG-LIG #451",
+      "sha256": "23747701173bdbf2de1985a324b91a012036406d959f504db722da14d27b5b9e"
+    },
+    {
+      "path": "public/brand/aletheia-icon.svg",
+      "source": "Original Aletheia artwork and brand documentation created for RAG-LIG #451",
+      "sha256": "4e835064f4665aaad13c83a74f84bad4b5d1fd8b84ea3d7e218a6c9716b7f7dc"
+    },
+    {
+      "path": "public/brand/aletheia-lockup-inverse.svg",
+      "source": "Original Aletheia artwork and brand documentation created for RAG-LIG #451",
+      "sha256": "f5a92eca422899e1e394d20c6ac56b5cb3bdfa49a4e7d89c7f631a0cf97f292f"
+    },
+    {
+      "path": "public/brand/aletheia-lockup.svg",
+      "source": "Original Aletheia artwork and brand documentation created for RAG-LIG #451",
+      "sha256": "0d88de5bf89cf631a76f4db5054940045ee1ecb12fe515ff6a3d4e6be1a49b72"
+    },
+    {
+      "path": "public/brand/aletheia-mark-inverse.svg",
+      "source": "Original Aletheia artwork and brand documentation created for RAG-LIG #451",
+      "sha256": "240f9b6a9737be4a44c5bc5ea3e91e878764d08bcda58451567771bf0bf63f0f"
+    },
+    {
+      "path": "public/brand/aletheia-mark-mono.svg",
+      "source": "Original Aletheia artwork and brand documentation created for RAG-LIG #451",
+      "sha256": "2444845493ccff30ab86233a8831169c9b270cb8a5b96e96f3709eca07d603d9"
+    },
+    {
+      "path": "public/brand/aletheia-mark.svg",
+      "source": "Original Aletheia artwork and brand documentation created for RAG-LIG #451",
+      "sha256": "f7574c18f11fc1646c49e8b04437ba80ab17eb1124a09b287b78af3386033593"
+    },
+    {
+      "path": "public/brand/favicon.ico",
+      "source": "Original Aletheia artwork and brand documentation created for RAG-LIG #451",
+      "sha256": "db36fc3f7ab4121dc4accec230dcfd5fb7c983dcb7a186284a8ad60e2f168858"
+    },
+    {
+      "path": "public/brand/fonts/Montserrat-OFL.txt",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/OFL.txt",
+      "sha256": "8b7141c03fa4f8d44e6345d5d4931709290f0f67875e452e95ac1fd3a027802e"
+    },
+    {
+      "path": "public/brand/fonts/Pretendard-OFL.txt",
+      "source": "https://github.com/orioncactus/pretendard/blob/main/LICENSE",
+      "sha256": "82e9c8a4b203261f10ddba1296422d64914ff3d4b7bd8a12896d03f0f088d70a"
+    },
+    {
+      "path": "public/brand/manifest.webmanifest",
+      "source": "Original Aletheia artwork and brand documentation created for RAG-LIG #451",
+      "sha256": "1ac896bffc2b3facbd3a38cd5d3d4e822e189541ddd849de80eaa620f86dc896"
     }
   ]
 }
