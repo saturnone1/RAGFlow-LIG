@@ -10,9 +10,6 @@ import (
 
 func TestAddMemberJoinsRegisteredAccountWithoutEmail(t *testing.T) {
 	db := setupTenantPermissionTestDB(t)
-	if err := db.AutoMigrate(&entity.User{}); err != nil {
-		t.Fatal(err)
-	}
 	seedTenantMembership(t, db, "owner-membership", "owner-user", "tenant-xyz", "owner")
 	valid := string(entity.StatusValid)
 	if err := db.Create(&entity.User{ID: "new-member", Email: "member@example.com", Nickname: "Member", IsActive: "1", Status: &valid}).Error; err != nil {
