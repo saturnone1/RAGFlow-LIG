@@ -116,7 +116,11 @@ func TestQueueSaveToMemoryTaskClassifiesMemoryLookupErrors(t *testing.T) {
 // fixed non-UTC location so the assertion holds on any host, including UTC
 // CI runners.
 func TestBuildRawMessage_ValidAtServerLocal(t *testing.T) {
-	pinMemoryNow(t, time.Date(2026, 8, 20, 10, 5, 0, 0, time.FixedZone("UTC+8", 8*3600)))
+	zone := time.FixedZone("UTC+8", 8*3600)
+	origLocal := time.Local
+	time.Local = zone
+	t.Cleanup(func() { time.Local = origLocal })
+	pinMemoryNow(t, time.Date(2026, 8, 20, 10, 5, 0, 0, zone))
 
 	raw := buildRawMessage(42, "mem-1", MemoryMessage{
 		UserID:        "u1",
