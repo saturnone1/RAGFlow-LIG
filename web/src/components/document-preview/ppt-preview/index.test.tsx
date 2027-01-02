@@ -21,7 +21,7 @@ const mockRequest = jest.fn();
 const mockPreview = jest.fn();
 const mockInit = jest.fn();
 
-jest.mock('@/utils/request', () => ({
+jest.mock('@/utils/next-request', () => ({
   __esModule: true,
   default: (...args: unknown[]) => mockRequest(...args),
 }));

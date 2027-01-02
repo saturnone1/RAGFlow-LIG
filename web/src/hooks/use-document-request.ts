@@ -38,7 +38,7 @@ import {
 import documentStructureService from '@/services/document-structure-service';
 import type { ISourceFolder } from '@/pages/dataset/dataset/dataset-directory-bar';
 import api from '@/utils/api';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 import { buildDocumentIngestPayload } from '@/services/document-ingest-adapter';
 import {
   adaptDocumentFilter,

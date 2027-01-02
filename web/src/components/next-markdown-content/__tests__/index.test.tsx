@@ -299,7 +299,7 @@ describe('MarkdownContent citations', () => {
   });
 
   it('keeps an artifact image mounted across message re-renders', async () => {
-    const request = jest.requireMock('@/utils/request').default as jest.Mock;
+    const request = jest.requireMock('@/utils/next-request').default as jest.Mock;
     request.mockClear();
     request.mockResolvedValue({
       data: new Blob(['png'], { type: 'image/png' }),

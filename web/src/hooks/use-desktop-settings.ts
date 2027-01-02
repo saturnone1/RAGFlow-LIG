@@ -15,7 +15,7 @@
  */
 
 import api from '@/utils/api';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export interface IDesktopSettings {
@@ -53,9 +53,7 @@ export const useDesktopSettings = (enabled = true) => {
 
   const mutation = useMutation<ISavedDesktopSettings, unknown, string>({
     mutationFn: async (dataDir: string) => {
-      const { data } = await request.put(api.updateDesktopSettings, {
-        data: { data_dir: dataDir },
-      });
+      const { data } = await request.put(api.updateDesktopSettings, { data_dir: dataDir });
       if (data?.code !== 0 || !data?.data) {
         throw new Error(data?.message || 'save failed');
       }

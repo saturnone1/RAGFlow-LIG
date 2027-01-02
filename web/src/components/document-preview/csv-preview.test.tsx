@@ -19,7 +19,7 @@ import { Blob as NodeBlob } from 'node:buffer';
 import CSVFileViewer from './csv-preview';
 
 const mockRequest = jest.fn();
-jest.mock('@/utils/request', () => ({
+jest.mock('@/utils/next-request', () => ({
   __esModule: true,
   default: (...args: unknown[]) => mockRequest(...args),
 }));

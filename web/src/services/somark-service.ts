@@ -15,18 +15,14 @@
  */
 
 import api from '@/utils/api';
-import request from '@/utils/request';
-import type { ResponseError } from 'umi-request';
+import request from '@/utils/next-request';
 
 /**
  * The callers show their own errors. A request that fails on the way counts as
  * a failure of the server (500), without the shared notification.
  */
-const quiet = {
-  noToast: true,
-  errorHandler: ({ response, data }: ResponseError) => ({
-    data: { code: response?.status ?? 500, ...data },
-  }),
+const quietConfig = {
+  skipGlobalErrorNotification: true,
 };
 
 export const startSoMarkSignIn = (payload: {
@@ -34,15 +30,15 @@ export const startSoMarkSignIn = (payload: {
   page_origin: string;
   provider_name?: string;
   instance_name?: string;
-}) => request.post(api.somarkSignInStart(), { data: payload, ...quiet });
+}) => request.post(api.somarkSignInStart(), payload, quietConfig);
 
 export const pollSoMarkSignIn = (payload: { flow_id: string }) =>
-  request.post(api.somarkSignInResult(), { data: payload, ...quiet });
+  request.post(api.somarkSignInResult(), payload, quietConfig);
 
 export const fetchSoMarkAuthStatus = (payload: {
   provider_name: string;
   instance_name: string;
-}) => request.post(api.somarkAuthStatus(), { data: payload });
+}) => request.post(api.somarkAuthStatus(), payload);
 
 export const fetchSoMarkUsage = (providerName: string, instanceName: string) =>
-  request.get(api.somarkUsage(providerName, instanceName), quiet);
+  request.get(api.somarkUsage(providerName, instanceName), quietConfig);

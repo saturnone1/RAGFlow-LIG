@@ -26,7 +26,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { SoMarkSection } from '../components/somark-section';
 import { useSoMarkCard } from '../use-somark-card';
 
-jest.mock('@/utils/request', () => ({}));
+jest.mock('@/utils/next-request', () => ({}));
 jest.mock('@/services/somark-service');
 jest.mock('@/components/ui/message');
 jest.mock('@/hooks/use-llm-request', () => ({

@@ -15,7 +15,7 @@
  */
 
 import message from '@/components/ui/message';
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 import { useSize, useUnmount } from 'ahooks';
 import { init } from 'pptx-preview';
 import { useEffect, useLayoutEffect, useRef } from 'react';
@@ -31,6 +31,7 @@ export function usePptPreview(url: string) {
     if (!url || !container) return;
 
     let cancelled = false;
+    const controller = new AbortController();
     previewerRef.current?.destroy();
     previewerRef.current = null;
     container.innerHTML = '';
@@ -38,13 +39,11 @@ export function usePptPreview(url: string) {
 
     const loadPreview = async () => {
       try {
-        const res = await request(url, {
+        const res = await request({
+          url,
           method: 'GET',
           responseType: 'blob',
-          onError: () => {
-            message.error('Document parsing failed');
-            console.error('Error loading document:', url);
-          },
+          signal: controller.signal,
         });
         if (cancelled || !containerRef.current) return;
 
@@ -71,6 +70,7 @@ export function usePptPreview(url: string) {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [url]);
 

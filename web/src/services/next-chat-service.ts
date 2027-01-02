@@ -14,7 +14,7 @@
  *  limitations under the License.
  */
 
-import request from '@/utils/request';
+import request from '@/utils/next-request';
 import api from '@/utils/api';
 import { registerNextServer } from '@/utils/register-server';
 
@@ -138,10 +138,8 @@ export async function requestChatTurnText(
     kind === 'chatbotPrediction'
       ? api.chatbotPrediction(chatId, sessionId, turnId)
       : `${api.chatTurns(chatId, sessionId)}/${encodeURIComponent(turnId)}/${kind}`;
-  const response = await request.post(url, {
-    data: {},
-    noToast: true,
-    errorHandler: () => undefined,
+  const response = await request.post(url, {}, {
+    skipGlobalErrorNotification: true,
   });
   const data = response?.data;
   if (

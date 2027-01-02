@@ -15,7 +15,7 @@
  */
 
 import api from '@/utils/api';
-import request, { drop, post } from '@/utils/request';
+import request from '@/utils/next-request';
 import { useQuery } from '@tanstack/react-query';
 import { useDebounce } from 'ahooks';
 
@@ -158,7 +158,7 @@ export const attachLocalFolderSource = (
   options?: LocalFolderAttachOptions,
 ) =>
   ensureBusinessOk(
-    post(api.localFolderSource(datasetId), {
+    request.post(api.localFolderSource(datasetId), {
       path,
       recursive: options?.recursive ?? true,
       import_mode: options?.import_mode ?? 'reference',
@@ -199,14 +199,14 @@ export const useLocalFolderSource = (datasetId: string | undefined) => {
 };
 
 export const scanLocalFolderSource = (datasetId: string) =>
-  ensureBusinessOk(post(api.scanLocalFolderSource(datasetId), {}));
+  ensureBusinessOk(request.post(api.scanLocalFolderSource(datasetId), {}));
 
 export const removeLocalFolderSource = (datasetId: string) =>
-  ensureBusinessOk(drop(api.localFolderSource(datasetId)));
+  ensureBusinessOk(request.delete(api.localFolderSource(datasetId)));
 
 export const rebuildLocalFolderSource = (datasetId: string, path?: string) =>
   ensureBusinessOk(
-    post(api.rebuildLocalFolderSource(datasetId), path ? { path } : {}),
+    request.post(api.rebuildLocalFolderSource(datasetId), path ? { path } : {}),
   );
 
 export const updateLocalFolderSource = (
@@ -220,7 +220,7 @@ export const updateLocalFolderSource = (
   },
 ) =>
   ensureBusinessOk(
-    request.put(api.localFolderSource(datasetId), { data: body }),
+    request.put(api.localFolderSource(datasetId), body),
   );
 
 export const previewLocalFolderSource = async (body: {
@@ -235,7 +235,7 @@ export const previewLocalFolderSource = async (body: {
     removed_indexed_count?: number;
     removed_indexed_examples?: string[];
     removal_estimate_unavailable?: boolean;
-  }>(post(api.previewLocalFolderSource, body));
+  }>(request.post(api.previewLocalFolderSource, body));
   if (data.removal_estimate_unavailable) {
     return { ...data.preview, removal_estimate_unavailable: true };
   }
@@ -339,7 +339,7 @@ export const pickLocalFolder = async (): Promise<PickLocalFolderResult> => {
     return path ? { path } : {};
   }
 
-  const { data } = await post(api.pickFolder, {});
+  const { data } = await request.post(api.pickFolder, {});
   const payload = data?.data ?? {};
   if (payload.unavailable) {
     return { unavailable: true };
