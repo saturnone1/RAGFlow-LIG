@@ -1,5 +1,3 @@
-//go:build integration
-
 //
 //  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
 //
@@ -15,6 +13,8 @@
 //  See the License for the specific language governing permissions and
 //  limitations under the License.
 //
+
+//go:build integration
 
 package service
 
@@ -38,7 +38,8 @@ import (
 	"ragflow/internal/server/config"
 	"ragflow/internal/service/datasetartifact"
 	"ragflow/internal/service/nlp"
-	"ragflow/internal/tokenizer"
+	"ragflow/internal/testutil"
+	"ragflow/internal/testutil/tokenizertest"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
@@ -319,16 +320,11 @@ func TestOpenGaussHydrateChunkVectors(t *testing.T) {
 func TestOpenGaussRetrievalAcrossDatasets(t *testing.T) {
 	engine := openGaussTestEngine(t)
 	ctx := t.Context()
-	if !tokenizer.IsInitialized() {
-		if err := tokenizer.Init(&tokenizer.PoolConfig{MinSize: 1, MaxSize: 2}); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(tokenizer.Close)
-	}
+	tokenizertest.Init(t)
 	if err := nlp.InitQueryBuilder(""); err != nil {
 		t.Fatal(err)
 	}
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: testutil.NewDBLogger()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -405,7 +401,7 @@ func (r *deletingMetadataReader) SearchMetadata(ctx context.Context, req *types.
 func TestOpenGaussMetadataBeyondFirstPage(t *testing.T) {
 	store := openGaussTestEngine(t)
 	ctx := t.Context()
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: testutil.NewDBLogger()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,3 +1,19 @@
+/*
+ *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
+ *
+ *  Licensed under the Apache License, Version 2.0 (the "License");
+ *  you may not use this file except in compliance with the License.
+ *  You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing, software
+ *  distributed under the License is distributed on an "AS IS" BASIS,
+ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *  See the License for the specific language governing permissions and
+ *  limitations under the License.
+ */
+
 import controlLocale from 'i18next';
 import { FileUploadProps } from '@/components/file-upload';
 import { NextMessageInput } from '@/components/message-input/next';
@@ -8,6 +24,7 @@ import { useClickDrawer } from '@/components/pdf-drawer/hooks';
 import { VirtualMessageList } from '@/components/virtual-message-list';
 import { AgentSessionSource } from '@/constants/agent';
 import { MessageType } from '@/constants/chat';
+import { useCanSendAgentSession } from '@/ee/pages/agent/use-can-send-agent-session';
 import { useUploadAgentFileWithProgress } from '@/hooks/use-agent-request';
 import { useFetchUserInfo } from '@/hooks/use-user-setting-request';
 import { IAgentLogResponse } from '@/interfaces/database/agent';
@@ -21,6 +38,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useExploreUrlParams } from '../hooks/use-explore-url-params';
 import { useSendSessionMessage } from '../hooks/use-send-session-message';
+import { SessionParameterBar } from './session-parameter-bar';
 
 interface SessionChatProps {
   session?: IAgentLogResponse;
@@ -31,6 +49,7 @@ interface SessionInputState {
   sessionId?: string;
   isNew: boolean;
   isWaiting: boolean;
+  canSend: boolean;
 }
 
 function isSessionInputDisabled({
@@ -38,6 +57,7 @@ function isSessionInputDisabled({
   sessionId,
   isNew,
   isWaiting,
+  canSend,
 }: SessionInputState) {
   const isReadOnlySession =
     session?.id === sessionId &&
@@ -46,16 +66,13 @@ function isSessionInputDisabled({
   const isSessionDetailPending = Boolean(
     sessionId && !isNew && session?.id !== sessionId,
   );
-  return isWaiting || isReadOnlySession || isSessionDetailPending;
+  return isWaiting || !canSend || isReadOnlySession || isSessionDetailPending;
 }
 
 export function SessionChat({ session }: SessionChatProps) {
   const { t } = useTranslation();
   const { data: userInfo } = useFetchUserInfo();
   const { sessionId, isNew } = useExploreUrlParams();
-  const isEmbedSession =
-    session?.id === sessionId &&
-    session?.source === AgentSessionSource.EmbedWeb;
   // The list holds a question typed in this view rather than messages loaded
   // from the session detail.
   const hasLocalQuestionRef = useRef(false);
@@ -80,9 +97,13 @@ export function SessionChat({ session }: SessionChatProps) {
     appendUploadResponseList,
     removeFile,
     parameterDialogVisible,
+    hideParameterDialog,
     handleParametersOk,
+    openParameterDialog,
     beginInputs,
-    shouldShowParameterDialog,
+    beginParams,
+    isBeginParamsMissing,
+    isEmbedSession,
     setDerivedMessages,
     streamSessionId,
     requestedSessionId,
@@ -93,11 +114,13 @@ export function SessionChat({ session }: SessionChatProps) {
     derivedMessages,
     sendFormMessage,
   });
+  const canSend = useCanSendAgentSession(session, isNew === 'true');
   const inputDisabled = isSessionInputDisabled({
     session,
     sessionId,
     isNew: isNew === 'true',
     isWaiting,
+    canSend,
   });
   // An in-flight stream only renders a loading state on the session it
   // belongs to, not on whichever session the user switched to. Before the
@@ -127,10 +150,6 @@ export function SessionChat({ session }: SessionChatProps) {
       },
       [appendUploadResponseList, uploadAgentFile],
     );
-
-  useEffect(() => {
-    shouldShowParameterDialog();
-  }, [shouldShowParameterDialog]);
 
   // Selecting another session replaces the list with that session's detail.
   useEffect(() => {
@@ -215,7 +234,7 @@ export function SessionChat({ session }: SessionChatProps) {
               </div>
             ) : (
               <VirtualMessageList
-                className="w-full pr-5"
+                className="mx-auto w-full max-w-[clamp(780px,60%,1120px)]"
                 items={derivedMessages}
                 virtualizer={virtualizer}
                 renderItem={(message, i) => {
@@ -281,25 +300,37 @@ export function SessionChat({ session }: SessionChatProps) {
               session of this canvas, so the input stays disabled while any
               session is streaming: a second concurrent stream would
               interleave its frames into the same answer list. */}
-          <NextMessageInput
-            value={value}
-            sendLoading={sendLoading}
-            disabled={inputDisabled}
-            sendDisabled={sendLoading || inputDisabled}
-            isUploading={isUploading || isWaiting}
-            onPressEnter={handleSessionPressEnter}
-            onInputChange={handleInputChange}
-            stopOutputMessage={stopOutputMessage}
-            onUpload={handleUploadFile}
-            removeFile={removeFile}
-            conversationId=""
-          />
+          <div className="mx-auto w-full max-w-[clamp(780px,60%,1120px)]">
+            {!isEmbedSession && beginInputs.length > 0 && (
+              <SessionParameterBar
+                beginInputs={beginInputs}
+                params={beginParams}
+                missing={isBeginParamsMissing}
+                onFill={openParameterDialog}
+              />
+            )}
+            <NextMessageInput
+              value={value}
+              sendLoading={sendLoading}
+              disabled={inputDisabled}
+              sendDisabled={sendLoading || inputDisabled}
+              isUploading={isUploading || isWaiting}
+              onPressEnter={handleSessionPressEnter}
+              onInputChange={handleInputChange}
+              stopOutputMessage={stopOutputMessage}
+              onUpload={handleUploadFile}
+              removeFile={removeFile}
+              conversationId=""
+            />
+          </div>
         </section>
       </section>
 
       {!isEmbedSession && parameterDialogVisible && beginInputs.length > 0 && (
         <ParameterDialog
           ok={handleParametersOk}
+          hideModal={hideParameterDialog}
+          closable
           data={beginInputs.reduce(
             (acc, item) => {
               const { key, ...rest } = item;

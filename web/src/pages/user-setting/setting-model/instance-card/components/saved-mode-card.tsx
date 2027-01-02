@@ -33,9 +33,12 @@ import {
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ModelInstanceOwnerBadge } from '@/ee/components/model-instance-owner-badge';
 import { DRAFT_INSTANCE_SENTINEL, SavedModeCardProps } from '../interface';
 import { ModelsSection } from '../models-section';
+import { useSoMarkCard } from '../use-somark-card';
 import { InstanceSaveButton } from './instance-save-button';
+import { SoMarkSection } from './somark-section';
 import { cn } from '@/lib/utils';
 
 /**
@@ -124,11 +127,19 @@ export function SavedModeCard({
 
   const displayName = editedInstanceName || instanceName;
 
+  const soMark = useSoMarkCard({
+    providerName,
+    instanceName,
+    canManage,
+    formFields,
+    handleSave,
+  });
+
   return (
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      className="bg-bg-card px-5 py-3 rounded-xl"
+      className="border border-border-button px-5 py-3 rounded-xl"
     >
       <CollapsibleTrigger asChild>
         <div
@@ -165,18 +176,26 @@ export function SavedModeCard({
                 data-testid="instance-name-rename-input"
               />
             ) : (
-              <div
-                className={cn(
-                  'text-sm font-medium truncate overflow-hidden flex-1 cursor-text hover:text-text-primary',
-                  open ? 'text-text-primary' : 'text-text-secondary',
-                )}
-                onDoubleClick={(e) => {
-                  e.stopPropagation();
-                }}
-                title={tSetting('editInstanceName')}
-                data-testid="instance-name-static"
-              >
-                {draftName || displayName}
+              <div className="flex flex-1 min-w-0 items-center gap-1.5">
+                <div
+                  className={cn(
+                    'text-sm font-medium truncate overflow-hidden min-w-0 cursor-text hover:text-text-primary',
+                    open ? 'text-text-primary' : 'text-text-secondary',
+                  )}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    // startRename();
+                  }}
+                  title={tSetting('editInstanceName')}
+                  data-testid="instance-name-static"
+                >
+                  {draftName || displayName}
+                </div>
+                <ModelInstanceOwnerBadge
+                  isOwner={instance.is_owner}
+                  userId={instance.user_id}
+                  nickname={instance.nickname}
+                />
               </div>
             )}
           </div>
@@ -195,19 +214,26 @@ export function SavedModeCard({
               </ConfirmDeleteDialog>
             )}
             {canManage && (
-              <InstanceSaveButton onSave={handleSave} saving={saving} />
+              <InstanceSaveButton onSave={soMark.onSave} saving={saving} />
             )}
           </div>
         </div>
       </CollapsibleTrigger>
       <CollapsibleContent forceMount className="data-[state=closed]:hidden">
         <div className="pb-4 flex flex-col gap-4">
+          <SoMarkSection
+            card={soMark}
+            providerName={providerName}
+            instanceName={instanceName}
+            formRef={formRef}
+          />
+
           <DynamicForm.Root
             key={`${providerName}-${instanceName}-false`}
             ref={formRef as RefObject<DynamicFormRef>}
             fields={
               canManage
-                ? formFields
+                ? soMark.fields
                 : formFields.map((field) => ({ ...field, disabled: true }))
             }
             onSubmit={() => undefined}
@@ -250,3 +276,14 @@ export function SavedModeCard({
     </Collapsible>
   );
 }
+
+/*
+ * Upstream (oss/main) edit note — enterprise fork.
+ * The saved instance header now renders `ModelInstanceOwnerBadge` next to the
+ * instance name so shared instances show their owner. There is no overlay seam
+ * for the header content; preserve this when merging from upstream.
+ *
+ * Card container also uses a transparent fill + hairline border
+ * (`border border-border-button` instead of `bg-bg-card`) to match the design
+ * spec. Preserve this when merging upstream.
+ */

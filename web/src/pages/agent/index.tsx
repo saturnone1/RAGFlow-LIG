@@ -1,3 +1,19 @@
+/*
+ *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
+ *
+ *  Licensed under the Apache License, Version 2.0 (the "License");
+ *  you may not use this file except in compliance with the License.
+ *  You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing, software
+ *  distributed under the License is distributed on an "AS IS" BASIS,
+ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *  See the License for the specific language governing permissions and
+ *  limitations under the License.
+ */
+
 import { PipelinePreview } from '@/ee/pages/agent/pipeline-preview';
 import EmbedDialog, {
   defaultWidgetSettings,
@@ -21,9 +37,10 @@ import {
   ModelResourceAccessUserIdContext,
   ModelResourceTenantIdContext,
 } from '@/hooks/use-llm-request';
+import { Operator } from './constant';
+import useGraphStore from './store';
 import { useFetchCanvasPresence } from '@/ee/hooks/use-agent-presence';
 import { AgentEditGuard } from '@/ee/pages/agent/agent-edit-guard';
-import { canEditAgent } from '@/ee/pages/agent/can-edit-agent';
 import { hasReadPermission } from '@/ee/utils/permission-util';
 import { ReactFlowProvider } from '@xyflow/react';
 import {
@@ -88,7 +105,7 @@ export default function Agent() {
   useAgentHistoryManager();
 
   const { handleExportJson } = useHandleExportJsonFile();
-  const { saveGraph, loading } = useSaveGraph();
+  const { saveGraph, loading, canEdit } = useSaveGraph();
   // Manual Save is a draft save, same as auto-save: it refreshes the live
   // canvas without minting a user_canvas_version row. Publishing does that.
   const handleSave = useCallback(async () => {
@@ -100,6 +117,19 @@ export default function Agent() {
     },
     [saveGraph],
   );
+  const nodes = useGraphStore((state) => state.nodes);
+  // Draft saving stays allowed with legacy multi-Extractor canvases; only
+  // publishing is blocked (mirrors the server-side publish check).
+  const extractorCount = useMemo(
+    () =>
+      nodes.filter(
+        (node) =>
+          node.data?.label === Operator.Extractor ||
+          node.id.startsWith(`${Operator.Extractor}:`),
+      ).length,
+    [nodes],
+  );
+  const publishDisabled = isPipeline && extractorCount > 1;
   const { data: agentDetail } = useFetchAgent();
   // The checklist displays all issues; Run separately checks blocking rules.
   const { issues } = useCanvasChecklist({
@@ -128,11 +158,15 @@ export default function Agent() {
 
   const handleButtonRunClick = useCallback(async () => {
     if (isWebhookMode) {
+      if (!canEdit) {
+        showWebhookTestSheet();
+        return;
+      }
       if ((await saveGraph())?.code === 0) showWebhookTestSheet();
     } else {
       handleRun();
     }
-  }, [handleRun, isWebhookMode, saveGraph, showWebhookTestSheet]);
+  }, [canEdit, handleRun, isWebhookMode, saveGraph, showWebhookTestSheet]);
 
   const handleEmbedClick = useCallback(() => {
     showEmbedModal();
@@ -167,6 +201,8 @@ export default function Agent() {
 
   const handleSaveWidgetSettings = useCallback(
     async (widgetSettings: WidgetSettings) => {
+      if (!canEdit) return;
+
       const dsl = buildDslData();
 
       return saveAgent({
@@ -181,7 +217,7 @@ export default function Agent() {
         },
       });
     },
-    [agentDetail.title, buildDslData, id, saveAgent],
+    [agentDetail.title, buildDslData, canEdit, id, saveAgent],
   );
 
   return (
@@ -195,7 +231,7 @@ export default function Agent() {
           </section>
           <div className="flex items-center gap-5">
             <OnlineUsers></OnlineUsers>
-            <AgentEditGuard operatorPermission={operatorPermission}>
+            <AgentEditGuard canEdit={canEdit}>
               <ButtonLoading
                 variant={'secondary'}
                 onClick={handleSave}
@@ -214,6 +250,12 @@ export default function Agent() {
                 agentDetail={agentDetail}
                 loading={loading}
                 onPublish={handlePublish}
+                disabled={publishDisabled}
+                disabledReason={
+                  publishDisabled
+                    ? t('flow.version.multipleExtractorsPublishHint')
+                    : undefined
+                }
               />
             </AgentEditGuard>
             {isPipeline ? <PipelinePreview /> : runButton}
@@ -270,7 +312,7 @@ export default function Agent() {
                     className="h-full"
                     drawerVisible={chatDrawerVisible}
                     hideDrawer={hideChatDrawer}
-                    readOnly={!canEditAgent(operatorPermission)}
+                    readOnly={!canEdit}
                   ></AgentCanvas>
                 </DropdownProvider>
               </ReactFlowProvider>
@@ -295,7 +337,7 @@ export default function Agent() {
         <GlobalParamSheet
           data={{}}
           hideModal={hideGlobalParamSheet}
-          readOnly={!canEditAgent(operatorPermission)}
+          readOnly={!canEdit}
         ></GlobalParamSheet>
       )}
       {webhookTestSheetVisible && (

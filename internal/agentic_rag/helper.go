@@ -116,15 +116,21 @@ func resolveDatasetScope(bound, requested []string) ([]string, error) {
 
 type documentScopeContextKey struct{}
 
-// withDocumentScope binds the chat's allowed documents to every agent tool call.
+// WithDocumentScope binds the chat's allowed documents to every agent tool call.
 // A non-nil empty scope allows no documents; nil leaves document search unrestricted.
-func withDocumentScope(ctx context.Context, ids []string) context.Context {
+func WithDocumentScope(ctx context.Context, ids []string) context.Context {
 	return context.WithValue(ctx, documentScopeContextKey{}, ids)
 }
 
+// DocumentScope returns the document IDs bound to ctx. Nil applies no document restriction.
+func DocumentScope(ctx context.Context) []string {
+	ids, _ := ctx.Value(documentScopeContextKey{}).([]string)
+	return ids
+}
+
 func resolveDocumentScope(ctx context.Context, requested []string) ([]string, error) {
-	bound, ok := ctx.Value(documentScopeContextKey{}).([]string)
-	if !ok || bound == nil {
+	bound := DocumentScope(ctx)
+	if bound == nil {
 		return requested, nil
 	}
 	if len(requested) == 0 {
@@ -143,8 +149,8 @@ func resolveDocumentScope(ctx context.Context, requested []string) ([]string, er
 }
 
 func intersectDocumentScope(ctx context.Context, ids []string) []string {
-	bound, ok := ctx.Value(documentScopeContextKey{}).([]string)
-	if !ok || bound == nil {
+	bound := DocumentScope(ctx)
+	if bound == nil {
 		return ids
 	}
 	allowed := make(map[string]struct{}, len(bound))
@@ -171,6 +177,7 @@ var grepChunksSelectFields = []string{
 	"kb_id",
 	"page_num_int",
 	"chunk_order_int",
+	"toc_kwd",
 }
 
 // grepChunksSortFields is the reading-order sort used by grep_chunks and

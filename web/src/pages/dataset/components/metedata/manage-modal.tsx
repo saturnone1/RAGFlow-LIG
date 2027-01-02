@@ -1,3 +1,19 @@
+/*
+ *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
+ *
+ *  Licensed under the Apache License, Version 2.0 (the "License");
+ *  you may not use this file except in compliance with the License.
+ *  You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing, software
+ *  distributed under the License is distributed on an "AS IS" BASIS,
+ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *  See the License for the specific language governing permissions and
+ *  limitations under the License.
+ */
+
 import { DataTable } from '@/components/data-table';
 import { BulkOperateBar } from '@/components/bulk-operate-bar';
 import {
@@ -39,6 +55,7 @@ import {
 import {
   useManageMetaDataModal,
   useOperateData,
+  util,
 } from './hooks/use-manage-modal';
 import {
   IBuiltInMetadataItem,
@@ -100,6 +117,8 @@ export const ManageMetadataModal = (props: IManageModalProps) => {
     addUpdateValue,
     addDeleteValue,
     handleDeleteBatchRow,
+    saveError,
+    clearSaveError,
   } = useManageMetaDataModal(
     originalTableData,
     metadataType,
@@ -121,12 +140,6 @@ export const ManageMetadataModal = (props: IManageModalProps) => {
     hideManageValuesModal();
   };
 
-  const isSettingsMode =
-    metadataType === MetadataType.Setting ||
-    metadataType === MetadataType.SingleFileSetting ||
-    metadataType === MetadataType.UpdateSingle;
-
-  const showTypeColumn = isSettingsMode;
   const builtInRows = useMemo(
     () => [
       {
@@ -155,6 +168,7 @@ export const ManageMetadataModal = (props: IManageModalProps) => {
 
   useEffect(() => {
     if (!visible) return;
+    clearSaveError();
     setBuiltInSelection(
       (builtInMetadata || []).map((item) => {
         if (typeof item === 'string') {
@@ -172,7 +186,7 @@ export const ManageMetadataModal = (props: IManageModalProps) => {
       }),
     );
     setActiveTab('generation');
-  }, [builtInMetadata, builtInTypeByKey, visible]);
+  }, [builtInMetadata, builtInTypeByKey, visible, clearSaveError]);
 
   const builtInSelectionKeys = useMemo(
     () => new Set(builtInSelection.map((item) => item.key)),
@@ -215,7 +229,6 @@ export const ManageMetadataModal = (props: IManageModalProps) => {
     handleDeleteSingleRow,
     handleEditValueRow,
     isShowDescription,
-    showTypeColumn,
     setShouldSave,
     addUpdateValue,
   });
@@ -236,42 +249,9 @@ export const ManageMetadataModal = (props: IManageModalProps) => {
 
   const handleSaveValues = (data: IMetaDataTableData) => {
     if (readOnly) return;
-    setTableData((prev) => {
-      let newData;
-      if (currentValueIndex >= prev.length) {
-        // Add operation
-        newData = [...prev, data];
-      } else {
-        // Edit operation
-        newData = prev.map((item, index) => {
-          if (index === currentValueIndex) {
-            return data;
-          }
-          return item;
-        });
-      }
-
-      // Deduplicate by field and merge values
-      const fieldMap = new Map<string, IMetaDataTableData>();
-      newData.forEach((item) => {
-        if (fieldMap.has(item.field)) {
-          // Merge values if field exists
-          const existingItem = fieldMap.get(item.field)!;
-          const mergedValues = [
-            ...new Set([...existingItem.values, ...item.values]),
-          ];
-          fieldMap.set(item.field, {
-            ...existingItem,
-            ...item,
-            values: mergedValues,
-          });
-        } else {
-          fieldMap.set(item.field, item);
-        }
-      });
-
-      return Array.from(fieldMap.values());
-    });
+    setTableData((prev) =>
+      util.upsertMetadataTableData(prev, currentValueIndex, data),
+    );
     // The values dialog only updates the table the reader is looking at. The
     // modal's own Save is the one write: confirming here and then saving again
     // sent the same edit twice, and the server - which reads the metadata before
@@ -315,6 +295,50 @@ export const ManageMetadataModal = (props: IManageModalProps) => {
     },
   ];
   const showBulkOperateBar = !readOnly && !rowSelectionIsEmpty;
+  const handleModalOk = async () => {
+    if (readOnly) {
+      hideModal();
+      return;
+    }
+    const res = await handleSave({
+      callback: hideModal,
+      builtInMetadata: builtInSelection,
+    });
+    success?.(res);
+  };
+  // The bulk bar shares the footer row with Cancel/Save so it never covers
+  // the metadata table above.
+  const footer = (
+    <div className="flex w-full items-center justify-between gap-4">
+      <div className="flex min-w-0 items-center flex-1 justify-center">
+        {showBulkOperateBar && (
+          <BulkOperateBar
+            list={operateList}
+            count={selectedCount}
+            unit={t('knowledgeDetails.metadata.fields')}
+            className="static mx-0"
+          />
+        )}
+      </div>
+      <div className="flex shrink-0 justify-end gap-2">
+        <button
+          type="button"
+          onClick={hideModal}
+          className="px-2 py-1 border border-border-button rounded-md hover:bg-bg-card hover:text-text-primary"
+        >
+          {t('modal.cancelText')}
+        </button>
+        <button
+          type="button"
+          onClick={handleModalOk}
+          data-testid={okButtonTestId}
+          className="px-2 py-1 bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
+        >
+          {t('common.save')}
+        </button>
+      </div>
+    </div>
+  );
   return (
     <>
       <Modal
@@ -326,17 +350,8 @@ export const ManageMetadataModal = (props: IManageModalProps) => {
         okText={t('common.save')}
         testId={testId}
         okButtonTestId={okButtonTestId}
-        onOk={async () => {
-          if (readOnly) {
-            hideModal();
-            return;
-          }
-          const res = await handleSave({
-            callback: hideModal,
-            builtInMetadata: builtInSelection,
-          });
-          success?.(res);
-        }}
+        footer={footer}
+        onOk={handleModalOk}
       >
         <>
           <div className="relative flex flex-col gap-2">
@@ -509,12 +524,24 @@ export const ManageMetadataModal = (props: IManageModalProps) => {
               />
             )}
 
-            {showBulkOperateBar && (
+            {/* {showBulkOperateBar && (
               <BulkOperateBar
                 list={operateList}
                 count={selectedCount}
                 unit={t('knowledgeDetails.metadata.fields')}
               ></BulkOperateBar>
+            )} */}
+
+            {/* Last line before the footer: a refused save (e.g. a type the
+                dataset declared differently) is explained next to Save. */}
+            {saveError && (
+              <div
+                role="alert"
+                data-testid="metadata-save-error"
+                className="sticky bottom-0 bg-bg-base text-state-error text-sm"
+              >
+                {saveError}
+              </div>
             )}
           </div>
           {metadataType === MetadataType.Manage && (

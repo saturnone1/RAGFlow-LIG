@@ -389,6 +389,45 @@ func TestHierarchyTitleChunkerParamAlias(t *testing.T) {
 	}
 }
 
+func TestTableChunkerParamDefaultsAndValidate(t *testing.T) {
+	p := TableChunkerParam{}.Defaults()
+	if p.RowsPerChunk != 1 {
+		t.Fatalf("default rows_per_chunk = %d, want 1", p.RowsPerChunk)
+	}
+	if err := p.Validate(); err != nil {
+		t.Fatalf("default TableChunkerParam failed Validate: %v", err)
+	}
+
+	raw, err := json.Marshal(TableChunkerParam{RowsPerChunk: 5})
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	var decoded TableChunkerParam
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if decoded.RowsPerChunk != 5 {
+		t.Fatalf("decoded rows_per_chunk = %d, want 5", decoded.RowsPerChunk)
+	}
+	if err := decoded.Validate(); err != nil {
+		t.Fatalf("valid TableChunkerParam failed Validate: %v", err)
+	}
+
+	for _, good := range []int{1, 5, MaxTableChunkerRowsPerChunk} {
+		valid := TableChunkerParam{RowsPerChunk: good}
+		if err := valid.Validate(); err != nil {
+			t.Errorf("RowsPerChunk=%d: unexpected Validate error: %v", good, err)
+		}
+	}
+
+	for _, bad := range []int{0, -1, MaxTableChunkerRowsPerChunk + 1} {
+		invalid := TableChunkerParam{RowsPerChunk: bad}
+		if err := invalid.Validate(); err == nil {
+			t.Errorf("RowsPerChunk=%d: expected Validate error", bad)
+		}
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Tokenizer
 // ---------------------------------------------------------------------------
@@ -552,7 +591,7 @@ func TestContextualTextConcatenatesMediaContext(t *testing.T) {
 // helpers
 // ---------------------------------------------------------------------------
 
-func TestFlattenLegacyParserSetups(t *testing.T) {
+func TestNormalizeParserSetups(t *testing.T) {
 	cases := []struct {
 		name   string
 		params map[string]any
@@ -609,9 +648,9 @@ func TestFlattenLegacyParserSetups(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := FlattenLegacyParserSetups(tc.params)
+			got := NormalizeParserSetups(tc.params)
 			if !reflect.DeepEqual(got, tc.want) {
-				t.Errorf("FlattenLegacyParserSetups() = %#v, want %#v", got, tc.want)
+				t.Errorf("NormalizeParserSetups() = %#v, want %#v", got, tc.want)
 			}
 		})
 	}

@@ -48,11 +48,9 @@ type Environments struct {
 	RAGFLowConfPath    string `mapstructure:"ragflow_conf_path"`    // RAGFLOW_CONF_DIR
 	RAGFlowProjectBase string `mapstructure:"ragflow_project_base"` // RAG_PROJECT_BASE
 	RAGFlowDeployBase  string `mapstructure:"ragflow_deploy_base"`  // RAG_DEPLOY_BASE
-	SPACYModelPath     string `mapstructure:"spacy_model_path"`     // SPACY_MODEL_DIR
 
 	DictionaryPath         string        `mapstructure:"ragflow_dict_path"`
 	TTSCacheTTLSeconds     time.Duration `mapstructure:"ttscache_ttl_seconds"`
-	MAXFileNumberPerUser   int           `mapstructure:"max_file_number_per_user"`
 	MAXContentLength       int           `mapstructure:"max_content_length"`
 	HomePath               string        `mapstructure:"home_path"`
 	UserProfile            string        `mapstructure:"user_profile"`
@@ -77,8 +75,6 @@ type Environments struct {
 	OpenDataLoaderAPIServer           string `mapstructure:"open_dataloader_api_server"`        // OPENDATALOADER_APISERVER
 	OpenDataLoaderAPIKey              string `mapstructure:"open_dataloader_api_key"`           // OPENDATALOADER_API_KEY
 	PaddleOCRBaseURL                  string `mapstructure:"paddle_ocr_base_url"`               // PADDLEOCR_BASE_URL
-	PaddleOCRAPIURL                   string `mapstructure:"paddle_ocr_api_url"`                // PADDLEOCR_API_URL
-	PaddleOCRAccessToken              string `mapstructure:"paddle_ocr_access_token"`           // PADDLEOCR_ACCESS_TOKEN
 	SOMarkBaseURL                     string `mapstructure:"somark_base_url"`                   // SOMARK_BASE_URL
 	SOMarkAPIKey                      string `mapstructure:"somark_api_key"`                    // SOMARK_API_KEY
 	SOMarkImageFormat                 string `mapstructure:"somark_image_format"`               // SOMARK_IMAGE_FORMAT
@@ -92,6 +88,7 @@ type Environments struct {
 	SOMarkEnableTableImage            bool   `mapstructure:"somark_enable_table_image"`         // SOMARK_ENABLE_TABLE_IMAGE
 	SOMarkEnableImageUnderstanding    bool   `mapstructure:"somark_enable_image_understanding"` // SOMARK_ENABLE_IMAGE_UNDERSTANDING
 	SOMarkKeepHeaderFooter            bool   `mapstructure:"somark_keep_header_footer"`         // SOMARK_KEEP_HEADER_FOOTER
+	SOMarkEnablePageRotate            bool   `mapstructure:"somark_enable_page_rotate"`         // SOMARK_ENABLE_PAGE_ROTATE
 	TCADPAPIServerURL                 string `mapstructure:"tcad_api_server"`                   // TCAD_API_SERVER
 	TCADPAPIKey                       string `mapstructure:"tcad_api_key"`                      // TCAD_API_KEY
 	TEIModel                          string `mapstructure:"tei_model"`                         // TEI_MODEL
@@ -117,6 +114,13 @@ type DefaultSuperUser struct {
 	Email    string `mapstructure:"email"`
 	Password string `mapstructure:"password"`
 	Nickname string `mapstructure:"nickname"`
+}
+
+// overlayBool sets target from the switch name when the variable is set.
+func overlayBool(name string, target *bool) {
+	if value := common.GetEnv(name); value != "" {
+		*target = strings.ToLower(value) == "true"
+	}
 }
 
 // GetEnvironments overlays environment variables on top of the file-based
@@ -257,11 +261,6 @@ func (c *Config) GetEnvironments() error {
 		c.environments.RAGFlowDeployBase = ragflowDeployBase
 	}
 
-	spacyModelPATH := common.GetEnv(common.EnvSpacyModelDir)
-	if spacyModelPATH != "" {
-		c.environments.SPACYModelPath = spacyModelPATH
-	}
-
 	dictPath := common.GetEnv(common.EnvRAGFlowDictPath)
 	if dictPath != "" {
 		c.environments.DictionaryPath = dictPath
@@ -277,15 +276,6 @@ func (c *Config) GetEnvironments() error {
 		} else {
 			c.environments.TTSCacheTTLSeconds = time.Duration(n) * time.Second
 		}
-	}
-
-	maxFileNumberPerUserStr := common.GetEnv(common.EnvMaxFileNumPerUser)
-	if maxFileNumberPerUserStr != "" {
-		maxFileNumberPerUser, err := strconv.Atoi(maxFileNumberPerUserStr)
-		if err != nil {
-			return err
-		}
-		c.environments.MAXFileNumberPerUser = maxFileNumberPerUser
 	}
 
 	maxContentLengthStr := common.GetEnv(common.EnvMaxContentLength)
@@ -411,16 +401,6 @@ func (c *Config) GetEnvironments() error {
 		c.environments.PaddleOCRBaseURL = PaddleOCRBaseURLStr
 	}
 
-	PaddleOCRAPIURLStr := common.GetEnv(common.EnvPaddleOCRAPIURL)
-	if PaddleOCRAPIURLStr != "" {
-		c.environments.PaddleOCRAPIURL = PaddleOCRAPIURLStr
-	}
-
-	PaddleOCRAccessTokenStr := common.GetEnv(common.EnvPaddleOCRAccessToken)
-	if PaddleOCRAccessTokenStr != "" {
-		c.environments.PaddleOCRAccessToken = PaddleOCRAccessTokenStr
-	}
-
 	SOMarkBaseURLStr := common.GetEnv(common.EnvSOMarkBaseUrl)
 	if SOMarkBaseURLStr != "" {
 		c.environments.SOMarkBaseURL = SOMarkBaseURLStr
@@ -451,40 +431,14 @@ func (c *Config) GetEnvironments() error {
 		c.environments.SOMarkCSFormat = SOMarkCSFormatStr
 	}
 
-	SOMarkEnableTextCrossPageStr := common.GetEnv(common.EnvSOMarkEnableTextCrossPage)
-	if SOMarkEnableTextCrossPageStr != "" {
-		c.environments.SOMarkEnableTextCrossPage = strings.ToLower(SOMarkEnableTextCrossPageStr) == "true"
-	}
-
-	SOMarkEnableTableCrossPageStr := common.GetEnv(common.EnvSOMarkEnableTableCrossPage)
-	if SOMarkEnableTableCrossPageStr != "" {
-		c.environments.SOMarkEnableTableCrossPage = strings.ToLower(SOMarkEnableTableCrossPageStr) == "true"
-	}
-
-	SOMarkTitleLevelRecognitionStr := common.GetEnv(common.EnvSOMarkEnableTitleLevelRecognition)
-	if SOMarkTitleLevelRecognitionStr != "" {
-		c.environments.SOMarkEnableTitleLevelRecognition = strings.ToLower(SOMarkTitleLevelRecognitionStr) == "true"
-	}
-
-	SOMarkEnableInlineImageStr := common.GetEnv(common.EnvSOMarkEnableInlineImage)
-	if SOMarkEnableInlineImageStr != "" {
-		c.environments.SOMarkEnableInlineImage = strings.ToLower(SOMarkEnableInlineImageStr) == "true"
-	}
-
-	SOMarkEnableTableImageStr := common.GetEnv(common.EnvSOMarkEnableTableImage)
-	if SOMarkEnableTableImageStr != "" {
-		c.environments.SOMarkEnableTableImage = strings.ToLower(SOMarkEnableTableImageStr) == "true"
-	}
-
-	SOMarkEnableImageUnderstandingStr := common.GetEnv(common.EnvSOMarkEnableImageUnderstanding)
-	if SOMarkEnableImageUnderstandingStr != "" {
-		c.environments.SOMarkEnableImageUnderstanding = strings.ToLower(SOMarkEnableImageUnderstandingStr) == "true"
-	}
-
-	SOMarkKeepHeaderFooterStr := common.GetEnv(common.EnvSOMarkKeepHeaderFooter)
-	if SOMarkKeepHeaderFooterStr != "" {
-		c.environments.SOMarkKeepHeaderFooter = strings.ToLower(SOMarkKeepHeaderFooterStr) == "true"
-	}
+	overlayBool(common.EnvSOMarkEnableTextCrossPage, &c.environments.SOMarkEnableTextCrossPage)
+	overlayBool(common.EnvSOMarkEnableTableCrossPage, &c.environments.SOMarkEnableTableCrossPage)
+	overlayBool(common.EnvSOMarkEnableTitleLevelRecognition, &c.environments.SOMarkEnableTitleLevelRecognition)
+	overlayBool(common.EnvSOMarkEnableInlineImage, &c.environments.SOMarkEnableInlineImage)
+	overlayBool(common.EnvSOMarkEnableTableImage, &c.environments.SOMarkEnableTableImage)
+	overlayBool(common.EnvSOMarkEnableImageUnderstanding, &c.environments.SOMarkEnableImageUnderstanding)
+	overlayBool(common.EnvSOMarkKeepHeaderFooter, &c.environments.SOMarkKeepHeaderFooter)
+	overlayBool(common.EnvSOMarkEnablePageRotate, &c.environments.SOMarkEnablePageRotate)
 
 	TCADPAPIServerURLStr := common.GetEnv(common.EnvTCADPAPIServerURL)
 	if TCADPAPIServerURLStr != "" {
@@ -653,15 +607,9 @@ func (c *Config) GetDeployBase() string {
 	return c.environments.RAGFlowDeployBase
 }
 
-func (c *Config) GetSPACYModelPath() string {
-	return c.environments.SPACYModelPath
-}
-
 func (c *Config) GetDictionaryPath() string { return c.environments.DictionaryPath }
 
 func (c *Config) GetTTSCacheTTLSeconds() time.Duration { return c.environments.TTSCacheTTLSeconds }
-
-func (c *Config) GetMaxFileNumPerUser() int { return c.environments.MAXFileNumberPerUser }
 
 func (c *Config) GetMaxContentLength() int { return c.environments.MAXContentLength }
 
@@ -733,14 +681,6 @@ func (c *Config) GetPaddleOCRBaseURL() string {
 	return c.environments.PaddleOCRBaseURL
 }
 
-func (c *Config) GetPaddleOCRAPIURL() string {
-	return c.environments.PaddleOCRAPIURL
-}
-
-func (c *Config) GetPaddleOCRAccessToken() string {
-	return c.environments.PaddleOCRAccessToken
-}
-
 func (c *Config) GetSOMarkBaseURL() string {
 	return c.environments.SOMarkBaseURL
 }
@@ -787,6 +727,10 @@ func (c *Config) GetSOMarkEnableImageUnderstanding() bool {
 
 func (c *Config) GetSOMarkKeepHeaderFooter() bool {
 	return c.environments.SOMarkKeepHeaderFooter
+}
+
+func (c *Config) GetSOMarkEnablePageRotate() bool {
+	return c.environments.SOMarkEnablePageRotate
 }
 
 func (c *Config) GetTCADPAPIServerURL() string {

@@ -1,9 +1,35 @@
+/*
+ *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
+ *
+ *  Licensed under the Apache License, Version 2.0 (the "License");
+ *  you may not use this file except in compliance with the License.
+ *  You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing, software
+ *  distributed under the License is distributed on an "AS IS" BASIS,
+ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *  See the License for the specific language governing permissions and
+ *  limitations under the License.
+ */
+
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes as RouterRoutes } from 'react-router';
 import Chat from './index';
 
 const mockAddTemporaryConversation = jest.fn();
+jest.mock('@/ee/pages/next-chats/chat-session-access', () => ({
+  useChatSessionAccess: () => ({
+    canRead: true,
+    canAccessChatSettings: true,
+    canManageAll: true,
+    canCreateSession: true,
+    canDeleteOwnSession: true,
+    canManageAllSessions: true,
+  }),
+}));
 const mockRemoveTemporaryConversation = jest.fn();
 const mockHandleConversationCardClick = jest.fn();
 const mockSetConversationBoth = jest.fn();
@@ -20,8 +46,21 @@ function MockRootLayout({ children }: { children: React.ReactNode }) {
   return <div>{children}</div>;
 }
 
-function MockSingleChatBox() {
-  return <div data-testid="mock-single-chat-box" />;
+function MockSingleChatBox({
+  onOpenReference,
+}: {
+  onOpenReference?: (documentId: string, chunk: never) => void;
+}) {
+  const handleOpenReference = () => {
+    onOpenReference?.('doc-1', { id: 'chunk-1' } as never);
+  };
+  return (
+    <div data-testid="mock-single-chat-box">
+      <button type="button" onClick={handleOpenReference}>
+        Open reference
+      </button>
+    </div>
+  );
 }
 
 function MockMultipleChatBox() {
@@ -118,6 +157,18 @@ jest.mock('./app-settings/chat-settings', () => ({
 jest.mock('./chat-box/single-chat-box', () => ({
   SingleChatBox: MockSingleChatBox,
 }));
+jest.mock('./reference-panel', () => ({
+  ResizableReferencePanel: ({ onClose }: { onClose?: () => void }) => (
+    <>
+      <div role="separator" aria-label="Resize reference panel" />
+      <div data-testid="chat-reference-panel">
+        <button type="button" onClick={onClose}>
+          Close reference
+        </button>
+      </div>
+    </>
+  ),
+}));
 jest.mock('./chat-box/next-multiple-chat-box', () => ({
   MultipleChatBox: MockMultipleChatBox,
 }));
@@ -156,7 +207,6 @@ describe('Chat layout navigation', () => {
 
     expect(screen.getByText('Chat app')).toBeInTheDocument();
     expect(screen.getByTestId('mock-single-chat-box')).toBeInTheDocument();
-    const embedButton = screen.getByTestId('chat-detail-embed-open');
     const contentFrame = screen.getByTestId('chat-detail-content-frame');
 
     const configurationButton = screen.getByRole('button', {
@@ -170,7 +220,9 @@ describe('Chat layout navigation', () => {
     expect(
       screen.queryByTestId('mock-single-chat-box'),
     ).not.toBeInTheDocument();
-    expect(screen.getByTestId('chat-detail-embed-open')).toBe(embedButton);
+    expect(
+      screen.queryByTestId('chat-detail-embed-open'),
+    ).not.toBeInTheDocument();
     expect(screen.getByTestId('chat-detail-content-frame')).toBe(contentFrame);
 
     fireEvent.click(screen.getByTestId('chat-detail-session-new'));
@@ -236,7 +288,6 @@ describe('Chat layout navigation', () => {
   it('replaces multiple models with settings without replacing the shared layout', () => {
     renderChat();
 
-    const embedButton = screen.getByTestId('chat-detail-embed-open');
     const contentFrame = screen.getByTestId('chat-detail-content-frame');
     fireEvent.click(screen.getByTestId('chat-detail-multimodel-toggle'));
     fireEvent.click(screen.getByTestId('chat-settings'));
@@ -245,7 +296,9 @@ describe('Chat layout navigation', () => {
       screen.queryByTestId('mock-single-chat-box'),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId('chat-detail-settings')).toBeInTheDocument();
-    expect(screen.getByTestId('chat-detail-embed-open')).toBe(embedButton);
+    expect(
+      screen.queryByTestId('chat-detail-embed-open'),
+    ).not.toBeInTheDocument();
     expect(screen.getByTestId('chat-detail-content-frame')).toBe(contentFrame);
     expect(
       screen.queryByTestId('mock-multiple-chat-box'),
@@ -302,5 +355,25 @@ describe('Chat layout navigation', () => {
       screen.queryByTestId('chat-detail-sessions'),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId('mock-single-chat-box')).toBeInTheDocument();
+  });
+
+  it('opens and closes the docked reference panel in a resizable split', () => {
+    renderChat();
+    expect(
+      screen.queryByTestId('chat-reference-panel'),
+    ).not.toBeInTheDocument();
+    const contentFrame = screen.getByTestId('chat-detail-content-frame');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open reference' }));
+    expect(screen.getByTestId('chat-reference-panel')).toBeInTheDocument();
+    expect(screen.getByRole('separator')).toBeInTheDocument();
+    expect(screen.getByTestId('chat-detail-content-frame')).toBe(contentFrame);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close reference' }));
+    expect(
+      screen.queryByTestId('chat-reference-panel'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+    expect(screen.getByTestId('chat-detail-content-frame')).toBe(contentFrame);
   });
 });

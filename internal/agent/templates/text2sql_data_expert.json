@@ -131,8 +131,7 @@
                             "rerank_id": "",
                             "similarity_threshold": 0.2,
                             "rerank_candidates_count": 64,
-                            "top_n": 8,
-                            "use_kg": false
+                            "top_n": 8
                         }
                     },
                     "upstream": [
@@ -161,8 +160,7 @@
                             "rerank_id": "",
                             "similarity_threshold": 0.2,
                             "rerank_candidates_count": 64,
-                            "top_n": 8,
-                            "use_kg": false
+                            "top_n": 8
                         }
                     },
                     "upstream": [
@@ -191,8 +189,7 @@
                             "rerank_id": "",
                             "similarity_threshold": 0.2,
                             "rerank_candidates_count": 64,
-                            "top_n": 8,
-                            "use_kg": false
+                            "top_n": 8
                         }
                     },
                     "upstream": [
@@ -361,8 +358,7 @@
                                 "rerank_id": "",
                                 "similarity_threshold": 0.2,
                                 "rerank_candidates_count": 64,
-                                "top_n": 8,
-                                "use_kg": false
+                                "top_n": 8
                             },
                             "label": "Retrieval",
                             "name": "Schema"
@@ -400,8 +396,7 @@
                                 "rerank_id": "",
                                 "similarity_threshold": 0.2,
                                 "rerank_candidates_count": 64,
-                                "top_n": 8,
-                                "use_kg": false
+                                "top_n": 8
                             },
                             "label": "Retrieval",
                             "name": "Question to SQL"
@@ -439,8 +434,7 @@
                                 "rerank_id": "",
                                 "similarity_threshold": 0.2,
                                 "rerank_candidates_count": 64,
-                                "top_n": 8,
-                                "use_kg": false
+                                "top_n": 8
                             },
                             "label": "Retrieval",
                             "name": "Database Description"

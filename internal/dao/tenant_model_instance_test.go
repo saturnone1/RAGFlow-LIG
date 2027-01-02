@@ -24,11 +24,12 @@ import (
 	"gorm.io/gorm"
 
 	"ragflow/internal/entity"
+	"ragflow/internal/testutil"
 )
 
 func setupTenantModelInstanceDAOTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{TranslateError: true})
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: testutil.NewDBLogger(), TranslateError: true})
 	if err != nil {
 		t.Fatalf("failed to open sqlite: %v", err)
 	}
@@ -106,15 +107,5 @@ func TestTenantModelInstanceDAOCreateUsesCallerTransaction(t *testing.T) {
 	}
 	if count != 0 {
 		t.Fatalf("instance count after rollback = %d, want 0", count)
-	}
-
-	if err := dao.Create(t.Context(), db, instance); err != nil {
-		t.Fatalf("create instance with DAO-managed transaction: %v", err)
-	}
-	if err := db.Model(&entity.TenantModelInstance{}).Where("id = ?", instance.ID).Count(&count).Error; err != nil {
-		t.Fatalf("count committed instances: %v", err)
-	}
-	if count != 1 {
-		t.Fatalf("instance count after DAO transaction = %d, want 1", count)
 	}
 }

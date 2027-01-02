@@ -63,3 +63,64 @@ describe('provider endpoint placeholder', () => {
     ).toBe('apiKeyMessage');
   });
 });
+
+it('creates a XiaomiOCR instance with a required endpoint and no API key', () => {
+  const baseUrl = 'http://localhost:8000/v1';
+  const { config, fields } = renderHook(() =>
+    useProviderFields({
+      llmFactory: LLMFactory.XiaomiOCR,
+      hideWhenInstanceExists: () => true,
+      urlHint: 'http://host.docker.internal:8000/v1',
+    }),
+  ).result.current;
+
+  const endpoint = fields.find((field) => field.name === 'base_url');
+  expect(endpoint).toMatchObject({
+    required: true,
+    placeholder: 'http://host.docker.internal:8000/v1',
+  });
+  expect(endpoint?.shouldRender?.({})).toBe(true);
+  expect(fields.find((field) => field.name === 'api_key')?.required).toBe(
+    false,
+  );
+  expect(
+    config.submitTransform?.({ instance_name: 'local', base_url: baseUrl }),
+  ).toMatchObject({
+    llm_factory: LLMFactory.XiaomiOCR,
+    base_url: baseUrl,
+    api_key: '',
+  });
+});
+
+it('verifies and saves the selected OvisOCR3 deployment as OCR', () => {
+  const { config, fields, hasModelNameField } = renderHook(() =>
+    useProviderFields({
+      llmFactory: LLMFactory.OvisOCR3,
+      hideWhenInstanceExists: () => true,
+    }),
+  ).result.current;
+  const values = {
+    instance_name: 'local',
+    base_url: 'http://localhost:8000/v1',
+    model_info: [{ model_name: 'ovis-local', model_type: ['ocr'] }],
+  };
+  expect(hasModelNameField).toBe(true);
+  expect(fields.find((field) => field.name === 'base_url')?.required).toBe(
+    true,
+  );
+  expect(fields.find((field) => field.name === 'api_key')?.required).toBe(
+    false,
+  );
+  expect(
+    config.verifyTransform?.({ ...values, api_key: 'test-key' }),
+  ).toMatchObject({
+    apiKey: 'test-key',
+    baseUrl: values.base_url,
+    modelInfo: values.model_info,
+  });
+  expect(config.submitTransform?.(values)).toMatchObject({
+    ...values,
+    llm_factory: 'OvisOCR3',
+    api_key: '',
+  });
+});

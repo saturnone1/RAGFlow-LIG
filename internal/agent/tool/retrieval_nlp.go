@@ -37,8 +37,6 @@
 //                                       as 1-keyword weight
 //   resolved knowledge-base model    → nlp.RetrievalRequest.EmbeddingModel
 //   tool.RetrievalRequest.RerankID   → nlp.RetrievalRequest.RerankModel
-//   tool.RetrievalRequest.UseKG      → ErrGraphRAGNotSupported (out of
-//                                       scope for the Go Agent tool)
 //
 // Chunk shape translation: nlp's Chunks are []map[string]any with
 // keys chunk_id, doc_id, docnm_kwd, content_with_weight,
@@ -66,6 +64,7 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"ragflow/internal/agent/runtime"
@@ -83,7 +82,9 @@ import (
 	"gorm.io/gorm"
 )
 
-var retrievalUserPrefixPattern = regexp.MustCompile(`(?i)^user[:：\s]*`)
+// Only strip a role label. "user guide" and "username" are search terms.
+// Unicode separators plus TAB through CR and NEL match unicode.IsSpace.
+var retrievalUserPrefixPattern = regexp.MustCompile(`(?i)^user[\p{Z}\t-\r\x85]*[:：][:：\p{Z}\t-\r\x85]*`)
 
 // NLPRetrievalAdapter wraps *nlp.RetrievalService behind the
 // agent-tool RetrievalService interface. The adapter is safe to
@@ -175,13 +176,9 @@ func NewNLPRetrievalAdapterFromDeps(
 
 // Search implements RetrievalService. The translation rules live
 // at the top of this file.
-func (a *NLPRetrievalAdapter) Search(ctx context.Context, db *gorm.DB, req RetrievalRequest) ([]RetrievalChunk, error) {
+func (a *NLPRetrievalAdapter) Search(ctx context.Context, db *gorm.DB, req RetrievalRequest) (chunks []RetrievalChunk, err error) {
 	if a == nil || a.svc == nil {
 		return nil, ErrRetrievalServiceMissing
-	}
-	if req.UseKG {
-		// Keep direct adapter callers consistent with RetrievalTool.
-		return nil, ErrGraphRAGNotSupported
 	}
 	if req.Query == "" {
 		return nil, nil
@@ -225,6 +222,9 @@ func (a *NLPRetrievalAdapter) Search(ctx context.Context, db *gorm.DB, req Retri
 	if err != nil {
 		return nil, err
 	}
+	defer func() {
+		err = NameDatasetEntries(err, datasets.entries)
+	}()
 	checker := permission.NewDatabaseChecker(db)
 	if err := CheckCanvasDependencies(ctx, db, permission.ResourceKindDataset, datasets.kbIDs); err != nil {
 		_, permissionErr := permissionresponse.Normalize(err)
@@ -292,34 +292,24 @@ func (a *NLPRetrievalAdapter) Search(ctx context.Context, db *gorm.DB, req Retri
 	nlpReq.RerankModel = rerankModel
 	nlpReq.RankFeature = &rankFeature
 
-	// Group failover: when exactly one of the embedding/rerank references is
-	// a gp- group, an invocation failure flips that group's current member
-	// inactive and the retrieval retries on the next member. The pipeline up
-	// to this point is read-only, so the engine query replays safely. With
-	// both behind groups the failing side cannot be attributed to one group,
-	// so failover covers the single-group case — the same contract as
-	// DatasetService.SearchDatasets.
+	// Each gp- group gets its own failover layer: an embedding failure flips
+	// and cascades the embedding group, a rerank failure flips and cascades the
+	// rerank group. The pipeline up to this point is read-only, so the engine
+	// query replays safely.
 	embdRef := ""
 	if kb := datasets.kbs[0]; kb != nil {
 		embdRef = kb.EmbdID
-		if kb.TenantEmbdID != nil && strings.TrimSpace(*kb.TenantEmbdID) != "" {
-			embdRef = *kb.TenantEmbdID
-		}
 	}
-	failoverType, failoverRef := nlp.RetrievalFailoverTarget(embdRef, req.RerankID)
+	targets := nlp.RetrievalFailoverTargets(embdRef, req.RerankID, datasets.kbs[0].TenantID, datasets.kbs[0].TenantID)
 
 	var res *nlp.RetrievalResult
-	if failoverType == 0 {
+	if len(targets) == 0 {
 		res, err = a.svc.Retrieval(ctx, nlpReq)
 		if err != nil {
 			return nil, err
 		}
 	} else {
-		type retrievalModels struct {
-			embedding *modelModule.EmbeddingModel
-			rerank    *modelModule.RerankModel
-		}
-		resolveModels := func(ctx context.Context) (*retrievalModels, error) {
+		resolveModels := func(ctx context.Context) (*nlp.RetrievalModels, error) {
 			embeddingModel, rerr := a.resolveEmbeddingModel(ctx, datasets.kbs[0])
 			if rerr != nil {
 				return nil, rerr
@@ -328,32 +318,20 @@ func (a *NLPRetrievalAdapter) Search(ctx context.Context, db *gorm.DB, req Retri
 			if rerr != nil {
 				return nil, rerr
 			}
-			return &retrievalModels{embedding: embeddingModel, rerank: rerankModel}, nil
+			return &nlp.RetrievalModels{Embedding: embeddingModel, Rerank: rerankModel}, nil
 		}
-		// Only flip when the failing side is the model behind the group:
-		// document engine outages and request errors say nothing about the
-		// member's health, so they must not deactivate a healthy member.
-		failoverCanRetry := nlp.RetrievalFailoverCanRetry(failoverType)
-		retErr := dao.InvokeWithGroupFailover(ctx, db, datasets.kbs[0].TenantID, failoverType, failoverRef,
-			resolveModels, nil,
-			func(ctx context.Context, resolved *retrievalModels) error {
+		retErr := nlp.InvokeRetrievalWithFailover(ctx, db, targets, resolveModels,
+			func(ctx context.Context, resolved *nlp.RetrievalModels) error {
 				attempt := *nlpReq
-				attempt.EmbeddingModel = resolved.embedding
-				attempt.RerankModel = resolved.rerank
+				attempt.EmbeddingModel = resolved.Embedding
+				attempt.RerankModel = resolved.Rerank
 				r, invErr := a.svc.Retrieval(ctx, &attempt)
 				if invErr != nil {
 					return invErr
 				}
 				res = r
 				return nil
-			}, func(m *retrievalModels) string {
-				// Name the model this failover type actually invokes: the
-				// flip retires exactly that member, never a re-picked one.
-				if failoverType == entity.ModelTypeEmbedding {
-					return m.embedding.ModelID
-				}
-				return m.rerank.ModelID
-			}, failoverCanRetry)
+			})
 		if retErr != nil {
 			return nil, retErr
 		}
@@ -424,10 +402,9 @@ func nlpRequestFromRetrieval(
 		VectorOnly:         req.KeywordsSimilarityWeight != nil && *req.KeywordsSimilarityWeight < 0.01,
 	}
 	if excludeCompiled {
-		// Python hybrid_search excludes compiled products from plain retrieval
-		// via must_not={"exists":"compile_kwd"} (search.py:171). Compiled rows
-		// carry the compile_kwd field; the nlp backend merges req.Filter into
-		// the doc-store term filter, so a must_not.exists excludes them.
+		// Exclude compiled products from plain retrieval: compiled rows carry
+		// the compile_kwd field, and the nlp backend merges req.Filter into
+		// the doc-store term filter, so must_not.exists filters them out.
 		nlpReq.Filter = map[string]interface{}{
 			"must_not": map[string]interface{}{"exists": "compile_kwd"},
 		}
@@ -473,6 +450,7 @@ type resolvedDatasets struct {
 	kbs       []*entity.Knowledgebase
 	kbIDs     []string
 	tenantIDs []string
+	entries   map[string]string // selection entry by dataset ID
 }
 
 func (a *NLPRetrievalAdapter) resolveDatasets(
@@ -514,19 +492,22 @@ func (a *NLPRetrievalAdapter) resolveDatasets(
 	}
 	kbs := make([]*entity.Knowledgebase, 0, len(datasetIDs))
 	resolvedKBIDs := make([]string, 0, len(datasetIDs))
+	entries := make(map[string]string, len(datasetIDs))
 	for _, datasetID := range datasetIDs {
+		entry := datasetEntry(ctx, datasetID)
 		kb := kbsByID[datasetID]
 		if kb == nil && strings.TrimSpace(req.TenantID) != "" {
 			kb, err = a.kbDAO.GetByName(ctx, db, datasetID, req.TenantID)
 			if err != nil && err != gorm.ErrRecordNotFound {
-				return nil, fmt.Errorf("retrieval: resolve dataset %q by name: %w", datasetID, err)
+				return nil, fmt.Errorf("retrieval: resolve dataset %q by name: %w", entry, err)
 			}
 		}
 		if kb == nil {
-			return nil, fmt.Errorf("retrieval: dataset %q was not found", datasetID)
+			return nil, fmt.Errorf("retrieval: dataset %q was not found", entry)
 		}
 		kbs = append(kbs, kb)
 		resolvedKBIDs = append(resolvedKBIDs, kb.ID)
+		entries[kb.ID] = entry
 	}
 	for _, kb := range kbs {
 		if kb == nil {
@@ -535,9 +516,9 @@ func (a *NLPRetrievalAdapter) resolveDatasets(
 		appendTenantID(kb.TenantID)
 	}
 	if len(tenantIDs) == 0 {
-		return nil, fmt.Errorf("retrieval: no valid knowledge bases found for dataset_ids %v", datasetIDs)
+		return nil, fmt.Errorf("retrieval: no valid knowledge bases found for dataset_ids %v", slices.Sorted(maps.Values(entries)))
 	}
-	return &resolvedDatasets{kbs: kbs, kbIDs: resolvedKBIDs, tenantIDs: tenantIDs}, nil
+	return &resolvedDatasets{kbs: kbs, kbIDs: resolvedKBIDs, tenantIDs: tenantIDs, entries: entries}, nil
 }
 
 func validateEmbeddingModels(ctx context.Context, db *gorm.DB, kbs []*entity.Knowledgebase) error {
@@ -565,7 +546,7 @@ func validateEmbeddingModels(ctx context.Context, db *gorm.DB, kbs []*entity.Kno
 // provider instances or storage forms (tenant_model id vs legacy composite
 // name) retrieve together.
 func knowledgebaseEmbeddingKey(ctx context.Context, db *gorm.DB, kb *entity.Knowledgebase, names *transaction.EmbeddingBaseNameResolver) string {
-	if strings.TrimSpace(kb.EmbdID) == "" && (kb.TenantEmbdID == nil || strings.TrimSpace(*kb.TenantEmbdID) == "") {
+	if strings.TrimSpace(kb.EmbdID) == "" {
 		return "default:" + strings.TrimSpace(kb.TenantID)
 	}
 	return "embedding:" + names.Resolve(ctx, db, kb)
@@ -631,6 +612,8 @@ func translateChunk(raw map[string]any) RetrievalChunk {
 	return RetrievalChunk{
 		ID:               StringFromMap(raw, "chunk_id"),
 		Content:          contentFromMap(raw),
+		ImageRefs:        entity.DecodeChunkImageRefs(raw),
+		ImageEvidence:    nlp.ImageEvidence(raw),
 		DocumentID:       StringFromMap(raw, "doc_id"),
 		DocumentName:     StringFromMap(raw, "docnm_kwd"),
 		DatasetID:        StringFromMap(raw, "kb_id"),

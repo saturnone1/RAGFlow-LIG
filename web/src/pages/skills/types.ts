@@ -14,6 +14,8 @@
  *  limitations under the License.
  */
 
+import type { SkillSearchConfig } from '@/services/skill-space-service';
+
 // Skill types for Skill Space
 
 // ============================================================================
@@ -151,10 +153,6 @@ export interface FieldConfig {
   description: FieldWeight;
   content: FieldWeight;
 }
-
-// Re-export SkillSearchConfig from service to ensure consistency
-import type { SkillSearchConfig } from '@/services/skill-space-service';
-export type { SkillSearchConfig };
 
 export interface SkillSearchResult {
   skill_id: string;

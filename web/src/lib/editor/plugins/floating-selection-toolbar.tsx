@@ -1,3 +1,19 @@
+/*
+ *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
+ *
+ *  Licensed under the Apache License, Version 2.0 (the "License");
+ *  you may not use this file except in compliance with the License.
+ *  You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing, software
+ *  distributed under the License is distributed on an "AS IS" BASIS,
+ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *  See the License for the specific language governing permissions and
+ *  limitations under the License.
+ */
+
 import controlLocale from 'i18next';
 /**
  * FloatingSelectionToolbar — appears when text is selected,
@@ -264,7 +280,7 @@ export default function FloatingSelectionToolbar() {
             fontWeight: 600,
           }}
           onClick={() => setShowHeadingMenu(!showHeadingMenu)}
-          title={controlLocale.t('controls.heading')}
+          title="Heading"
         >
           {headingLabels[currentBlock] || 'H'} ▾
         </button>
@@ -327,14 +343,14 @@ export default function FloatingSelectionToolbar() {
       <button
         style={currentBlock === 'paragraph' ? activeStyle : btnStyle}
         onClick={setParagraph}
-        title={controlLocale.t('controls.paragraph')}
+        title="Paragraph"
       >
         ¶
       </button>
       <button
         style={currentBlock === 'quote' ? activeStyle : btnStyle}
         onClick={setQuote}
-        title={controlLocale.t('controls.quote')}
+        title="Quote"
       >
         ❝
       </button>
@@ -344,7 +360,7 @@ export default function FloatingSelectionToolbar() {
         <button
           style={currentBlock === 'code' ? activeStyle : btnStyle}
           onClick={() => setShowCodeLang(!showCodeLang)}
-          title={controlLocale.t('controls.codeBlock')}
+          title="Code Block"
         >
           {'{}'}
         </button>
@@ -414,27 +430,27 @@ export default function FloatingSelectionToolbar() {
       />
 
       {/* Inline format controls */}
-      <button style={btnStyle} onClick={() => format('bold')} title={controlLocale.t('controls.bold')}>
+      <button style={btnStyle} onClick={() => format('bold')} title="Bold">
         <strong>B</strong>
       </button>
       <button
         style={{ ...btnStyle, fontStyle: 'italic' }}
         onClick={() => format('italic')}
-        title={controlLocale.t('controls.italic')}
+        title="Italic"
       >
         <em>I</em>
       </button>
       <button
         style={{ ...btnStyle, textDecoration: 'line-through' }}
         onClick={() => format('strikethrough')}
-        title={controlLocale.t('controls.strikethrough')}
+        title="Strikethrough"
       >
         <s>S</s>
       </button>
       <button
         style={{ ...btnStyle, fontFamily: 'monospace' }}
         onClick={() => format('code')}
-        title={controlLocale.t('controls.inlineCode')}
+        title="Inline Code"
       >
         &lt;/&gt;
       </button>
@@ -446,6 +462,11 @@ export default function FloatingSelectionToolbar() {
           margin: '0 3px',
         }}
       /> */}
+
+      {/* Link */}
+      {/* <button style={btnStyle} onClick={toggleLink} title="Link">
+        🔗
+      </button> */}
     </div>
   );
 }
