@@ -43,6 +43,14 @@ type MinioStorage struct {
 
 // NewMinioStorage creates a new MinIO storage instance
 func NewMinioStorage(config config.MinioConfig) (*MinioStorage, error) {
+	// Validate the liveness path here so a malformed value (full URL, missing
+	// leading slash, query string) fails loudly at startup instead of probing
+	// a garbage URL silently at health-check time.
+	healthPath, err := normalizeHealthPath(config.HealthPath)
+	if err != nil {
+		return nil, err
+	}
+	config.HealthPath = healthPath
 	storage := &MinioStorage{
 		bucket:     config.Bucket,
 		prefixPath: config.PrefixPath,
@@ -120,6 +128,22 @@ func (m *MinioStorage) resolveBucketAndPath(bucket, fnm string) (string, string)
 
 func (m *MinioStorage) Type() string { return "minio" }
 
+// normalizeHealthPath returns p usable as a probe path, defaulting to
+// MinIO's liveness route when empty. It rejects full URLs, fragments and
+// query strings, and prepends the leading slash when missing.
+func normalizeHealthPath(p string) (string, error) {
+	p = strings.TrimSpace(p)
+	switch {
+	case p == "":
+		return common.DefaultMinioHealthPath, nil
+	case strings.Contains(p, "://"), strings.ContainsAny(p, "?#"):
+		return "", fmt.Errorf("invalid minio health_path %q: must be a path, not a URL", p)
+	case !strings.HasPrefix(p, "/"):
+		p = "/" + p
+	}
+	return p, nil
+}
+
 // Health checks endpoint liveness with a read-only probe, not bucket permissions.
 func (m *MinioStorage) Health(ctx context.Context) bool {
 	probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -128,8 +152,16 @@ func (m *MinioStorage) Health(ctx context.Context) bool {
 		return false
 	}
 
+	// Normalize again in case MinioStorage was built as a struct literal
+	// rather than through NewMinioStorage.
+	healthPath, err := normalizeHealthPath(m.config.HealthPath)
+	if err != nil {
+		common.Warn("Invalid MinIO health_path", zap.String("path", m.config.HealthPath), zap.Error(err))
+		return false
+	}
 	healthURL := m.client.EndpointURL()
-	healthURL.Path = "/minio/health/live"
+	healthURL.Path = healthPath
+	healthURL.RawQuery = ""
 	req, err := http.NewRequestWithContext(probeCtx, http.MethodHead, healthURL.String(), nil)
 	if err != nil {
 		return false
@@ -226,26 +258,62 @@ func (m *MinioStorage) Remove(ctx context.Context, bucket, fnm string, tenantID 
 	return nil
 }
 
-// ObjExist checks if an object exists in MinIO
-func (m *MinioStorage) ObjExist(ctx context.Context, bucket, fnm string, tenantID ...string) bool {
-	bucket, fnm = m.resolveBucketAndPath(bucket, fnm)
-
-	exists, err := m.client.BucketExists(ctx, bucket)
-	if err != nil || !exists {
-		return false
+// removeMany deletes keys from bucket using MinIO's batched RemoveObjects API.
+// Missing keys and buckets are ignored so the call stays idempotent like Remove.
+func (m *MinioStorage) removeMany(ctx context.Context, bucket string, keys []string) error {
+	if len(keys) == 0 {
+		return nil
 	}
+	resolvedBucket, _ := m.resolveBucketAndPath(bucket, keys[0])
+	objectsCh := make(chan minio.ObjectInfo, min(len(keys), 1000))
 
-	_, err = m.client.StatObject(ctx, bucket, fnm, minio.StatObjectOptions{})
-	if err != nil {
-		errResponse := minio.ToErrorResponse(err)
-		if errResponse.Code == "NoSuchKey" || errResponse.Code == "NoSuchBucket" {
-			return false
+	workCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	go func() {
+		defer close(objectsCh)
+		for _, key := range keys {
+			if key == "" {
+				continue
+			}
+			_, resolvedKey := m.resolveBucketAndPath(bucket, key)
+			select {
+			case <-workCtx.Done():
+				return
+			case objectsCh <- minio.ObjectInfo{Key: resolvedKey}:
+			}
 		}
+	}()
+
+	var firstErr error
+	for rErr := range m.client.RemoveObjects(workCtx, resolvedBucket, objectsCh, minio.RemoveObjectsOptions{}) {
+		if rErr.Err == nil {
+			continue
+		}
+		code := minio.ToErrorResponse(rErr.Err).Code
+		if code == "NoSuchKey" || code == "NoSuchBucket" {
+			continue
+		}
+		if firstErr == nil {
+			common.Warn("Failed to remove object in batch", zap.String("bucket", resolvedBucket), zap.String("key", rErr.ObjectName), zap.Error(rErr.Err))
+			firstErr = rErr.Err
+			cancel()
+		}
+	}
+	if firstErr != nil {
+		return firstErr
+	}
+	return ctx.Err()
+}
+
+// ObjExist checks if an object exists in MinIO.
+func (m *MinioStorage) ObjExist(ctx context.Context, bucket, fnm string, tenantID ...string) bool {
+	exists, err := m.ObjectExists(ctx, bucket, fnm)
+	if err != nil {
 		common.Warn("Failed to stat object", zap.String("bucket", bucket), zap.String("key", fnm), zap.Error(err))
 		return false
 	}
-
-	return true
+	return exists
 }
 
 func (m *MinioStorage) ObjectExists(ctx context.Context, bucket, fnm string) (bool, error) {
@@ -488,6 +556,7 @@ func (m *MinioStorage) Copy(ctx context.Context, srcBucket, srcPath, destBucket,
 // Move moves an object from source to destination
 func (m *MinioStorage) Move(ctx context.Context, srcBucket, srcPath, destBucket, destPath string) bool {
 	return moveWithRollback(ctx, srcBucket, srcPath, destBucket, destPath,
+		func() bool { return m.ObjExist(ctx, srcBucket, srcPath) },
 		func() bool { return m.Copy(ctx, srcBucket, srcPath, destBucket, destPath) },
 		func(rctx context.Context) error { return m.Remove(rctx, srcBucket, srcPath) },
 		func(rctx context.Context) error { return m.Remove(rctx, destBucket, destPath) },

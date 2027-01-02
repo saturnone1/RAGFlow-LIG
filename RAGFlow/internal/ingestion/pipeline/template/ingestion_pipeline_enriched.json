@@ -158,9 +158,7 @@
                         "slides": {
                             "parse_method": "DeepDOC"
                         },
-                        "spreadsheet": {
-                            "parse_method": "DeepDOC"
-                        },
+                        "spreadsheet": {},
                         "text&code": {}
                     }
                 },
@@ -300,8 +298,7 @@
                                     "parse_method": "DeepDOC"
                                 },
                                 {
-                                    "fileFormat": "spreadsheet",
-                                    "parse_method": "DeepDOC"
+                                    "fileFormat": "spreadsheet"
                                 },
                                 {
                                     "fileFormat": "image",

@@ -1,3 +1,19 @@
+//
+//  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
 package table
 
 import (
@@ -209,6 +225,38 @@ func TestGroupBoxesByRC_ColspanMissing(t *testing.T) {
 	_ = rows
 }
 
+func TestGroupBoxesByRC_WrappedCellSpacing(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		lines    []string
+		want     string
+		lineStep float64
+	}{
+		{"wrapped Han and numeric unit", []string{"偏差批次记录批次", "标准流量参数需在9", "小时内完成确认。"}, "偏差批次记录批次标准流量参数需在9小时内完成确认。", 12},
+		{"English words", []string{"process", "control"}, "process control", 12},
+		{"Korean words", []string{"처리", "시간"}, "처리 시간", 12},
+		{"space in the source", []string{"批次 ", "记录"}, "批次 记录", 12},
+		{"small vertical overlap", []string{"批次", "标准"}, "批次标准", 9},
+		{"half-height overlap", []string{"批次", "标准"}, "批次 标准", 5},
+		{"punctuation before wrap", []string{"批次，", "记录"}, "批次，记录", 12},
+		{"punctuation after wrap", []string{"批次", "（记录）"}, "批次（记录）", 12},
+		{"space after punctuation in source", []string{"批次， ", "记录"}, "批次， 记录", 12},
+		{"distinct boxes on one line", []string{"批次", "记录"}, "批次 记录", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var boxes []pdf.TextBox
+			for i, text := range tc.lines {
+				top := tc.lineStep * float64(i)
+				boxes = append(boxes, pdf.TextBox{HasTableAnnotations: true, R: 0, C: 0, X0: 10, X1: 90, Top: top, Bottom: top + 10, Text: text})
+			}
+			rows := GroupBoxesByRC(boxes)
+			if len(rows) != 1 || len(rows[0]) != 1 || rows[0][0].Text != tc.want {
+				t.Fatalf("cell text = %v, want %q", rowTexts(rows), tc.want)
+			}
+		})
+	}
+}
+
 func TestAssignRows_RChanges(t *testing.T) {
 	// 6 boxes with 6 different R values → 6 rows.
 	boxes := []pdf.TextBox{
@@ -290,7 +338,7 @@ func TestCollectBoxesPerRow(t *testing.T) {
 	}
 	sortRFirstly(boxes)
 	rowOf := assignRows(boxes)
-	cmap := collectBoxesPerRow(boxes, rowOf)
+	cmap := collectBoxesPerRow(boxes, rowOf, nil)
 
 	if len(cmap) != 2 {
 		t.Errorf("cmap has %d rows, want 2", len(cmap))
@@ -310,7 +358,7 @@ func TestCollectBoxesPerRow_MergeSameCell(t *testing.T) {
 	}
 	sortRFirstly(boxes)
 	rowOf := assignRows(boxes)
-	cmap := collectBoxesPerRow(boxes, rowOf)
+	cmap := collectBoxesPerRow(boxes, rowOf, nil)
 
 	if cmap[0][0].txt != "Hello World" {
 		t.Errorf("merged text incorrect: %q", cmap[0][0].txt)
@@ -374,7 +422,7 @@ func TestBuildGrid(t *testing.T) {
 	sortRFirstly(boxes)
 	rowOf := assignRows(boxes)
 	compressed := rowOf[len(rowOf)-1]
-	cmap := collectBoxesPerRow(boxes, rowOf)
+	cmap := collectBoxesPerRow(boxes, rowOf, nil)
 	cCompressed, maxCol := compressColIndices(boxes, rowOf, compressed)
 
 	rows := buildGrid(cmap, cCompressed, maxCol, compressed)

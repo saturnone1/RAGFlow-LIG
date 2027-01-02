@@ -43,6 +43,8 @@ const (
 	TokenInactive
 	TokenAdmin
 	TokenServer
+	TokenClient
+	TokenClients
 	TokenAPI
 	TokenAPIS
 	TokenAdd
@@ -123,6 +125,13 @@ const (
 	TokenASR
 	TokenTTS
 	TokenOCR
+	TokenOCRDetect
+	TokenOCRRecognition
+	TokenDLA
+	TokenInfer
+	TokenWorker
+	TokenWorkers
+	TokenDevices
 	TokenDocParse
 	TokenEmbed
 	TokenText
@@ -168,6 +177,7 @@ const (
 	TokenFile
 	TokenMetadata
 	TokenTable
+	TokenVLM
 	TokenGet
 	TokenUpdate
 	TokenRemove
@@ -184,6 +194,8 @@ const (
 	TokenIngestors
 	TokenSyncer
 	TokenSyncers
+	TokenDeepDoc
+	TokenDeepDocs
 	TokenStart
 	TokenStop
 	TokenIngestion
@@ -206,6 +218,9 @@ const (
 	TokenDays
 	TokenWindow
 	TokenActivity
+	TokenLoad
+	TokenUnload
+	TokenGPU
 	TokenHardware
 	TokenData
 	TokenPurge
@@ -220,6 +235,7 @@ const (
 	TokenWarn
 	TokenError
 	TokenFatal
+	TokenResync
 	TokenPanic
 	TokenBy
 	TokenDate

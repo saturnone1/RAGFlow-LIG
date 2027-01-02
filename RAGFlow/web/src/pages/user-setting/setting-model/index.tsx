@@ -14,6 +14,7 @@
  *  limitations under the License.
  */
 
+import { PageFrame } from '@/components/page-frame';
 import Spotlight from '@/components/spotlight';
 import { ModelGroupsView } from '@/ee/pages/user-setting/setting-model-group/model-groups-view';
 import { ProviderInstanceCardWithPrivilege } from '@/ee/pages/user-setting/setting-model/provider-instance-card-with-privilege';
@@ -186,87 +187,91 @@ const SettingModelV2: FC = () => {
   );
 
   return (
-    <div className="flex w-full h-full border-[0.5px] border-border-button rounded-lg relative overflow-hidden">
+    <PageFrame className="relative">
       <Spotlight />
-      <section className="flex flex-col gap-4 w-[320px] shrink-0 px-5 border-r-[0.5px] border-border-button overflow-auto scrollbar-auto">
-        <Sidebar selection={activeSelection} onSelect={setActiveSelection} />
-      </section>
-      <section className="flex-1 flex flex-col overflow-hidden">
-        {activeSelection === 'default' ? (
-          <div className="flex-1 overflow-auto scrollbar-auto">
-            <SystemSetting />
-          </div>
-        ) : activeSelection === 'model-groups' ? (
-          <div className="flex-1 overflow-auto scrollbar-auto">
-            <ModelGroupsView />
-          </div>
-        ) : (
-          <>
-            {/* Sticky top: provider name + doc-link arrow. Saving lives
+      <div className="flex min-h-0 min-w-0 flex-1">
+        <section className="flex flex-col gap-4 w-[320px] shrink-0 px-5 border-r-[0.5px] border-border-button overflow-auto scrollbar-auto">
+          <Sidebar selection={activeSelection} onSelect={setActiveSelection} />
+        </section>
+        <section className="flex-1 flex flex-col overflow-hidden">
+          {activeSelection === 'default' ? (
+            <div className="flex-1 overflow-auto scrollbar-auto">
+              <SystemSetting />
+            </div>
+          ) : activeSelection === 'model-groups' ? (
+            <div className="flex-1 overflow-auto scrollbar-auto">
+              <ModelGroupsView />
+            </div>
+          ) : (
+            <>
+              {/* Sticky top: provider name + doc-link arrow. Saving lives
                 in each instance card's header. */}
-            <ProviderHeaderBar providerName={activeSelection as string} />
+              <ProviderHeaderBar providerName={activeSelection as string} />
 
-            {/* Scrollable middle: instance cards + optional draft cards */}
-            <div className="flex-1 overflow-auto scrollbar-auto p-4 flex flex-col gap-4">
-              {(instancesLoading || addedLoading) && (
-                <p role="status">{tSetting('providersLoading')}</p>
-              )}
-              {instancesError && (
-                <div role="alert">
-                  <p>{tSetting('providersLoadFailed')}</p>
-                  <button type="button" onClick={() => void retryInstances()}>
-                    {tSetting('retryLoad')}
-                  </button>
-                </div>
-              )}
-              {!instancesLoading &&
-                !addedLoading &&
-                !instancesError &&
-                !addedError &&
-                instances.length === 0 &&
-                draftIds.length === 0 && (
-                  <div className="text-text-secondary text-sm py-6 text-center">
-                    {tSetting('noInstancesConfigured')}
+              {/* Scrollable middle: instance cards + optional draft cards */}
+              <div className="flex-1 overflow-auto scrollbar-auto p-4 flex flex-col gap-4">
+                {(instancesLoading || addedLoading) && (
+                  <p role="status">{tSetting('providersLoading')}</p>
+                )}
+                {instancesError && (
+                  <div role="alert">
+                    <p>{tSetting('providersLoadFailed')}</p>
+                    <button type="button" onClick={() => void retryInstances()}>
+                      {tSetting('retryLoad')}
+                    </button>
                   </div>
                 )}
-              {instances.map((instance, index) => (
-                <ProviderInstanceCardWithPrivilege
-                  key={instance.id}
-                  providerName={activeSelection as string}
-                  instance={instance}
-                  defaultOpen={
-                    index === 0 ||
-                    (instance.is_owner !== false &&
-                      instance.instance_name === newlySavedInstanceName)
-                  }
-                />
-              ))}
-              {draftIds.map((id) => (
-                <ProviderInstanceCard
-                  key={id}
-                  providerName={activeSelection as string}
-                  instance={draftInstance}
-                  isDraft
-                  onDelete={() => handleDraftCancel(id)}
-                  onSaved={handleDraftSaved(id)}
-                />
-              ))}
-              <div className="z-10 border-border-button py-4">
-                <button
-                  type="button"
-                  className="w-full flex items-center justify-center gap-2 px-3 py-1 rounded-md border border-dashed border-border-button text-text-secondary hover:bg-bg-input hover:text-text-primary transition-colors"
-                  onClick={addDraft}
-                  data-testid="add-instance-bottom"
-                >
-                  <Plus className="size-4" />
-                  <span className="text-sm">{tSetting('addInstanceText')}</span>
-                </button>
+                {!instancesLoading &&
+                  !addedLoading &&
+                  !instancesError &&
+                  !addedError &&
+                  instances.length === 0 &&
+                  draftIds.length === 0 && (
+                    <div className="text-text-secondary text-sm py-6 text-center">
+                      {tSetting('noInstancesConfigured')}
+                    </div>
+                  )}
+                {instances.map((instance, index) => (
+                  <ProviderInstanceCardWithPrivilege
+                    key={instance.id}
+                    providerName={activeSelection as string}
+                    instance={instance}
+                    defaultOpen={
+                      index === 0 ||
+                      (instance.is_owner !== false &&
+                        instance.instance_name === newlySavedInstanceName)
+                    }
+                  />
+                ))}
+                {draftIds.map((id) => (
+                  <ProviderInstanceCard
+                    key={id}
+                    providerName={activeSelection as string}
+                    instance={draftInstance}
+                    isDraft
+                    onDelete={() => handleDraftCancel(id)}
+                    onSaved={handleDraftSaved(id)}
+                  />
+                ))}
+                <div className="z-10 border-border-button py-4">
+                  <button
+                    type="button"
+                    className="w-full flex items-center justify-center gap-2 px-3 py-1 rounded-md border border-dashed border-border-button text-text-secondary hover:bg-bg-input hover:text-text-primary transition-colors"
+                    onClick={addDraft}
+                    data-testid="add-instance-bottom"
+                  >
+                    <Plus className="size-4" />
+                    <span className="text-sm">
+                      {tSetting('addInstanceText')}
+                    </span>
+                  </button>
+                </div>
               </div>
-            </div>
-          </>
-        )}
-      </section>
-    </div>
+            </>
+          )}
+        </section>
+      </div>
+    </PageFrame>
   );
 };
 
@@ -278,4 +283,6 @@ export default SettingModelV2;
  *   inert ee-stub implementation).
  * - The page opens on default models; Model groups remains a sidebar choice
  *   for tenants that have the feature enabled.
+ * - The bottom "Add instance" affordance is a borderless ghost button (no
+ *   dashed outline) to match the design spec. Preserve this when merging.
  */

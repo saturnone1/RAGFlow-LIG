@@ -22,14 +22,18 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -57,6 +61,32 @@ const (
 // limit in bytes, defaulting to 1 MiB.
 func GetMaxJSONRequestBodyBytes() int64 {
 	return getMaxConfiguredBytes(EnvMaxJSONContentLength, "", DefaultMaxJSONRequestBodyBytes, false)
+}
+
+// RequestBodyLimitMiddleware bounds request bodies before handlers read them.
+// A nil routeLimit or a zero result selects the configured JSON limit.
+func RequestBodyLimitMiddleware(routeLimit func(*gin.Context) int64) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if c.Request.Body == nil || c.Request.Body == http.NoBody {
+			c.Next()
+			return
+		}
+
+		var limit int64
+		if routeLimit != nil {
+			limit = routeLimit(c)
+		}
+		if limit <= 0 {
+			limit = GetMaxJSONRequestBodyBytes()
+		}
+		if c.Request.ContentLength > limit {
+			Respond(c, http.StatusRequestEntityTooLarge, CodeBadRequest, nil, "request body too large")
+			c.Abort()
+			return
+		}
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
+		c.Next()
+	}
 }
 
 // GetMaxMultipartRequestBodyBytes returns the configured multipart upload
@@ -101,10 +131,10 @@ var (
 	schemeSafeLongCallHTTPClient = sync.OnceValue(newSchemeSafeLongCallHTTPClient)
 )
 
-// llmHTTPResponseHeaderTimeout lets a deployment shorten the wait for response
+// ProviderResponseHeaderTimeout lets a deployment shorten the wait for response
 // headers, which is what a hung provider endpoint spends on every retry. Each
 // client keeps its own default while the override is unset.
-func llmHTTPResponseHeaderTimeout(def time.Duration) time.Duration {
+func ProviderResponseHeaderTimeout(def time.Duration) time.Duration {
 	return getEnvDuration(EnvLLMHTTPResponseHeaderTimeout, def)
 }
 
@@ -113,6 +143,18 @@ func GetSSRFHTTPClient() *http.Client {
 }
 
 func newSSRFHTTPClient() *http.Client {
+	t := newSSRFTransport()
+
+	var rt http.RoundTripper = t
+	rt = &strictSSRFTransport{base: rt}
+	rt = NewProviderLoggingTransport(rt)
+	return &http.Client{Transport: rt}
+}
+
+// newSSRFTransport builds the transport the SSRF client uses: the standard
+// dialer with the address check in its Control hook, and no proxy, because a
+// proxy resolves the target itself.
+func newSSRFTransport() *http.Transport {
 	var t *http.Transport
 	if dt, ok := http.DefaultTransport.(*http.Transport); ok {
 		t = dt.Clone()
@@ -123,13 +165,64 @@ func newSSRFHTTPClient() *http.Client {
 	t.MaxIdleConnsPerHost = 10
 	t.IdleConnTimeout = 90 * time.Second
 	t.DisableCompression = false
-	t.ResponseHeaderTimeout = llmHTTPResponseHeaderTimeout(ssrfResponseHeaderTimeoutDefault)
+	t.ResponseHeaderTimeout = ProviderResponseHeaderTimeout(ssrfResponseHeaderTimeoutDefault)
 	t.TLSHandshakeTimeout = 30 * time.Second
 
-	var rt http.RoundTripper = t
-	rt = &strictSSRFTransport{base: rt}
-	rt = NewProviderLoggingTransport(rt)
-	return &http.Client{Transport: rt}
+	// Validate the address the socket is about to reach. net.Dialer.Control runs
+	// after the hostname is resolved and before the connect, so the IP checked
+	// there is the IP dialed: a hostname that resolves differently between the
+	// request-level check and the connect cannot reach an address the guard
+	// refuses. The standard dialer keeps its own family scheduling, dial budget
+	// and socket ownership, so nothing here reimplements it.
+	t.DialContext = (&net.Dialer{
+		Timeout:   30 * time.Second,
+		KeepAlive: 30 * time.Second,
+		Control:   ssrfDialControl,
+	}).DialContext
+	// A proxied request is dialed to the proxy, which resolves the target
+	// itself, so the hook would never see the address the request ends up at.
+	// Clearing the proxy changes the egress of every caller of this client, so
+	// say once which variable was ignored rather than switching silently.
+	if proxyVar := ssrfProxyVariable(); proxyVar != "" {
+		noteSSRFProxyBypass(proxyVar)
+	}
+	t.Proxy = nil
+
+	return t
+}
+
+var noteSSRFProxyBypassOnce sync.Once
+
+// ssrfProxyVariable names the environment variable that would have supplied a
+// proxy for this client, so the warning can say what was ignored.
+func ssrfProxyVariable() string {
+	for _, name := range []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"} {
+		if strings.TrimSpace(os.Getenv(name)) != "" {
+			return name
+		}
+	}
+	return ""
+}
+
+// noteSSRFProxyBypass logs once that a configured proxy does not apply to the
+// SSRF client, which is the price of validating the address that is dialed.
+func noteSSRFProxyBypass(name string) {
+	noteSSRFProxyBypassOnce.Do(func() {
+		logSSRFProxyBypass(name)
+	})
+}
+
+// logSSRFProxyBypass writes the warning through the logger InitLogger sets up.
+// zap.L() is not wired in this service, so a message sent there would never be
+// seen; the global is kept only as a fallback for a caller that runs before
+// InitLogger.
+func logSSRFProxyBypass(name string) {
+	const msg = "SSRF HTTP client dials directly: the configured proxy is not used, so the address checked is the address dialed"
+	if Logger != nil {
+		Logger.Warn(msg, zap.String("variable", name))
+		return
+	}
+	zap.L().Warn(msg, zap.String("variable", name))
 }
 
 func GetSchemeSafeHTTPClient() *http.Client {
@@ -137,7 +230,7 @@ func GetSchemeSafeHTTPClient() *http.Client {
 }
 
 func newSchemeSafeHTTPClient() *http.Client {
-	return buildSchemeSafeHTTPClient(llmHTTPResponseHeaderTimeout(schemeSafeResponseHeaderTimeoutDefault))
+	return buildSchemeSafeHTTPClient(ProviderResponseHeaderTimeout(schemeSafeResponseHeaderTimeoutDefault))
 }
 
 // GetSchemeSafeLongCallHTTPClient returns the scheme-safe client for endpoints
@@ -186,15 +279,24 @@ func NewProviderLoggingTransport(base http.RoundTripper) http.RoundTripper {
 	if base == nil {
 		base = http.DefaultTransport
 	}
-	// Always installed: LLM_DEBUG decides whether payloads are logged, not whether
-	// timings are collected — first-token only exists while the call is in flight.
-	return &providerLoggingTransport{base: base, now: time.Now, debug: IsLLMDebugEnabled()}
+	if !IsLLMDebugEnabled() {
+		return base
+	}
+	return &providerLoggingTransport{base: base, now: time.Now, debug: true}
 }
 
 type providerLoggingTransport struct {
 	base  http.RoundTripper
 	now   func() time.Time
 	debug bool
+}
+
+type skipProviderLoggingKey struct{}
+
+// WithoutProviderLogging keeps sensitive requests and responses out of
+// LLM_DEBUG without changing the shared client's transport or URL checks.
+func WithoutProviderLogging(ctx context.Context) context.Context {
+	return context.WithValue(ctx, skipProviderLoggingKey{}, true)
 }
 
 type providerMetadataOnlyKey struct{}
@@ -206,28 +308,30 @@ func WithProviderMetadataOnly(ctx context.Context) context.Context {
 }
 
 func (t *providerLoggingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Context().Value(skipProviderLoggingKey{}) == true {
+		return t.base.RoundTrip(req)
+	}
 	metadataOnly, _ := req.Context().Value(providerMetadataOnlyKey{}).(bool)
-	debug := t.debug && !metadataOnly
 	providerURL := redactProviderURL(req.URL)
 	logPayload := ""
-	if debug {
+	if !metadataOnly {
 		payload, err := readAndRestoreRequestBody(req)
 		if err != nil {
 			return nil, err
 		}
-		logPayload = redactProviderBody(payload)
+		logPayload = redactProviderPayload(req.Header.Get("Content-Type"), payload)
 	}
 
 	startedAt := t.now()
 	resp, err := t.base.RoundTrip(req)
 	if err != nil {
-		if debug {
+		if !metadataOnly {
 			logProviderCall(providerURL, logPayload, 0, "", t.now().Sub(startedAt), 0, err)
 		}
 		return nil, err
 	}
 	if resp.Body == nil {
-		if debug {
+		if !metadataOnly {
 			logProviderCall(providerURL, logPayload, resp.StatusCode, "", t.now().Sub(startedAt), 0, nil)
 		}
 		return resp, nil
@@ -242,9 +346,9 @@ func (t *providerLoggingTransport) RoundTrip(req *http.Request) (*http.Response,
 		ReadCloser: resp.Body,
 		startedAt:  startedAt,
 		now:        t.now,
-		capture:    debug,
+		capture:    !metadataOnly,
 		log: func(body []byte, took, firstToken time.Duration) {
-			if debug {
+			if !metadataOnly {
 				logProviderCall(providerURL, logPayload, resp.StatusCode, redactProviderBody(body), took, firstToken, nil)
 				return
 			}
@@ -346,14 +450,44 @@ func redactProviderURL(requestURL *url.URL) string {
 	if redacted.User != nil {
 		redacted.User = url.User(redacted.User.Username())
 	}
-	query := redacted.Query()
-	for key := range query {
+	redacted.RawQuery = redactFormValues(redacted.Query())
+	return redacted.String()
+}
+
+func redactFormValues(form url.Values) string {
+	for key := range form {
 		if isSensitiveLogKey(key) {
-			query.Set(key, redactedLogValue)
+			form.Set(key, redactedLogValue)
 		}
 	}
-	redacted.RawQuery = query.Encode()
-	return redacted.String()
+	return form.Encode()
+}
+
+// multipartTextField matches a field of a multipart form: what leads to its
+// value, its name, and its value.
+var multipartTextField = regexp.MustCompile(`((?i:content-disposition): form-data; name="([^"]*)"(?:\r\n[^\r\n]+)*\r\n\r\n)([^\r\n]*)`)
+
+// redactProviderPayload redacts the body of a request. Forms carry credentials
+// too, and only the content type tells them from text.
+func redactProviderPayload(contentType string, body []byte) string {
+	mediaType, _, _ := mime.ParseMediaType(contentType)
+	switch mediaType {
+	case "application/x-www-form-urlencoded":
+		form, err := url.ParseQuery(string(body))
+		if err != nil {
+			return redactedLogValue
+		}
+		return redactFormValues(form)
+	case "multipart/form-data":
+		return multipartTextField.ReplaceAllStringFunc(string(body), func(field string) string {
+			if part := multipartTextField.FindStringSubmatch(field); isSensitiveLogKey(part[2]) {
+				return part[1] + redactedLogValue
+			}
+			return field
+		})
+	default:
+		return redactProviderBody(body)
+	}
 }
 
 func redactProviderBody(body []byte) string {
@@ -459,7 +593,7 @@ func isNumericVector(value []any) bool {
 func isSensitiveLogKey(key string) bool {
 	normalized := strings.NewReplacer("-", "", "_", "", ".", "").Replace(strings.ToLower(key))
 	switch normalized {
-	case "apikey", "authorization", "accesstoken", "refreshtoken", "password", "secret", "token", "key":
+	case "apikey", "authorization", "accesstoken", "refreshtoken", "devicecode", "password", "secret", "token", "key":
 		return true
 	default:
 		return false
@@ -472,7 +606,7 @@ func logProviderCall(providerURL, payload string, statusCode int, responseBody s
 	if err != nil {
 		response += " error=" + err.Error()
 	}
-	LogRequestResponseInfo(request, response, err == nil && statusCode >= 200 && statusCode < 300)
+	logRequestResponseWarn(request, response, err == nil && statusCode >= 200 && statusCode < 300)
 }
 
 // schemeSafeTransport wraps an http.RoundTripper so every outgoing request is
@@ -496,7 +630,7 @@ func (t *schemeSafeTransport) RoundTrip(req *http.Request) (*http.Response, erro
 type strictSSRFTransport struct{ base http.RoundTripper }
 
 func (t *strictSSRFTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if _, _, err := AssertURLSafe(req.URL.String()); err != nil {
+	if _, _, err := AssertURLSafeWithContext(req.Context(), req.URL.String()); err != nil {
 		return nil, err
 	}
 	return t.base.RoundTrip(req)
@@ -542,12 +676,50 @@ var AssertURLSafe = func(rawURL string) (hostname, resolvedIP string, err error)
 	return assertURLSafe(rawURL, LookupHost)
 }
 
+// NonPublicAddressError is the guard's refusal of a URL that resolves to an
+// address which is not publicly routable.
+//
+// It is a type rather than only a message because the caller's advice differs
+// by cause: a rejected private address means the deployment forbids dialling it
+// (nothing is wrong with the endpoint), while any other failure means the
+// endpoint itself did not answer. Matching on message text made that
+// distinction depend on wording.
+type NonPublicAddressError struct {
+	Address string
+}
+
+func (e *NonPublicAddressError) Error() string {
+	return fmt.Sprintf("URL resolves to a non-public address (%s), which is not allowed", e.Address)
+}
+
 // AssertURLSafeWithContext validates every resolved address while allowing
 // cancellation and deadlines to interrupt DNS resolution.
 var AssertURLSafeWithContext = func(ctx context.Context, rawURL string) (hostname, resolvedIP string, err error) {
 	return assertURLSafe(rawURL, func(host string) ([]string, error) {
 		return net.DefaultResolver.LookupHost(ctx, host)
 	})
+}
+
+// ssrfDialControl validates the concrete address a dial is about to connect to.
+// net.Dialer calls it after the hostname is resolved and before the connect,
+// which is the one point where the checked address and the dialed address are
+// the same by construction.
+func ssrfDialControl(_, address string, _ syscall.RawConn) error {
+	if allowAnyHost() {
+		return nil
+	}
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return fmt.Errorf("ssrf guard: cannot read the dial address %q: %w", address, err)
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return fmt.Errorf("ssrf guard: the dial address %q is not an IP address", address)
+	}
+	if !IsGlobalIP(effectiveIP(ip)) {
+		return fmt.Errorf("ssrf guard: refusing to connect to a non-public address (%s)", ip.String())
+	}
+	return nil
 }
 
 func assertURLSafe(rawURL string, lookup func(string) ([]string, error)) (hostname, resolvedIP string, err error) {
@@ -583,7 +755,7 @@ func assertURLSafe(rawURL string, lookup func(string) ([]string, error)) (hostna
 			return "", "", fmt.Errorf("could not parse resolved address '%s' for hostname '%s'", addr, hostname)
 		}
 		if !allowAny && !IsGlobalIP(effectiveIP(ip)) {
-			return "", "", fmt.Errorf("URL resolves to a non-public address (%s), which is not allowed", ip.String())
+			return "", "", &NonPublicAddressError{Address: ip.String()}
 		}
 		if resolvedIP == "" {
 			resolvedIP = ip.String()
@@ -601,8 +773,7 @@ func assertURLSafe(rawURL string, lookup func(string) ([]string, error)) (hostna
 // to an internal address between validation and the TCP connect.
 //
 // Used by host-based data sources (IMAP/MySQL/PostgreSQL) and by the ExeSQL /
-// test_db_connection host guards, mirroring common/ssrf_guard.py:
-// assert_host_is_safe.
+// test_db_connection host guards.
 var AssertHostSafe = func(host string) (resolvedIP string, err error) {
 	host = strings.TrimSpace(host)
 	if host == "" {
@@ -765,7 +936,7 @@ func ParseRequestIntPositive(c *gin.Context, parameter, parameterName string, de
 	}
 
 	if parameterInt < 0 {
-		return defaultValue, fmt.Errorf("%w: %s must be a positive integer or zero", err, parameterName)
+		return defaultValue, fmt.Errorf("%s must be a positive integer or zero", parameterName)
 	}
 	return parameterInt, nil
 }

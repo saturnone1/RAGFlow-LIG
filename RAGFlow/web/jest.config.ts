@@ -7,8 +7,10 @@ const config: Config = {
     // see jest-esbuild-transformer.cjs
     '^.+\\.(ts|tsx|js|jsx|mjs)$': '<rootDir>/jest-esbuild-transformer.cjs',
   },
+  // ESM-only packages (markdown/unified ecosystem, d3-force + d3-* deps, and
+  // react-resizable-panels) must be transformed by Jest.
   transformIgnorePatterns: [
-    '/node_modules/(?!(?:react-markdown|remark-[^/]+|rehype-[^/]+|hast[^/]*|mdast-[^/]+|unist-[^/]+|micromark[^/]*|unified|vfile[^/]*|bail|trough|devlop|is-plain-obj|property-information|space-separated-tokens|comma-separated-tokens|zwitch|ccount|character-[^/]+|decode-named-character-reference|trim-lines|longest-streak|parse5|entities|html-[^/]+|web-namespaces|markdown-[^/]+|inline-style-parser|estree-[^/]+|escape-string-regexp)/)',
+    '/node_modules/(?!(?:react-markdown|remark-[^/]+|rehype-[^/]+|hast[^/]*|mdast-[^/]+|unist-[^/]+|micromark[^/]*|unified|vfile[^/]*|bail|trough|devlop|is-plain-obj|property-information|space-separated-tokens|comma-separated-tokens|zwitch|ccount|character-[^/]+|decode-named-character-reference|trim-lines|longest-streak|parse5|entities|html-[^/]+|web-namespaces|markdown-[^/]+|inline-style-parser|estree-[^/]+|escape-string-regexp|d3-force|d3-dispatch|d3-quadtree|d3-timer|react-resizable-panels)/)',
   ],
   moduleNameMapper: {
     // Asset/style stubs must precede the `@/` alias — the alias rewrites

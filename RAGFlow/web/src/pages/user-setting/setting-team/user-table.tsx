@@ -42,14 +42,8 @@ import { useTranslation } from 'react-i18next';
 import { TenantMembershipStatus, TenantRole } from '../constants';
 import { useHandleDeleteUser } from './hooks';
 
-const ColorMap: Record<string, string> = {
-  [TenantRole.Normal]:
-    'bg-gray-100 text-gray-700 hover:bg-gray-200 hover:text-gray-700 dark:bg-gray-700 dark:text-gray-300',
-  [TenantRole.Invite]:
-    'bg-accent-primary-5 text-accent-primary hover:bg-accent-primary/10 rounded-sm',
-  [TenantRole.Owner]:
-    'bg-red-100 text-red-800 hover:bg-red-200 hover:text-red-800',
-};
+const InviteBadgeClassName =
+  'bg-bg-accent text-accent-primary rounded-sm text-sm font-normal';
 
 const UserTable = ({ searchUser }: { searchUser: string }) => {
   const { data: tenantInfo } = useFetchTenantInfo();
@@ -70,8 +64,8 @@ const UserTable = ({ searchUser }: { searchUser: string }) => {
     }
     if (sortOrder) {
       filtered = [...filtered].sort((a, b) => {
-        const dateA = new Date(a.update_date).getTime();
-        const dateB = new Date(b.update_date).getTime();
+        const dateA = a.update_time ?? new Date(a.update_date).getTime();
+        const dateB = b.update_time ?? new Date(b.update_date).getTime();
 
         if (sortOrder === 'asc') {
           return dateA - dateB;
@@ -103,7 +97,7 @@ const UserTable = ({ searchUser }: { searchUser: string }) => {
     }
   };
   return (
-    <div className="rounded-lg scrollbar-auto overflow-hidden border border-border-default">
+    <div className="rounded-lg scrollbar-auto overflow-hidden">
       <Table rootClassName="rounded-lg">
         <TableHeader>
           <TableRow className="hover:bg-bg-title">
@@ -152,24 +146,24 @@ const UserTable = ({ searchUser }: { searchUser: string }) => {
                   </div>
                 </TableCell>
                 <TableCell className="p-4">
-                  {formatDate(record.update_date)}
+                  {formatDate(record.update_time ?? record.update_date)}
                 </TableCell>
                 <TableCell className="p-4">
                   <SearchHighlight text={record.email} query={searchUser} />
                 </TableCell>
                 <TableCell className="p-4">
                   {record.status === TenantMembershipStatus.Invited ? (
-                    <Badge className={ColorMap[TenantRole.Invite]}>
+                    <Badge className={InviteBadgeClassName}>
                       {upperFirst(TenantRole.Invite)}
                     </Badge>
-                  ) : record.role === TenantRole.Normal ? (
-                    <Badge className={ColorMap[record.role]}>
-                      {upperFirst('Member')}
-                    </Badge>
                   ) : (
-                    <Badge className={ColorMap[record.role]}>
-                      {upperFirst(record.role)}
-                    </Badge>
+                    <span className="text-text-primary">
+                      {upperFirst(
+                        record.role === TenantRole.Normal
+                          ? 'Member'
+                          : record.role,
+                      )}
+                    </span>
                   )}
                 </TableCell>
                 <TableCell className="p-4">
@@ -194,11 +188,7 @@ const UserTable = ({ searchUser }: { searchUser: string }) => {
                       ),
                     }}
                   >
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 p-0 hover:bg-state-error-5 hover:text-state-error"
-                    >
+                    <Button variant="delete" size="icon">
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </ConfirmDeleteDialog>

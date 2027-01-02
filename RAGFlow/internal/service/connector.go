@@ -14,6 +14,8 @@
 //  limitations under the License.
 //
 
+//go:build !desktop
+
 package service
 
 import (
@@ -30,6 +32,7 @@ import (
 	"net/url"
 	"ragflow/internal/engine/kvrocks"
 	syncerconnector "ragflow/internal/syncer/connector"
+	"slices"
 	"strings"
 	"time"
 
@@ -42,6 +45,7 @@ import (
 	"ragflow/internal/entity"
 	"ragflow/internal/permission"
 	permissionresponse "ragflow/internal/permission/response"
+	"ragflow/internal/transaction"
 )
 
 const (
@@ -142,6 +146,7 @@ func NewConnectorService() *ConnectorService {
 func newConnectorRegistry() *syncerconnector.Registry {
 	registry := syncerconnector.NewRegistry()
 	syncerconnector.RegisterBuiltIns(registry)
+	registerLocalSourceConnectorBuiltIn(registry)
 	return registry
 }
 
@@ -273,10 +278,31 @@ type boxOAuthTokenResponse struct {
 
 // cancelConnectorTasks Stop connector tasks
 func (s *ConnectorService) cancelConnectorTasks(ctx context.Context, connectorID string) error {
-	if err := s.connectorDAO.CancelRunningOrScheduledLogs(ctx, dao.DB, connectorID); err != nil {
-		return err
-	}
-	return s.connectorDAO.UpdateByID(ctx, dao.DB, connectorID, map[string]interface{}{"status": string(entity.TaskStatusCancel)})
+	// Cancel the active logs and latch the connector CANCEL in one transaction.
+	// The transaction locks task rows first and the connector last, matching
+	// ResumeFailedSyncTask and the worker's settlement (task -> connector).
+	// Taking the connector first would deadlock against a settlement that holds
+	// a running task and is waiting for the connector.
+	//
+	// The failed rows are locked before the cancel scan so a resume cannot move
+	// one to SCHEDULE after the scan passed it. The retry covers the remaining
+	// gap-lock cycle: the cancel holds gaps that a concurrent settlement's
+	// createScheduledTask insert needs while it waits on the task the cancel is
+	// waiting for. Both writes are idempotent, so a rerun after a rollback is
+	// safe.
+	return dao.RetryWrite(ctx, func() error {
+		return dao.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			if err := s.connectorDAO.LockFailedSyncLogs(ctx, tx, connectorID); err != nil {
+				return err
+			}
+			if err := s.connectorDAO.CancelRunningOrScheduledLogs(ctx, tx, connectorID); err != nil {
+				return err
+			}
+			return tx.WithContext(ctx).Model(&entity.Connector{}).
+				Where("id = ?", connectorID).
+				Update("status", string(entity.TaskStatusCancel)).Error
+		})
+	})
 }
 
 // CreateConnector creates a connector owned by the current user.
@@ -1108,7 +1134,7 @@ func (s *ConnectorService) UpdateConnector(ctx context.Context, connectorID stri
 	}
 
 	if len(updates) > 0 {
-		if err = s.connectorDAO.UpdateByID(ctx, dao.DB, connectorID, updates); err != nil {
+		if err = transaction.UpdateConnectorByID(ctx, dao.DB, connectorID, updates); err != nil {
 			return nil, common.CodeServerError, err
 		}
 	}
@@ -1118,7 +1144,7 @@ func (s *ConnectorService) UpdateConnector(ctx context.Context, connectorID stri
 			if err = s.cancelConnectorTasks(ctx, connectorID); err != nil {
 				return nil, common.CodeServerError, err
 			}
-			taskIDs, err := s.connectorDAO.ScheduleConnectorTasks(ctx, dao.DB, connectorID)
+			taskIDs, err := transaction.ScheduleConnectorTasks(ctx, dao.DB, connectorID)
 			if err != nil {
 				return nil, common.CodeServerError, err
 			}
@@ -1128,7 +1154,7 @@ func (s *ConnectorService) UpdateConnector(ctx context.Context, connectorID stri
 				return nil, common.CodeServerError, err
 			}
 		} else if isConnectorScheduleStatus(req.Status) {
-			taskIDs, err := s.connectorDAO.ScheduleConnectorTasks(ctx, dao.DB, connectorID)
+			taskIDs, err := transaction.ScheduleConnectorTasks(ctx, dao.DB, connectorID)
 			if err != nil {
 				return nil, common.CodeServerError, err
 			}
@@ -1206,9 +1232,14 @@ func (s *ConnectorService) RebuildConnector(ctx context.Context, connectorID, kb
 		return false, common.CodeServerError, err
 	}
 
-	s.deleteConnectorDocumentChunks(ctx, connector.TenantID, kbID, documents)
+	if err := s.deleteConnectorDocumentChunks(ctx, connector.TenantID, kbID, documents); err != nil {
+		// Nothing is deleted in the database yet, so aborting keeps every row with
+		// its chunks. Rows without chunks are recoverable by retrying the rebuild;
+		// chunks without rows are not recoverable at all.
+		return false, common.CodeServerError, err
+	}
 
-	taskIDs, oldSyncTaskIDs, err := s.connectorDAO.RebuildConnector(ctx, dao.DB, connector, kbID, documents)
+	taskIDs, oldSyncTaskIDs, err := transaction.RebuildConnector(ctx, dao.DB, connector, kbID, documents)
 	if err != nil {
 		return false, common.CodeServerError, err
 	}
@@ -1287,9 +1318,12 @@ func (s *ConnectorService) ResumeFailedSync(ctx context.Context, connectorID str
 		return false, common.CodeDataError, fmt.Errorf("checkpoint does not match connector, knowledge base, and task")
 	}
 	// resume the task
-	if err = s.connectorDAO.ResumeFailedSyncTask(ctx, dao.DB, connectorID, req.KbID, req.TaskID); err != nil {
+	if err = transaction.ResumeFailedSyncTask(ctx, dao.DB, connectorID, req.KbID, req.TaskID); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return false, common.CodeDataError, fmt.Errorf("failed sync task not found")
+		}
+		if errors.Is(err, dao.ErrConnectorDisabled) {
+			return false, common.CodeDataError, fmt.Errorf("connector is disabled; enable it before resuming a task")
 		}
 		return false, common.CodeServerError, err
 	}
@@ -1349,16 +1383,27 @@ func deleteSyncCheckpoints(ctx context.Context, taskIDs []string) error {
 	return nil
 }
 
-func (s *ConnectorService) deleteConnectorDocumentChunks(ctx context.Context, tenantID, kbID string, documents []*entity.Document) {
-	docEngine := engine.Get()
+// getDocEngine resolves the engine a rebuild cleans its rows from; a variable so a
+// test can drive the failure path without one.
+var getDocEngine = engine.Get
+
+// deleteConnectorDocumentChunks removes the engine rows of the documents a rebuild
+// is about to drop. It runs before the rows are deleted, because a chunk outlives
+// the row that named it: search filters on the dataset, never on whether the
+// document is still there, and once the row is gone nothing remembers the removal.
+func (s *ConnectorService) deleteConnectorDocumentChunks(ctx context.Context, tenantID, kbID string, documents []*entity.Document) error {
+	docEngine := getDocEngine()
 	if docEngine == nil {
-		return
+		return nil
 	}
 
 	indexName := fmt.Sprintf("ragflow_%s", tenantID)
 	for _, document := range documents {
-		_, _ = docEngine.DeleteChunks(ctx, map[string]interface{}{"doc_id": document.ID}, indexName, kbID)
+		if _, err := docEngine.DeleteChunks(ctx, map[string]interface{}{"doc_id": document.ID}, indexName, kbID); err != nil {
+			return fmt.Errorf("delete the chunks of document %s: %w", document.ID, err)
+		}
 	}
+	return nil
 }
 
 func (s *ConnectorService) ListLog(ctx context.Context, connectorID string, page, pageSize int) ([]*entity.ConnectorSyncLog, int64, common.ErrorCode, error) {
@@ -1434,39 +1479,10 @@ func (s *ConnectorService) ListLogs(ctx context.Context, datasetID string, page,
 	}
 	var taskIDs []string
 	if !scoped {
-		connectorScope, err := checker.Scope(ctx, permission.ScopeQuery{
-			Kind:      permission.ResourceKindConnector,
-			Operation: permission.OperationRead,
-		})
+		var code common.ErrorCode
+		taskIDs, code, err = s.listAccessibleSyncTaskIDs(ctx, checker, datasetID)
 		if err != nil {
-			return nil, 0, common.CodeServerError, err
-		}
-		connectorIDs := connectorScope.ResourceIDs
-		if connectorScope.Mode != permission.ScopeIDs {
-			connectorIDs = []string{}
-		}
-		if len(connectorIDs) > 0 {
-			taskRefs, err := s.connectorDAO.ListLinkedSyncTasksByConnectorIDs(ctx, dao.DB, connectorIDs, datasetID)
-			if err != nil {
-				return nil, 0, common.CodeServerError, fmt.Errorf("list sync task candidates: %w", err)
-			}
-			tasksByConnector := make(map[string][]permission.ResourceRef, len(connectorIDs))
-			for _, task := range taskRefs {
-				tasksByConnector[task.ConnectorID] = append(tasksByConnector[task.ConnectorID], permission.ResourceRef{
-					Kind: permission.ResourceKindSyncTask, ID: task.ID,
-				})
-			}
-			for _, connectorID := range connectorIDs {
-				entry := permission.ResourceRef{Kind: permission.ResourceKindConnector, ID: connectorID}
-				accessible, err := checker.FilterDependencies(ctx, entry, tasksByConnector[connectorID], permission.OperationRead, permission.OperationRead)
-				if err != nil {
-					code, permissionErr := permissionresponse.NormalizeHidden(err)
-					return nil, 0, code, permissionErr
-				}
-				for _, task := range accessible {
-					taskIDs = append(taskIDs, task.ID)
-				}
-			}
+			return nil, 0, code, err
 		}
 	}
 	offset, limit := 0, pageSize
@@ -1493,13 +1509,55 @@ func (s *ConnectorService) ListLogs(ctx context.Context, datasetID string, page,
 	return logs, total, common.CodeSuccess, nil
 }
 
-func (s *ConnectorService) listScopedSyncLogs(ctx context.Context, scope permission.QueryScope, scoped bool, taskIDs []string, datasetID string, offset, limit int) ([]*entity.ConnectorSyncLog, int64, error) {
-	if scoped {
-		return s.connectorDAO.ListLogsByQueryScope(ctx, dao.DB, scope, datasetID, offset, limit)
+func (s *ConnectorService) listAccessibleSyncTaskIDs(ctx context.Context, checker *permission.Checker, datasetID string) ([]string, common.ErrorCode, error) {
+	var taskIDs []string
+	connectorScope, err := checker.Scope(ctx, permission.ScopeQuery{
+		Kind:      permission.ResourceKindConnector,
+		Operation: permission.OperationRead,
+	})
+	if err != nil {
+		return nil, common.CodeServerError, err
 	}
-	return s.connectorDAO.ListLogsByTaskIDs(ctx, dao.DB, taskIDs, datasetID, offset, limit)
+	connectorIDs := connectorScope.ResourceIDs
+	if connectorScope.Mode != permission.ScopeIDs {
+		connectorIDs = []string{}
+	}
+	if len(connectorIDs) > 0 {
+		tasksByConnector := make(map[string][]permission.ResourceRef, len(connectorIDs))
+		for batch := range slices.Chunk(connectorIDs, 500) {
+			taskRefs, err := s.connectorDAO.ListLinkedSyncTasksByConnectorIDs(ctx, dao.DB, batch, datasetID)
+			if err != nil {
+				return nil, common.CodeServerError, fmt.Errorf("list sync task candidates: %w", err)
+			}
+			for _, task := range taskRefs {
+				tasksByConnector[task.ConnectorID] = append(tasksByConnector[task.ConnectorID], permission.ResourceRef{
+					Kind: permission.ResourceKindSyncTask, ID: task.ID,
+				})
+			}
+		}
+		for _, connectorID := range connectorIDs {
+			entry := permission.ResourceRef{Kind: permission.ResourceKindConnector, ID: connectorID}
+			accessible, err := checker.FilterDependencies(ctx, entry, tasksByConnector[connectorID], permission.OperationRead, permission.OperationRead)
+			if err != nil {
+				code, permissionErr := permissionresponse.NormalizeHidden(err)
+				return nil, code, permissionErr
+			}
+			for _, task := range accessible {
+				taskIDs = append(taskIDs, task.ID)
+			}
+		}
+	}
+	return taskIDs, common.CodeSuccess, nil
 }
 
+func (s *ConnectorService) listScopedSyncLogs(ctx context.Context, scope permission.QueryScope, scoped bool, taskIDs []string, datasetID string, offset, limit int) ([]*entity.ConnectorSyncLog, int64, error) {
+	if scoped {
+		return listConnectorSyncLogs(ctx, s.connectorDAO, scope.Apply, datasetID, offset, limit)
+	}
+	return ListConnectorSyncLogsByTaskIDs(ctx, s.connectorDAO, taskIDs, datasetID, offset, limit)
+}
+
+// ListConnectorSyncLogsByTaskIDs counts and pages logs for authorized task IDs.
 func (s *ConnectorService) StartBoxWebOAuth(ctx context.Context, req *StartBoxWebOAuthRequest) (*StartBoxWebOAuthResponse, common.ErrorCode, error) {
 	userID := strings.TrimSpace(permission.UserIDFromContext(ctx))
 	if userID == "" {

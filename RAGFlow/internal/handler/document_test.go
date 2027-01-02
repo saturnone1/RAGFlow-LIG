@@ -25,10 +25,13 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
-	"ragflow/internal/license"
+	"net/url"
+	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
@@ -37,18 +40,20 @@ import (
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
 	"ragflow/internal/entity"
+	"ragflow/internal/license"
 	"ragflow/internal/permission"
 	"ragflow/internal/permission/testsupport"
 	"ragflow/internal/service"
 	dataset "ragflow/internal/service/dataset"
 	"ragflow/internal/service/document"
+	"ragflow/internal/testutil"
 )
 
 func TestParseMetadataUpdatesPreservesTypeAndMatch(t *testing.T) {
 	var body map[string]any
 	if err := json.Unmarshal([]byte(`{"updates":[
-		{"key":"score","value":"42","valueType":"number"},
-		{"key":"tags","value":"new","match":"old","valueType":"list"}
+		{"key":"score","value":"42","value_type":"number"},
+		{"key":"tags","value":"new","match":"old","value_type":"list"}
 	]}`), &body); err != nil {
 		t.Fatal(err)
 	}
@@ -59,6 +64,29 @@ func TestParseMetadataUpdatesPreservesTypeAndMatch(t *testing.T) {
 	}
 	if errMsg != "" || !reflect.DeepEqual(updates, want) {
 		t.Fatalf("updates = %#v, error = %q, want %#v", updates, errMsg, want)
+	}
+}
+
+func TestParseMetadataUpdatesAcceptsNullButRequiresTheKey(t *testing.T) {
+	// An explicit null clears the field, so it must parse as a nil value; a
+	// missing "value" is a malformed update and is refused here, before the
+	// service would read both as the same clear.
+	var body map[string]any
+	if err := json.Unmarshal([]byte(`{"updates":[{"key":"author","value":null}]}`), &body); err != nil {
+		t.Fatal(err)
+	}
+	updates, errMsg := parseMetadataUpdates(body["updates"])
+	if errMsg != "" || len(updates) != 1 || updates[0].Key != "author" || updates[0].Value != nil {
+		t.Fatalf("updates = %#v, error = %q, want a nil value on author", updates, errMsg)
+	}
+
+	var missing map[string]any
+	if err := json.Unmarshal([]byte(`{"updates":[{"key":"author"}]}`), &missing); err != nil {
+		t.Fatal(err)
+	}
+	_, errMsg = parseMetadataUpdates(missing["updates"])
+	if !strings.Contains(errMsg, `send "value": null`) {
+		t.Fatalf("error = %q, want it to name how to clear a field", errMsg)
 	}
 }
 
@@ -193,10 +221,13 @@ type fakeDocumentService struct {
 	metadataByIDsErr       error
 	metadataSingleCalls    int
 	uploadLocalData        []map[string]interface{}
+	uploadLocalStatus      string
 	uploadLocalErrs        []string
 	uploadLocalKB          *entity.Knowledgebase
 	uploadLocalPath        string
 	uploadOverride         map[string]interface{}
+	uploadWebData          map[string]interface{}
+	uploadWebCalled        bool
 	ingestCode             common.ErrorCode
 	ingestErr              error
 	ingestUserID           string
@@ -209,19 +240,37 @@ type fakeDocumentService struct {
 	documentList           []*entity.DocumentListItem
 	documentListTotal      int64
 	metadataByKBs          map[string]interface{}
+	conditionDatasetID     string
+	condition              map[string]interface{}
+	conditionIDs           []string
+	conditionErr           error
 	hasActiveTasks         bool
 	hasActiveTasksErr      error
+	resyncCalled           bool
+	resyncDatasetID        string
+	resyncResult           *document.ResyncDatasetResponse
+	resyncCode             common.ErrorCode
+	resyncErr              error
 	imageData              []byte
 	imageErr               error
 	imageUserID            string
 	imageID                string
 	imageDocumentID        string
+	imageChunkID           string
 
 	cancelAllCalled      bool
 	cancelAllDataset     string
 	cancelAllRunStatuses []string
 	stopAllResult        map[string]interface{}
 	stopAllErr           error
+}
+
+type documentDAOListService struct {
+	*fakeDocumentService
+}
+
+func (documentDAOListService) ListDocumentsByDatasetIDWithOptions(ctx context.Context, opts dao.DocumentListOptions, _, _ int) ([]*entity.DocumentListItem, int64, error) {
+	return dao.NewDocumentDAO().ListByKBIDWithOptions(ctx, dao.DB, opts)
 }
 
 func TestMapDocumentListItemIncludesLatestIngestionEvent(t *testing.T) {
@@ -341,13 +390,19 @@ func (f *fakeDocumentService) ListDocuments(ctx context.Context, page, pageSize 
 func (f *fakeDocumentService) ListDocumentsByDatasetID(ctx context.Context, kbID, keywords string, page, pageSize int) ([]*entity.DocumentListItem, int64, error) {
 	return nil, 0, nil
 }
+func (f *fakeDocumentService) ListSourceDirectories(ctx context.Context, kbID, parentPath string, _ *permission.QueryScope) ([]document.SourceDirectory, error) {
+	return nil, f.err
+}
+
 func (f *fakeDocumentService) ListDocumentsByDatasetIDWithOptions(ctx context.Context, opts dao.DocumentListOptions, page, pageSize int) ([]*entity.DocumentListItem, int64, error) {
 	f.listOpts = opts
 	return f.documentList, f.documentListTotal, nil
 }
 func (f *fakeDocumentService) ListDocumentIDsByDatasetIDWithOptions(ctx context.Context, opts dao.DocumentListOptions) ([]string, error) {
 	f.listOpts = opts
-	return f.listIDs, nil
+	return slices.DeleteFunc(slices.Clone(f.listIDs), func(id string) bool {
+		return opts.DocIDFilterApplied && !slices.Contains(opts.DocIDs, id)
+	}), nil
 }
 func (f *fakeDocumentService) GetDocumentFiltersByDatasetID(ctx context.Context, opts dao.DocumentListOptions) (map[string]interface{}, int64, error) {
 	f.filterOpts = opts
@@ -355,6 +410,10 @@ func (f *fakeDocumentService) GetDocumentFiltersByDatasetID(ctx context.Context,
 		return f.filterResult, f.filterTotal, nil
 	}
 	return map[string]interface{}{}, 0, nil
+}
+func (f *fakeDocumentService) FilterDocumentIDsByMetadataCondition(ctx context.Context, datasetID string, condition map[string]interface{}) ([]string, common.ErrorCode, error) {
+	f.conditionDatasetID, f.condition = datasetID, condition
+	return f.conditionIDs, common.CodeSuccess, f.conditionErr
 }
 func (f *fakeDocumentService) GetMetadataByKBs(ctx context.Context, kbIDs []string) (map[string]interface{}, error) {
 	if f.metadataByKBs != nil {
@@ -375,8 +434,9 @@ func (f *fakeDocumentService) GetDocumentImage(ctx context.Context, imageID stri
 	f.imageID = imageID
 	return f.imageData, f.imageErr
 }
-func (f *fakeDocumentService) GetDocumentImageForDocument(ctx context.Context, docID, imageID string) ([]byte, error) {
+func (f *fakeDocumentService) GetDocumentImageForDocument(ctx context.Context, docID, imageID, chunkID string) ([]byte, error) {
 	f.imageUserID = permission.UserIDFromContext(ctx)
+	f.imageChunkID = chunkID
 	f.imageDocumentID = docID
 	f.imageID = imageID
 	return f.imageData, f.imageErr
@@ -397,6 +457,12 @@ func (f *fakeDocumentService) HasActiveIngestionTasks(ctx context.Context, datas
 	return f.hasActiveTasks, f.hasActiveTasksErr
 }
 
+func (f *fakeDocumentService) ResyncDataset(ctx context.Context, datasetID string, req *document.ResyncDatasetRequest) (*document.ResyncDatasetResponse, common.ErrorCode, error) {
+	f.resyncCalled = true
+	f.resyncDatasetID = datasetID
+	return f.resyncResult, f.resyncCode, f.resyncErr
+}
+
 func (f *fakeDocumentService) GetDocumentMetadataByID(ctx context.Context, docID string) (map[string]interface{}, error) {
 	f.metadataSingleCalls++
 	if f.metadataByIDsResult != nil {
@@ -410,13 +476,18 @@ func (f *fakeDocumentService) GetDocumentMetadataByIDs(ctx context.Context, kbID
 	f.metadataByIDsDocIDs = append([]string(nil), docIDs...)
 	return f.metadataByIDsResult, f.metadataByIDsErr
 }
-func (f *fakeDocumentService) UploadLocalDocuments(ctx context.Context, kb *entity.Knowledgebase, files []*multipart.FileHeader, parentPath string, parserConfigOverride map[string]interface{}) ([]map[string]interface{}, []string) {
+func (f *fakeDocumentService) UploadLocalDocuments(ctx context.Context, kb *entity.Knowledgebase, files []*multipart.FileHeader, parentPath string, parserConfigOverride map[string]interface{}, status string) ([]map[string]interface{}, []string) {
 	f.uploadLocalKB = kb
 	f.uploadLocalPath = parentPath
 	f.uploadOverride = parserConfigOverride
+	f.uploadLocalStatus = status
 	return f.uploadLocalData, f.uploadLocalErrs
 }
 func (f *fakeDocumentService) UploadWebDocument(ctx context.Context, kb *entity.Knowledgebase, name, url string) (map[string]interface{}, common.ErrorCode, error) {
+	f.uploadWebCalled = true
+	if f.uploadWebData != nil {
+		return f.uploadWebData, common.CodeSuccess, nil
+	}
 	return nil, common.CodeServerError, fmt.Errorf("not implemented")
 }
 func (f *fakeDocumentService) UploadEmptyDocument(ctx context.Context, kb *entity.Knowledgebase, name string) (map[string]interface{}, common.ErrorCode, error) {
@@ -475,6 +546,7 @@ func setupDocumentPermissionDB(t *testing.T, accessible bool) {
 	}
 
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{
+		Logger:         testutil.NewDBLogger(),
 		TranslateError: true,
 	})
 	if err != nil {
@@ -485,6 +557,10 @@ func setupDocumentPermissionDB(t *testing.T, accessible bool) {
 		&entity.Knowledgebase{},
 		&entity.UserTenant{},
 		&entity.Document{},
+		&entity.File{},
+		&entity.File2Document{},
+		&entity.UserCanvas{},
+		&entity.IngestionTask{},
 	); err != nil {
 		t.Fatalf("failed to migrate permission tables: %v", err)
 	}
@@ -501,9 +577,19 @@ func setupDocumentPermissionDB(t *testing.T, accessible bool) {
 	}
 	if err := db.Create(&entity.Document{
 		ID: "doc-1", KbID: "kb-owner", ParserID: "naive", ParserConfig: entity.JSONMap{},
-		CreatedBy: creator, Type: "pdf", Suffix: "pdf", Status: sptr(string(entity.StatusValid)),
+		CreatedBy: creator, Name: sptr("doc-1.pdf"), Type: "pdf", Suffix: "pdf", Status: sptr(string(entity.StatusValid)),
 	}).Error; err != nil {
 		t.Fatalf("insert document: %v", err)
+	}
+	if err := db.Create(&entity.File{
+		ID: "file-doc-1", TenantID: "tenant-owner", CreatedBy: "owner-user", Name: "doc-1.pdf", Type: "file",
+	}).Error; err != nil {
+		t.Fatalf("insert document file: %v", err)
+	}
+	if err := db.Create(&entity.File2Document{
+		ID: "link-doc-1", FileID: sptr("file-doc-1"), DocumentID: sptr("doc-1"),
+	}).Error; err != nil {
+		t.Fatalf("link document file: %v", err)
 	}
 	if err := db.Create(&entity.UserTenant{
 		ID:       "ut-owner",
@@ -543,6 +629,70 @@ func setupDocumentPermissionDB(t *testing.T, accessible bool) {
 	orig := dao.DB
 	dao.DB = db
 	t.Cleanup(func() { dao.DB = orig })
+}
+
+func TestDocumentListOwnershipErrorIgnoresPermissionFilter(t *testing.T) {
+	setupDocumentPermissionDB(t, true)
+	h := &DocumentHandler{
+		documentService: documentDAOListService{&fakeDocumentService{}},
+		datasetService:  dataset.NewDatasetService(),
+	}
+	c, _ := setupGinContextWithUser(http.MethodGet, "/api/v1/datasets/kb-owner/documents", "")
+	setGinContextSubject(c, "user-1", "tenant-owner")
+	readScope, err := documentReadAccessScope(c.Request.Context(), "kb-owner")
+	if err != nil {
+		t.Fatalf("documentReadAccessScope() error = %v", err)
+	}
+	assertDocumentListScopeCount(t, c.Request.Context(), dao.DocumentListOptions{
+		KbID: "kb-owner", OrderBy: "create_time", Desc: true, Limit: 1, AccessScope: &readScope,
+	}, 1)
+	assertDocumentListScopeCount(t, c.Request.Context(), dao.DocumentListOptions{
+		KbID: "kb-owner", OrderBy: "create_time", Desc: true, Limit: 1, AccessScope: &permission.QueryScope{},
+	}, 0)
+
+	tests := []struct {
+		name string
+		path string
+		opts dao.DocumentListOptions
+	}{
+		{
+			name: "id lookup",
+			path: "/api/v1/datasets/kb-owner/documents?id=doc-1",
+			opts: dao.DocumentListOptions{KbID: "kb-owner", DocIDs: []string{"doc-1"}, DocIDFilterApplied: true},
+		},
+		{
+			name: "name lookup",
+			path: "/api/v1/datasets/kb-owner/documents?name=doc-1.pdf",
+			opts: dao.DocumentListOptions{KbID: "kb-owner", Name: "doc-1.pdf"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, _ := setupGinContextWithUser(http.MethodGet, tt.path, "")
+			setGinContextSubject(c, "user-1", "tenant-owner")
+			deniedScope := permission.QueryScope{}
+			tt.opts.AccessScope = &deniedScope
+
+			ownershipError, err := h.documentListOwnershipError(c.Request.Context(), c, tt.opts)
+			if err != nil {
+				t.Fatalf("documentListOwnershipError() error = %v", err)
+			}
+			if ownershipError != "" {
+				t.Fatalf("documentListOwnershipError() = %q, want empty for readable document excluded by a permission filter", ownershipError)
+			}
+		})
+	}
+}
+
+func assertDocumentListScopeCount(t *testing.T, ctx context.Context, opts dao.DocumentListOptions, want int64) {
+	t.Helper()
+	_, total, err := dao.NewDocumentDAO().ListByKBIDWithOptions(ctx, dao.DB, opts)
+	if err != nil {
+		t.Fatalf("ListByKBIDWithOptions() error = %v", err)
+	}
+	if total != want {
+		t.Fatalf("ListByKBIDWithOptions() total = %d, want %d", total, want)
+	}
 }
 
 func TestDocumentReadHandlersForbidden(t *testing.T) {
@@ -808,6 +958,7 @@ func setupUploadHandlerDB(t *testing.T, role string) *gorm.DB {
 	t.Helper()
 
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{
+		Logger:         testutil.NewDBLogger(),
 		TranslateError: true,
 	})
 	if err != nil {
@@ -969,6 +1120,97 @@ func TestUploadDocumentsHandler_LocalUsesFullKBAndIgnoresBadParserConfig(t *test
 	}
 	if fake.uploadOverride != nil {
 		t.Fatalf("bad parser_config should be ignored, got %v", fake.uploadOverride)
+	}
+}
+
+// TestUploadDocumentsHandler_PassesTheRequestedCreationStatus pins doc/306 §8.2's
+// "create it disabled" capability at the only place the request shape exists: the
+// staging caller sends `status=0`, the flag reaches the service unchanged, and a
+// third value is refused before anything is written. The refusal matters as much as
+// the pass-through — the column is read by retrieval as "disabled" only for "0", so
+// storing "2" would create a row that looks quarantined and is actually served.
+func TestUploadDocumentsHandler_PassesTheRequestedCreationStatus(t *testing.T) {
+	db := setupUploadHandlerDB(t, "normal")
+	orig := dao.DB
+	dao.DB = db
+	t.Cleanup(func() { dao.DB = orig })
+	if err := testsupport.PrepareEnterprisePermissionFixture(db, "tenant-1", "user-1", "owner-1"); err != nil {
+		t.Fatalf("prepare upload permission fixture: %v", err)
+	}
+
+	fake := &fakeDocumentService{
+		uploadLocalData: []map[string]interface{}{
+			{"id": "doc-1", "kb_id": "ds-1", "parser_id": "naive", "chunk_num": int64(0), "token_num": int64(0), "name": "a.txt"},
+		},
+	}
+	h := &DocumentHandler{
+		documentService: fake,
+		datasetService:  dataset.NewDatasetService(),
+	}
+
+	c, w := setupUploadContext(t, "/api/v1/datasets/ds-1/documents?type=local", map[string]string{
+		"status": "0",
+	}, "a.txt", []byte("abc"))
+	h.UploadDocuments(c)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if fake.uploadLocalStatus != "0" {
+		t.Fatalf("status reaching the service = %q, want \"0\"", fake.uploadLocalStatus)
+	}
+
+	fake.uploadLocalStatus = ""
+	c, w = setupUploadContext(t, "/api/v1/datasets/ds-1/documents?type=local", map[string]string{
+		"status": "2",
+	}, "a.txt", []byte("abc"))
+	h.UploadDocuments(c)
+	// This engine answers a bad argument with HTTP 200 and a business code; the
+	// refusal is the code, not the transport status (the error-code contract).
+	var refused map[string]interface{}
+	if err := json.Unmarshal(w.Body.Bytes(), &refused); err != nil {
+		t.Fatalf("decode refusal: %v", err)
+	}
+	if refused["code"] != float64(common.CodeArgumentError) {
+		t.Fatalf("status=2 must be refused with code %d, got %v: %s", common.CodeArgumentError, refused["code"], w.Body.String())
+	}
+	if fake.uploadLocalStatus != "" {
+		t.Fatalf("a refused status must not reach the service, got %q", fake.uploadLocalStatus)
+	}
+
+	// An explicitly blank status is a supplied value, not an omission: the
+	// advertised contract enables the default only for requests that omit the
+	// field, and promises CodeArgumentError for anything supplied that is not
+	// "0" or "1". Whitespace-only is as invalid as "2" — the default must not
+	// silently kick in for a caller who went out of their way to send a blank.
+	for _, blank := range []string{"", "   "} {
+		fake.uploadLocalStatus = ""
+		c, w = setupUploadContext(t, "/api/v1/datasets/ds-1/documents?type=local", map[string]string{
+			"status": blank,
+		}, "a.txt", []byte("abc"))
+		h.UploadDocuments(c)
+		var refusedBlank map[string]interface{}
+		if err := json.Unmarshal(w.Body.Bytes(), &refusedBlank); err != nil {
+			t.Fatalf("decode refusal for blank %q: %v", blank, err)
+		}
+		if refusedBlank["code"] != float64(common.CodeArgumentError) {
+			t.Fatalf("explicit blank status %q must be refused with code %d, got %v: %s", blank, common.CodeArgumentError, refusedBlank["code"], w.Body.String())
+		}
+		if fake.uploadLocalStatus != "" {
+			t.Fatalf("a refused blank status %q must not reach the service, got %q", blank, fake.uploadLocalStatus)
+		}
+	}
+
+	// An omitted status keeps the old default: the request succeeds and the
+	// empty status reaches the service, which is where the "enabled" default
+	// has always been applied.
+	fake.uploadLocalStatus = ""
+	c, w = setupUploadContext(t, "/api/v1/datasets/ds-1/documents?type=local", map[string]string{}, "a.txt", []byte("abc"))
+	h.UploadDocuments(c)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200 for omitted status, got %d: %s", w.Code, w.Body.String())
+	}
+	if fake.uploadLocalStatus != "" {
+		t.Fatalf("omitted status must reach the service unchanged, got %q", fake.uploadLocalStatus)
 	}
 }
 
@@ -1332,6 +1574,7 @@ func setupHandlerAccessDB(t *testing.T) *gorm.DB {
 	t.Helper()
 
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{
+		Logger:         testutil.NewDBLogger(),
 		TranslateError: true,
 	})
 	if err != nil {
@@ -1747,6 +1990,149 @@ func TestListDocumentsHandler_MetadataFilterNarrowsDocumentIDs(t *testing.T) {
 	}
 }
 
+func TestListDocumentsHandlerAppliesMetadataCondition(t *testing.T) {
+	previousDB := dao.DB
+	t.Cleanup(func() { dao.DB = previousDB })
+	dao.DB = setupHandlerAccessDB(t)
+
+	const barByAlice = `{"logic":"and","conditions":[{"name":"tags","comparison_operator":"is","value":"bar"},{"name":"author","comparison_operator":"is","value":"alice"}]}`
+	const emptyNote = `{"logic":"and","conditions":[{"name":"note","comparison_operator":"empty"}]}`
+	all := []string{"doc-1", "doc-2", "doc-3"}
+	tests := []struct {
+		name      string
+		condition string
+		query     string
+		// matches is the answer of the service: nil for every document, an empty list for none.
+		matches []string
+		wantIDs []string
+		// skipped marks requests whose condition must not be evaluated.
+		skipped bool
+	}{
+		{name: "matching documents", condition: barByAlice, matches: []string{"doc-2"}, wantIDs: []string{"doc-2"}},
+		{name: "no matching document", condition: barByAlice, matches: []string{}, wantIDs: []string{}},
+		{name: "with requested IDs", condition: barByAlice, query: "&ids=doc-1&ids=doc-2", matches: []string{"doc-2", "doc-3"}, wantIDs: []string{"doc-2"}},
+		{name: "with a metadata filter", condition: barByAlice, query: "&metadata[lang][]=en", matches: []string{"doc-1", "doc-2"}, wantIDs: []string{"doc-2"}},
+		{name: "every document matches", condition: emptyNote, matches: nil, wantIDs: nil},
+		{name: "every document matches with requested IDs", condition: emptyNote, query: "&ids=doc-1&ids=doc-2", matches: nil, wantIDs: []string{"doc-1", "doc-2"}},
+		{name: "every document matches with a metadata filter", condition: emptyNote, query: "&ids=doc-1&ids=doc-2&metadata[lang][]=en", matches: nil, wantIDs: []string{"doc-2"}},
+		{name: "empty object", condition: `{}`, matches: []string{}, skipped: true},
+		{name: "empty conditions", condition: `{"logic":"and","conditions":[]}`, matches: []string{}, skipped: true},
+		{name: "null conditions", condition: `{"logic":"and","conditions":null}`, matches: []string{}, skipped: true},
+		{name: "documents without metadata", condition: barByAlice, query: "&return_empty_metadata=true", matches: []string{"doc-2"}, wantIDs: []string{"doc-1"}, skipped: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fake := &fakeDocumentService{
+				listIDs:       all,
+				conditionIDs:  tt.matches,
+				metadataByKBs: map[string]interface{}{"lang": map[string][]string{"en": {"doc-2", "doc-3"}}},
+			}
+			c, w := setupHandlerAccessContext(http.MethodGet, "/api/v1/datasets/ds-1/documents?metadata_condition="+url.QueryEscape(tt.condition)+tt.query, "")
+			c.Params = gin.Params{{Key: "dataset_id", Value: "ds-1"}}
+			(&DocumentHandler{documentService: fake}).ListDocuments(c)
+
+			if !strings.Contains(w.Body.String(), `"code":0`) {
+				t.Fatalf("response = %s, want code 0", w.Body.String())
+			}
+			if fake.listOpts.DocIDFilterApplied != (tt.wantIDs != nil) || !slices.Equal(fake.listOpts.DocIDs, tt.wantIDs) {
+				t.Fatalf("listed IDs = %#v (filter applied: %t), want %#v", fake.listOpts.DocIDs, fake.listOpts.DocIDFilterApplied, tt.wantIDs)
+			}
+			if (fake.condition == nil) != tt.skipped || (fake.conditionDatasetID == "ds-1") == tt.skipped {
+				t.Fatalf("evaluated condition = %#v in dataset %q, want skipped = %t", fake.condition, fake.conditionDatasetID, tt.skipped)
+			}
+		})
+	}
+
+	rejected := func(condition, message string) func(*testing.T) {
+		return func(t *testing.T) {
+			fake := &fakeDocumentService{conditionErr: errors.New("unusable condition")}
+			c, w := setupHandlerAccessContext(http.MethodGet, "/api/v1/datasets/ds-1/documents?metadata_condition="+url.QueryEscape(condition), "")
+			c.Params = gin.Params{{Key: "dataset_id", Value: "ds-1"}}
+			(&DocumentHandler{documentService: fake}).ListDocuments(c)
+			if body := w.Body.String(); fake.listOpts.KbID != "" || !strings.Contains(body, `"code":102`) || !strings.Contains(body, message) {
+				t.Fatalf("listed %#v, response = %s, want code 102, %q and no listing", fake.listOpts, body, message)
+			}
+		}
+	}
+	for name, condition := range map[string]string{
+		"valid condition":              barByAlice,
+		"conditions as an object":      `{"conditions":{"name":"author","comparison_operator":"is","value":"alice"}}`,
+		"conditions as a string":       `{"conditions":"author"}`,
+		"conditions as a number":       `{"conditions":1}`,
+		"condition without conditions": `{"name":"author","comparison_operator":"is","value":"alice"}`,
+		"misspelt conditions":          `{"condition":[{"name":"author","comparison_operator":"is","value":"alice"}]}`,
+		"only logic":                   `{"logic":"and"}`,
+	} {
+		t.Run("rejected by the service/"+name, rejected(condition, "unusable condition"))
+	}
+	for condition, message := range map[string]string{
+		`{"conditions":`: "metadata_condition must be valid JSON",
+		`[]`:             "metadata_condition must be an object.",
+		`null`:           "metadata_condition must be an object.",
+	} {
+		t.Run("rejected by the handler/"+condition, rejected(condition, message))
+	}
+}
+
+// documentServiceWithoutEngine is the real service. Only the metadata of the listed
+// documents, which needs a document engine, is left out.
+type documentServiceWithoutEngine struct{ *document.DocumentService }
+
+func (documentServiceWithoutEngine) GetDocumentMetadataByIDs(context.Context, string, []string) (map[string]map[string]interface{}, error) {
+	return nil, nil
+}
+
+// No document has the field "note", so every document meets an empty condition on it.
+func TestListDocumentsHandlerEmptyConditionOnMissingKey(t *testing.T) {
+	isolateKnowledgeCompilePublisher(t)
+	previousDB := dao.DB
+	t.Cleanup(func() { dao.DB = previousDB })
+	dao.DB = setupHandlerAccessDB(t)
+	if err := dao.DB.AutoMigrate(&entity.File{}, &entity.File2Document{}, &entity.UserCanvas{}, &entity.IngestionTask{}, &entity.DatasetMetadataField{}); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	dao.DB.Create(&entity.Document{ID: "doc-2", KbID: "ds-1", ParserConfig: entity.JSONMap{}, CreatedBy: "user-1", Status: sptr("1")})
+	for _, id := range []string{"doc-1", "doc-2"} {
+		dao.DB.Create(&entity.File{ID: "file-" + id, TenantID: "tenant-1", Name: id})
+		dao.DB.Create(&entity.File2Document{ID: "link-" + id, FileID: sptr("file-" + id), DocumentID: sptr(id)})
+	}
+	h := &DocumentHandler{documentService: documentServiceWithoutEngine{document.NewDocumentService()}}
+
+	const note = `{"name":"note","comparison_operator":"empty"}`
+	const noteAndAuthor = note + `,{"name":"author","comparison_operator":"is","value":"alice"}`
+	all := []string{"doc-1", "doc-2"}
+	for _, tt := range []struct {
+		name       string
+		logic      string
+		conditions string
+		query      string
+		wantIDs    []string
+	}{
+		{name: "and", logic: "and", conditions: note, wantIDs: all},
+		{name: "or", logic: "or", conditions: note, wantIDs: all},
+		{name: "and with a requested ID", logic: "and", conditions: note, query: "&id=doc-2", wantIDs: []string{"doc-2"}},
+		{name: "or with requested IDs", logic: "or", conditions: note, query: "&ids=doc-1", wantIDs: []string{"doc-1"}},
+		{name: "and with a condition that no document meets", logic: "and", conditions: noteAndAuthor, wantIDs: []string{}},
+		{name: "or with a condition that no document meets", logic: "or", conditions: noteAndAuthor, wantIDs: all},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			condition := fmt.Sprintf(`{"logic":%q,"conditions":[%s]}`, tt.logic, tt.conditions)
+			c, w := setupHandlerAccessContext(http.MethodGet, "/api/v1/datasets/ds-1/documents?metadata_condition="+url.QueryEscape(condition)+tt.query, "")
+			c.Params = gin.Params{{Key: "dataset_id", Value: "ds-1"}}
+			h.ListDocuments(c)
+
+			gotIDs := []string{}
+			for _, doc := range listDocsResponse(t, w) {
+				gotIDs = append(gotIDs, fmt.Sprint(doc["id"]))
+			}
+			slices.Sort(gotIDs)
+			if !slices.Equal(gotIDs, tt.wantIDs) || !strings.Contains(w.Body.String(), `"code":0`) {
+				t.Fatalf("listed %v, want %v; response = %s", gotIDs, tt.wantIDs, w.Body.String())
+			}
+		})
+	}
+}
+
 func TestStopParseDocumentsHandler_Success(t *testing.T) {
 	db := setupHandlerAccessDB(t)
 	orig := dao.DB
@@ -2028,6 +2414,39 @@ func TestGetDocumentImagePassesPrincipalAndDisablesCaching(t *testing.T) {
 	}
 	if fake.imageUserID != "user-1" || fake.imageDocumentID != "doc-1" || fake.imageID != "imagetemps-page-1.png" {
 		t.Fatalf("service arguments: user=%q doc=%q image=%q", fake.imageUserID, fake.imageDocumentID, fake.imageID)
+	}
+}
+
+func TestDocumentImageForwardsChunkID(t *testing.T) {
+	fake := &fakeDocumentService{imageData: []byte("\x89PNG\r\n\x1a\nimage")}
+	h := &DocumentHandler{documentService: fake}
+	c, w := setupGinContextWithUser("GET", "/api/v1/documents/doc/images/kb-figure?chunk_id=parent", "")
+	c.Params = gin.Params{{Key: "id", Value: "doc"}, {Key: "image_id", Value: "kb-figure"}}
+	h.GetDocumentImageForDocument(c)
+	if w.Code != http.StatusOK || fake.imageChunkID != "parent" || fake.imageID != "kb-figure" {
+		t.Fatalf("image=%s chunk=%s status=%d", fake.imageID, fake.imageChunkID, w.Code)
+	}
+}
+
+func TestDocumentImageRejectsInvalidChunkScope(t *testing.T) {
+	for _, tc := range []struct {
+		query  string
+		err    error
+		status int
+	}{
+		{"", nil, http.StatusBadRequest},
+		{"parent", document.ErrDocumentImageNotFound, http.StatusNotFound},
+		{"parent", nil, http.StatusNotFound},
+		{"parent", errors.New("storage detail"), http.StatusInternalServerError},
+	} {
+		fake := &fakeDocumentService{imageData: []byte("not an image"), imageErr: tc.err}
+		h := &DocumentHandler{documentService: fake}
+		c, w := setupGinContextWithUser("GET", "/api/v1/documents/doc/images/kb-figure?chunk_id="+tc.query, "")
+		c.Params = gin.Params{{Key: "id", Value: "doc"}, {Key: "image_id", Value: "kb-figure"}}
+		h.GetDocumentImageForDocument(c)
+		if w.Code != tc.status || strings.Contains(w.Body.String(), "storage detail") || tc.query == "" && fake.imageID != "" {
+			t.Fatalf("chunk %q, error %v: status %d, response %s", tc.query, tc.err, w.Code, w.Body)
+		}
 	}
 }
 
@@ -2407,6 +2826,24 @@ func TestMapDocumentListItemIncludesPipelineVersionID(t *testing.T) {
 	}
 }
 
+func TestMapDocumentListItemEmitsProcessBeginTime(t *testing.T) {
+	begin := time.Date(2026, 12, 24, 5, 48, 56, 0, time.UTC)
+	doc := &entity.DocumentListItem{
+		ID:             "doc-1",
+		KbID:           "kb-1",
+		ProcessBeginAt: &begin,
+	}
+	item := mapDocumentListItem(doc, map[string]interface{}{}, nil)
+
+	if got, ok := item["process_begin_time"].(int64); !ok || got != begin.UnixMilli() {
+		t.Fatalf("process_begin_time = %v, want %d", item["process_begin_time"], begin.UnixMilli())
+	}
+	unstarted := mapDocumentListItem(&entity.DocumentListItem{ID: "doc-2", KbID: "kb-1"}, map[string]interface{}{}, nil)
+	if got := unstarted["process_begin_time"]; got != int64(0) {
+		t.Fatalf("unstarted process_begin_time = %v, want 0", got)
+	}
+}
+
 type featureDeniedPreviewService struct{ *fakeDocumentService }
 
 func (*featureDeniedPreviewService) GetDocumentPreview(context.Context, string) (*document.DocumentPreview, error) {
@@ -2431,4 +2868,190 @@ func TestGetDocumentPreviewFeatureDisabled(t *testing.T) {
 	if body.Code != common.CodeForbidden || !strings.Contains(body.Message, license.ErrFeatureDisabled.Error()) {
 		t.Fatalf("body=%+v", body)
 	}
+}
+
+// TestResyncDatasetHandler pins the route contract: the dataset id reaches the
+// service and the response carries its counts.
+func TestResyncDatasetHandler(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	fake := &fakeDocumentService{
+		resyncResult: &document.ResyncDatasetResponse{
+			DatasetID: "kb-1", Total: 7, Authorized: 6, Started: 6, Batches: []document.ResyncBatch{{Offset: 0, Started: 6}},
+		},
+	}
+	h := NewDocumentHandler(fake, nil, nil)
+	r := gin.New()
+	r.POST("/api/v1/datasets/:dataset_id/documents/resync", func(c *gin.Context) {
+		c.Set("user", &entity.User{ID: "user-1"})
+		c.Request = c.Request.WithContext(permission.WithIdentity(c.Request.Context(), "user-1", "tenant-1"))
+		h.ResyncDataset(c)
+	})
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/datasets/kb-1/documents/resync", strings.NewReader(`{"delete":true}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+
+	var body struct {
+		Code int                             `json:"code"`
+		Data *document.ResyncDatasetResponse `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != 0 || body.Data == nil {
+		t.Fatalf("response = %s", rec.Body.String())
+	}
+	if !fake.resyncCalled || fake.resyncDatasetID != "kb-1" {
+		t.Fatalf("service called=%t dataset=%q", fake.resyncCalled, fake.resyncDatasetID)
+	}
+	if body.Data.Started != 6 || body.Data.Total != 7 {
+		t.Fatalf("data = %#v", body.Data)
+	}
+}
+
+type fakeFileUploadService struct {
+	called bool
+	infos  []map[string]interface{}
+	code   common.ErrorCode
+	err    error
+}
+
+func (f *fakeFileUploadService) UploadDocumentInfos(ctx context.Context, files []*multipart.FileHeader) ([]map[string]interface{}, common.ErrorCode, error) {
+	f.called = true
+	return f.infos, f.code, f.err
+}
+
+func (f *fakeFileUploadService) UploadDocumentInfoByURL(ctx context.Context, rawURL string) (map[string]interface{}, common.ErrorCode, error) {
+	return nil, common.CodeSuccess, nil
+}
+
+func getTempFilePath(f multipart.File) string {
+	if n, ok := f.(interface{ Name() string }); ok {
+		return n.Name()
+	}
+	v := reflect.ValueOf(f)
+	if v.Kind() == reflect.Struct {
+		closerField := v.FieldByName("Closer")
+		if closerField.IsValid() && !closerField.IsNil() {
+			if n, ok := closerField.Interface().(interface{ Name() string }); ok {
+				return n.Name()
+			}
+		}
+	}
+	return ""
+}
+
+func useUploadDB(t *testing.T) {
+	t.Helper()
+	previous := dao.DB
+	dao.DB = setupUploadHandlerDB(t, "normal")
+	t.Cleanup(func() { dao.DB = previous })
+	if err := testsupport.PrepareEnterprisePermissionFixture(dao.DB, "tenant-1", "user-1", "owner-1"); err != nil {
+		t.Fatalf("prepare upload permission fixture: %v", err)
+	}
+}
+
+func spooledTempPath(t *testing.T, c *gin.Context, field string) string {
+	t.Helper()
+	if err := c.Request.ParseMultipartForm(1); err != nil {
+		t.Fatalf("parse multipart form: %v", err)
+	}
+	f, err := c.Request.MultipartForm.File[field][0].Open()
+	if err != nil {
+		t.Fatalf("open multipart part %q: %v", field, err)
+	}
+	defer f.Close()
+	tempPath := getTempFilePath(f)
+	if tempPath == "" {
+		t.Fatal("spooled multipart file does not expose a temp path")
+	}
+	if _, err := os.Stat(tempPath); err != nil {
+		t.Fatalf("spooled temp file missing before handler: %v", err)
+	}
+	return tempPath
+}
+
+func requireTempFileGone(t *testing.T, tempPath string) {
+	t.Helper()
+	if _, err := os.Stat(tempPath); !os.IsNotExist(err) {
+		t.Fatalf("spooled temp file still present after handler, stat err: %v", err)
+	}
+}
+
+func requireUploadSuccess(t *testing.T, w *httptest.ResponseRecorder) {
+	t.Helper()
+	body := w.Body.String()
+	if w.Code != http.StatusOK || !strings.Contains(body, `"code":0`) {
+		t.Fatalf("upload did not succeed: status=%d body=%s", w.Code, body)
+	}
+}
+
+// TestUploadDocumentsHandler_LocalCleansUpMultipartTempFiles verifies that
+// temporary files spooled to disk during local document upload are removed.
+func TestUploadDocumentsHandler_LocalCleansUpMultipartTempFiles(t *testing.T) {
+	useUploadDB(t)
+	fake := &fakeDocumentService{
+		uploadLocalData: []map[string]interface{}{{"id": "cleanup-local"}},
+	}
+	h := &DocumentHandler{
+		documentService: fake,
+		datasetService:  dataset.NewDatasetService(),
+	}
+	c, w := setupUploadContext(t, "/api/v1/datasets/ds-1/documents?type=local", nil, "local.txt", []byte("local upload spooled to disk"))
+	tempPath := spooledTempPath(t, c, "file")
+
+	h.UploadDocuments(c)
+
+	requireUploadSuccess(t, w)
+	if fake.uploadLocalKB == nil {
+		t.Fatal("local upload service was not called")
+	}
+	requireTempFileGone(t, tempPath)
+}
+
+// TestUploadInfoHandler_CleansUpMultipartTempFiles verifies that temporary files
+// spooled to disk during document info uploads are removed.
+func TestUploadInfoHandler_CleansUpMultipartTempFiles(t *testing.T) {
+	fakeUpload := &fakeFileUploadService{
+		infos: []map[string]interface{}{{"id": "cleanup-info"}},
+		code:  common.CodeSuccess,
+	}
+	h := &DocumentHandler{fileService: fakeUpload}
+	c, w := setupUploadContext(t, "/api/v1/documents/upload", nil, "info.txt", []byte("info upload spooled to disk"))
+	tempPath := spooledTempPath(t, c, "file")
+
+	h.UploadInfo(c)
+
+	requireUploadSuccess(t, w)
+	if !fakeUpload.called {
+		t.Fatal("UploadDocumentInfos was not called")
+	}
+	requireTempFileGone(t, tempPath)
+}
+
+// TestUploadDocumentsHandler_WebCleansUpMultipartTempFiles verifies that
+// temporary files spooled to disk during web document uploads are removed.
+func TestUploadDocumentsHandler_WebCleansUpMultipartTempFiles(t *testing.T) {
+	useUploadDB(t)
+	fake := &fakeDocumentService{
+		uploadWebData: map[string]interface{}{"id": "cleanup-web"},
+	}
+	h := &DocumentHandler{
+		documentService: fake,
+		datasetService:  dataset.NewDatasetService(),
+	}
+	c, w := setupUploadContext(t, "/api/v1/datasets/ds-1/documents?type=web", map[string]string{
+		"name": "cleanup_web",
+		"url":  "https://example.com/page",
+	}, "attachment.bin", []byte("web upload attachment spooled to disk"))
+	tempPath := spooledTempPath(t, c, "file")
+
+	h.UploadDocuments(c)
+
+	requireUploadSuccess(t, w)
+	if !fake.uploadWebCalled {
+		t.Fatal("web upload service was not called")
+	}
+	requireTempFileGone(t, tempPath)
 }

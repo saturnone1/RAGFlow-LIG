@@ -22,6 +22,9 @@ import (
 	"testing"
 
 	"github.com/glebarez/sqlite"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
+	"go.uber.org/zap/zaptest/observer"
 	"gorm.io/gorm"
 
 	"ragflow/internal/common"
@@ -30,6 +33,7 @@ import (
 	"ragflow/internal/entity"
 	"ragflow/internal/permission"
 	"ragflow/internal/permission/testsupport"
+	"ragflow/internal/testutil"
 )
 
 const (
@@ -39,6 +43,15 @@ const (
 	testRoleActionRead          int32 = 2
 )
 
+func captureServiceLogs(t *testing.T, level zapcore.Level) *observer.ObservedLogs {
+	t.Helper()
+	core, logs := observer.New(level)
+	previous := common.Logger
+	common.Logger = zap.New(core)
+	t.Cleanup(func() { common.Logger = previous })
+	return logs
+}
+
 // sptr returns a pointer to the given string.
 func sptr(s string) *string { return &s }
 
@@ -47,10 +60,11 @@ func isAccessDeniedOrHidden(err error) bool {
 }
 
 // setupServiceTestDB initializes an in-memory SQLite database for service tests.
-func setupServiceTestDB(t *testing.T) *gorm.DB {
+func setupServiceTestDB(t testing.TB) *gorm.DB {
 	t.Helper()
 
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{
+		Logger:         testutil.NewDBLogger(),
 		TranslateError: true,
 	})
 	if err != nil {
@@ -71,6 +85,7 @@ func setupServiceTestDB(t *testing.T) *gorm.DB {
 	if err = db.AutoMigrate(
 		&entity.Document{},
 		&entity.Knowledgebase{},
+		&entity.DatasetModelRef{},
 		&entity.Task{},
 		&entity.IngestionTask{},
 		&entity.IngestionTaskLog{},
@@ -87,7 +102,11 @@ func setupServiceTestDB(t *testing.T) *gorm.DB {
 		&entity.API4ConversationReference{},
 		&entity.ChatSession{},
 		&entity.ConversationMessage{},
+		&entity.ChatTurn{},
+		&entity.ChatTurnOperation{},
 		&entity.ConversationReference{},
+		// The metadata field types endpoint reads the recorded per-dataset rows.
+		&entity.DatasetMetadataField{},
 	); err != nil {
 		t.Fatalf("failed to migrate: %v", err)
 	}
@@ -96,7 +115,7 @@ func setupServiceTestDB(t *testing.T) *gorm.DB {
 }
 
 // pushServiceDB swaps dao.DB for the test and restores after.
-func pushServiceDB(t *testing.T, testDB *gorm.DB) {
+func pushServiceDB(t testing.TB, testDB *gorm.DB) {
 	t.Helper()
 	orig := dao.DB
 	dao.DB = testDB
@@ -105,7 +124,7 @@ func pushServiceDB(t *testing.T, testDB *gorm.DB) {
 	})
 }
 
-func serviceTestContext(t *testing.T, userID, tenantID string, additionalMemberIDs ...string) context.Context {
+func serviceTestContext(t testing.TB, userID, tenantID string, additionalMemberIDs ...string) context.Context {
 	t.Helper()
 	if dao.DB != nil {
 		sqlDB, err := dao.DB.DB()
@@ -145,7 +164,7 @@ func serviceTestContext(t *testing.T, userID, tenantID string, additionalMemberI
 
 func getAPIConversationForTest(t *testing.T, db *gorm.DB, id string) *entity.API4Conversation {
 	t.Helper()
-	conversation, err := dao.NewAPI4ConversationDAO().GetByID(t.Context(), db, id)
+	conversation, err := NewAPIConversationHistoryStore().GetByID(t.Context(), db, id)
 	if err != nil {
 		t.Fatalf("failed to load API conversation %s: %v", id, err)
 	}
@@ -301,4 +320,18 @@ func insertTestIngestionTaskWithStatus(t *testing.T, id, userID, docID, datasetI
 	if err := dao.DB.Create(task).Error; err != nil {
 		t.Fatalf("insert test ingestion task: %v", err)
 	}
+}
+
+// setupTaskBoundToRun opens a test DB holding "task-1" in the given status,
+// bound to the given pipeline run.
+func setupTaskBoundToRun(t *testing.T, status, runID string) *gorm.DB {
+	t.Helper()
+	db := setupServiceTestDB(t)
+	pushServiceDB(t, db)
+	insertTestIngestionTaskWithStatus(t, "task-1", "user-1", "doc-1", "kb-1", status)
+	if err := db.Model(&entity.IngestionTask{}).Where("id = ?", "task-1").
+		Update("pipeline_log_id", runID).Error; err != nil {
+		t.Fatalf("bind task to run %s: %v", runID, err)
+	}
+	return db
 }

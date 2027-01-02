@@ -84,7 +84,7 @@ const methods = {
 const fileManagerService = registerNextServer<keyof typeof methods>(methods);
 
 export const connectFilesToDatasets = (
-  data: { fileIds: string[]; kbIds: string[] },
+  data: { fileIds: string[]; kbIds: string[]; removeKbIds?: string[] },
   mode: ConnectFileToKnowledgeMode,
 ) => request.post(connectFileToKnowledge, data, { params: { mode } });
 
