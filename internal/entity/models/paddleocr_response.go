@@ -177,8 +177,13 @@ func parsePaddleOCRResultBody(body []byte) (*OCRFileResponse, error) {
 		text.WriteString("\n\n")
 	}
 	content := strings.TrimSpace(text.String())
-	if content == "" && !hasOCRMediaBlocks(response.Pages) {
-		return nil, emptyPaddleOCRResultError(response.Warnings, firstFailedEntry)
+	if content == "" {
+		if len(response.Warnings) > 0 {
+			return nil, emptyPaddleOCRResultError(response.Warnings, firstFailedEntry)
+		}
+		if len(response.Pages) == 0 {
+			return nil, emptyPaddleOCRResultError(response.Warnings, firstFailedEntry)
+		}
 	}
 	// A response that only carries media regions has no text; Text stays
 	// non-nil and empty so callers can dereference it, while Pages still feeds

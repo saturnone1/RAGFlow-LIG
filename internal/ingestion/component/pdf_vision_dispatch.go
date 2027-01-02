@@ -1657,7 +1657,11 @@ func defaultResolveMinerUModelForDispatch(ctx context.Context, db *gorm.DB, tena
 var resolvePaddleOCRModelForDispatch = defaultResolvePaddleOCRModelForDispatch
 
 func defaultResolvePaddleOCRModelForDispatch(ctx context.Context, db *gorm.DB, tenantID, modelID string) (modelModule.ModelDriver, string, string, *modelModule.APIConfig, error) {
-	if strings.TrimSpace(modelID) != "" && !strings.Contains(modelID, "@") {
+	if strings.Contains(modelID, "@") {
+		driver, name, memberID, apiConfig, _, err := resolveModelConfig(ctx, db, tenantID, entity.ModelTypeOCR, modelID)
+		return driver, name, memberID, apiConfig, err
+	}
+	if strings.TrimSpace(modelID) != "" {
 		if db == nil {
 			return nil, "", "", nil, fmt.Errorf("selected PaddleOCR model requires a database")
 		}

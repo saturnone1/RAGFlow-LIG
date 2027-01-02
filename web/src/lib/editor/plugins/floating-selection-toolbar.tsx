@@ -14,7 +14,6 @@
  *  limitations under the License.
  */
 
-import controlLocale from 'i18next';
 /**
  * FloatingSelectionToolbar — appears when text is selected,
  * provides formatting: heading, bold, italic, code, strikethrough, link, quote.

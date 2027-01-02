@@ -30,10 +30,10 @@ export const startSoMarkSignIn = (payload: {
   page_origin: string;
   provider_name?: string;
   instance_name?: string;
-}) => request.post(api.somarkSignInStart(), payload, quietConfig);
+}) => request.post(api.somarkSignInStart(), payload, quietConfig as any);
 
 export const pollSoMarkSignIn = (payload: { flow_id: string }) =>
-  request.post(api.somarkSignInResult(), payload, quietConfig);
+  request.post(api.somarkSignInResult(), payload, quietConfig as any);
 
 export const fetchSoMarkAuthStatus = (payload: {
   provider_name: string;
@@ -41,4 +41,4 @@ export const fetchSoMarkAuthStatus = (payload: {
 }) => request.post(api.somarkAuthStatus(), payload);
 
 export const fetchSoMarkUsage = (providerName: string, instanceName: string) =>
-  request.get(api.somarkUsage(providerName, instanceName), quietConfig);
+  request.get(api.somarkUsage(providerName, instanceName), quietConfig as any);

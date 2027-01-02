@@ -215,7 +215,7 @@ func (p *PaddleOCRModel) OCRFile(ctx context.Context, modelName *string, content
 
 	respBody, err := submitPaddleOCR(httpClient, req)
 	if err != nil {
-		return nil, fmt.Errorf("submit job: %w", paddleJobError(ctx, url, err))
+		return nil, fmt.Errorf("failed to submit job: %w", paddleJobError(ctx, url, err, paddleSecrets(apiConfig)...))
 	}
 
 	var submitResp paddleSubmitResponse
@@ -275,12 +275,14 @@ func (p *PaddleOCRModel) pollPaddleOCRJob(ctx context.Context, apiConfig *APICon
 
 		pollResp, err := httpClient.Do(pollReq)
 		if err != nil {
-			return "", fmt.Errorf("poll job: %w", paddleHTTPTransportError(ctx, pollUrl, err))
+			return "", fmt.Errorf("failed to poll job status: %w", paddleHTTPTransportError(ctx, pollUrl, err))
 		}
 
 		if pollResp.StatusCode != http.StatusOK {
+			errBody := readErrorBody(pollResp.Body)
 			pollResp.Body.Close()
-			return "", fmt.Errorf("poll job: %w", paddleHTTPStatusError(pollUrl, pollResp.StatusCode))
+			statusErr := safePaddleStatusError(pollResp.StatusCode, errBody, paddleSecrets(apiConfig)...)
+			return "", fmt.Errorf("failed to poll job status: %w", statusErr)
 		}
 		pollBody, _ := io.ReadAll(pollResp.Body)
 		pollResp.Body.Close()
@@ -307,7 +309,11 @@ func (p *PaddleOCRModel) pollPaddleOCRJob(ctx context.Context, apiConfig *APICon
 			}
 			return jsonlUrl, nil
 		case "failed":
-			return "", fmt.Errorf("PaddleOCR job inference failed (%s)", paddleEndpointLabel(pollUrl))
+			msg := strings.TrimSpace(redactPaddleSecrets(pollData.Data.ErrorMsg, paddleSecrets(apiConfig)...))
+			if msg == "" {
+				msg = "server rejected the job"
+			}
+			return "", fmt.Errorf("PaddleOCR job inference failed (%s): %s", paddleEndpointLabel(pollUrl), msg)
 		}
 
 		common.Debug("paddleocr poll: in progress",
@@ -350,12 +356,13 @@ func (p *PaddleOCRModel) downloadPaddleOCRResult(ctx context.Context, jsonlUrl, 
 	defer resResp.Body.Close()
 
 	if resResp.StatusCode != http.StatusOK {
+		errBody := readErrorBody(resResp.Body)
 		common.Error("paddleocr result: non-200",
 			fmt.Errorf("status %d", resResp.StatusCode),
 			zap.String("job_id", jobId),
 			zap.String("jsonl_url", label),
 			zap.Int("status", resResp.StatusCode))
-		return nil, fmt.Errorf("download job result: %w", paddleHTTPStatusError(jsonlUrl, resResp.StatusCode))
+		return nil, fmt.Errorf("download job result: %w", safePaddleStatusError(resResp.StatusCode, errBody))
 	}
 
 	common.Info("paddleocr result: downloaded",
@@ -388,10 +395,11 @@ func (p *PaddleOCRModel) noRedirectClient() *http.Client {
 	return &client
 }
 
-func paddleJobError(ctx context.Context, endpoint string, err error) error {
+func paddleJobError(ctx context.Context, endpoint string, err error, secrets ...string) error {
 	var status *APIStatusError
 	if errors.As(err, &status) {
-		return fmt.Errorf("%w: %w", ErrPaddleOCRNoReplay, paddleHTTPStatusError(endpoint, status.Status))
+		body := redactPaddleSecrets(status.Body, secrets...)
+		return fmt.Errorf("%w: %w", ErrPaddleOCRNoReplay, safePaddleStatusError(status.Status, body))
 	}
 	sanitized := paddleHTTPTransportError(ctx, endpoint, err)
 	if errors.Is(err, ErrPaddleOCRNoReplay) {

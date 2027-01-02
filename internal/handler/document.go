@@ -1299,6 +1299,10 @@ func (h *DocumentHandler) uploadLocalDocuments(c *gin.Context, kb *entity.Knowle
 	}
 	ctx := c.Request.Context()
 	data, errMsgs := h.documentService.UploadLocalDocuments(ctx, kb, files, c.PostForm("parent_path"), override, status)
+	respondLocalUpload(c, data, errMsgs, strings.EqualFold(c.Query("return_raw_files"), "true"))
+}
+
+func respondLocalUpload(c *gin.Context, data []map[string]interface{}, errMsgs []string, returnRaw bool) {
 	if len(data) == 0 {
 		if len(errMsgs) > 0 {
 			common.RespondError(c, common.CodeServerError, strings.Join(errMsgs, "\n"))
@@ -2129,10 +2133,6 @@ func (h *DocumentHandler) handleBatchUpdateDocumentMetadatas(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
-	respondLocalUpload(c, data, errMsgs, strings.EqualFold(c.Query("return_raw_files"), "true"))
-}
-
-func respondLocalUpload(c *gin.Context, data []map[string]interface{}, errMsgs []string, returnRaw bool) {
 
 	var rawBody map[string]interface{}
 	if err := c.ShouldBindJSON(&rawBody); err != nil {

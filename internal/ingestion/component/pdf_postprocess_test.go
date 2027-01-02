@@ -65,7 +65,7 @@ func monkeyOCRv2TestSetup(t *testing.T, layout map[string]any) schema.ParserSetu
 
 func TestPDFDispatchNormalizesBeforeOutputsAndEnhancement(t *testing.T) {
 	setup := monkeyOCRv2TestSetup(t, map[string]any{"label": "Text", "content": "![figure](data:image/png;base64," + visionTestPNGBase64(t) + ")"})
-	result, handled, err := maybeDispatchPDFVision(t.Context(), nil, utility.FileTypePDF, "sample.pdf", []byte("pdf"), nil, map[string]schema.ParserSetup{"pdf": setup})
+	result, handled, err := maybeDispatchPDFVision(t.Context(), nil, utility.FileTypePDF, "sample.pdf", plainPasswordFixture(t), nil, map[string]schema.ParserSetup{"pdf": setup})
 	if err != nil || !handled || !result.Produced() || len(result.JSON) == 0 {
 		t.Fatalf("dispatch did not emit structured JSON: %+v, %v", result, err)
 	}
@@ -78,7 +78,7 @@ func TestPDFDispatchNormalizesBeforeOutputsAndEnhancement(t *testing.T) {
 		}
 		cache := &materializeCache{}
 		ctx := media.WithCache(t.Context(), cache)
-		out, err := component.Invoke(ctx, nil, map[string]any{"binary": []byte("pdf"), "file_type": "pdf", "name": "sample.pdf", "tenant_id": "tenant-1"})
+		out, err := component.Invoke(ctx, nil, map[string]any{"binary": plainPasswordFixture(t), "file_type": "pdf", "name": "sample.pdf", "tenant_id": "tenant-1"})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -553,7 +553,7 @@ func TestTenantPDFParserMissingModelIDInvokeDoesNotFallback(t *testing.T) {
 				t.Fatal(err)
 			}
 			out, err := component.Invoke(t.Context(), db, map[string]any{
-				"binary": []byte("%PDF synthetic fixture"), "file_type": "pdf",
+				"binary": plainPasswordFixture(t), "file_type": "pdf",
 				"name": "sample.pdf", "tenant_id": "tenant-1",
 			})
 			if !errors.Is(err, gorm.ErrRecordNotFound) || !strings.Contains(err.Error(), "tenant PDF model") {
@@ -628,7 +628,7 @@ func TestTenantPDFParserEnvironmentIsolation(t *testing.T) {
 			if err := db.Model(&instance).Updates(update).Error; err != nil {
 				t.Fatal(err)
 			}
-			res, handled, err := maybeDispatchTenantPDFParser(t.Context(), db, "sample.pdf", []byte("pdf"),
+			res, handled, err := maybeDispatchTenantPDFParser(t.Context(), db, "sample.pdf", plainPasswordFixture(t),
 				"tenant-1", schema.ParserSetup{"parse_method": ref})
 			if !handled || err != nil || res.Err != nil {
 				t.Fatalf("anonymous selected instance: %v", err)
@@ -651,7 +651,7 @@ func TestTenantPDFParserEnvironmentIsolation(t *testing.T) {
 func TestTenantPDFParserKeepsSSRFGuard(t *testing.T) {
 	db, ref, requests := tenantPDFParserFixture(t, "SoMark")
 	t.Setenv(common.EnvAllowAnyHost, "")
-	_, handled, err := maybeDispatchTenantPDFParser(t.Context(), db, "sample.pdf", []byte("pdf"),
+	_, handled, err := maybeDispatchTenantPDFParser(t.Context(), db, "sample.pdf", plainPasswordFixture(t),
 		"tenant-1", schema.ParserSetup{"parse_method": ref})
 	if !handled || err == nil || !strings.Contains(err.Error(), "non-public address") || len(requests) != 0 {
 		t.Fatalf("SSRF policy not preserved: handled=%v err=%v", handled, err)
@@ -692,7 +692,7 @@ func TestTenantPDFParserConfigRoundTripAndRotation(t *testing.T) {
 					}
 				}
 				out, err := component.Invoke(t.Context(), db, map[string]any{
-					"binary": []byte("%PDF local fixture"), "file_type": "pdf",
+					"binary": plainPasswordFixture(t), "file_type": "pdf",
 					"name": "sample.pdf", "tenant_id": "tenant-1",
 				})
 				if err != nil {
@@ -725,14 +725,14 @@ func TestTenantPDFParserConfigRoundTripAndRotation(t *testing.T) {
 // and other providers to their current dispatch paths.
 func TestTenantPDFParserBareEnginesAndOtherModels(t *testing.T) {
 	for _, selector := range []string{"", "somark", "OpenDataLoader", "deepdoc", "plain_text", "vision@b@OpenAI"} {
-		_, handled, err := maybeDispatchTenantPDFParser(t.Context(), nil, "sample.pdf", []byte("pdf"),
+		_, handled, err := maybeDispatchTenantPDFParser(t.Context(), nil, "sample.pdf", plainPasswordFixture(t),
 			"tenant-1", schema.ParserSetup{"parse_method": selector})
 		if handled || err != nil {
 			t.Fatalf("unrelated/bare selector %q intercepted: %v", selector, err)
 		}
 	}
 	for _, selector := range []string{"SoMark-model@b@SoMark", "OpenDataLoader-model@b@OpenDataLoader", "@b@SoMark"} {
-		_, handled, err := maybeDispatchTenantPDFParser(t.Context(), nil, "sample.pdf", []byte("pdf"),
+		_, handled, err := maybeDispatchTenantPDFParser(t.Context(), nil, "sample.pdf", plainPasswordFixture(t),
 			"tenant-1", schema.ParserSetup{"parse_method": selector})
 		if !handled || err == nil {
 			t.Fatalf("explicit selection %q fell back without database: %v", selector, err)
@@ -744,7 +744,7 @@ func TestTenantPDFParserBareEnginesAndOtherModels(t *testing.T) {
 // a model in parse_method wins, otherwise layout_recognizer supplies the model.
 func TestTenantPDFParserSelectorPrecedence(t *testing.T) {
 	db, ref, requests := tenantPDFParserFixture(t, "SoMark")
-	_, handled, err := maybeDispatchTenantPDFParser(t.Context(), db, "sample.pdf", []byte("pdf"),
+	_, handled, err := maybeDispatchTenantPDFParser(t.Context(), db, "sample.pdf", plainPasswordFixture(t),
 		"tenant-1", schema.ParserSetup{"parse_method": ref, "layout_recognizer": "model-a"})
 	if !handled || err != nil || len(requests) != 2 {
 		t.Fatalf("parse_method model did not take precedence: handled=%v err=%v", handled, err)
@@ -759,7 +759,7 @@ func TestTenantPDFParserExplicitOptions(t *testing.T) {
 		"parse_method": ref, "somark_image_format": "none", "somark_enable_inline_image": true,
 		"somark_base_url": "https://not-the-selected-instance.invalid", "somark_api_key": "not-the-selected-key",
 	}
-	_, handled, err := maybeDispatchTenantPDFParser(t.Context(), db, "sample.pdf", []byte("pdf"), "tenant-1", setup)
+	_, handled, err := maybeDispatchTenantPDFParser(t.Context(), db, "sample.pdf", plainPasswordFixture(t), "tenant-1", setup)
 	if !handled || err != nil {
 		t.Fatal(err)
 	}
@@ -792,7 +792,7 @@ func TestTenantPDFParserFailureDoesNotFallback(t *testing.T) {
 			}).Error; err != nil {
 				t.Fatal(err)
 			}
-			_, handled, err := maybeDispatchTenantPDFParser(t.Context(), db, "sample.pdf", []byte("pdf"), "tenant-1",
+			_, handled, err := maybeDispatchTenantPDFParser(t.Context(), db, "sample.pdf", plainPasswordFixture(t), "tenant-1",
 				schema.ParserSetup{"parse_method": ref})
 			if !handled || err == nil || calls.Load() == 0 || len(otherRequests) != 0 {
 				t.Fatalf("selected backend failure fell back: handled=%v err=%v calls=%d", handled, err, calls.Load())

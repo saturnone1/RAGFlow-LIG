@@ -140,7 +140,7 @@ export async function requestChatTurnText(
       : `${api.chatTurns(chatId, sessionId)}/${encodeURIComponent(turnId)}/${kind}`;
   const response = await request.post(url, {}, {
     skipGlobalErrorNotification: true,
-  });
+  } as any);
   const data = response?.data;
   if (
     data?.code === 0 &&

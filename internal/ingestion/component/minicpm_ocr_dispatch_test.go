@@ -85,7 +85,7 @@ func TestDispatch_PDFMiniCPMOCR_ModelUUID(t *testing.T) {
 			}
 			c := &ParserComponent{setups: setups}
 			out, err := c.Invoke(t.Context(), nil, map[string]any{
-				"binary":    []byte("%PDF-1.4"),
+				"binary":    plainPasswordFixture(t),
 				"file_type": "pdf",
 				"name":      "sample.pdf",
 				"tenant_id": "test-tenant",
@@ -130,11 +130,11 @@ func TestDispatchMiniCPMOCRPDFRejectsOtherDrivers(t *testing.T) {
 	resolveModelConfig = func(context.Context, *gorm.DB, string, entity.ModelType, string) (modelModule.ModelDriver, string, string, *modelModule.APIConfig, int, error) {
 		return &paddleOCRFakeDriver{}, "PaddleOCR-VL-1.6", "", &modelModule.APIConfig{}, 0, nil
 	}
-	_, err := dispatchSelectedOCRPDF(t.Context(), nil, "sample.pdf", []byte("%PDF-1.4"), "tenant", "PaddleOCR-VL-1.6@default@PaddleOCR", "MiniCPM-OCR", nil)
+	_, err := dispatchSelectedOCRPDF(t.Context(), nil, "sample.pdf", plainPasswordFixture(t), "tenant", "PaddleOCR-VL-1.6@default@PaddleOCR", "MiniCPM-OCR", nil)
 	if err == nil || !strings.Contains(err.Error(), "requires a MiniCPM-OCR OCR model") {
 		t.Fatalf("err=%v", err)
 	}
-	if _, err = dispatchSelectedOCRPDF(t.Context(), nil, "sample.pdf", []byte("%PDF-1.4"), "", "model", "MiniCPM-OCR", nil); err == nil || !strings.Contains(err.Error(), "requires tenant_id") {
+	if _, err = dispatchSelectedOCRPDF(t.Context(), nil, "sample.pdf", plainPasswordFixture(t), "", "model", "MiniCPM-OCR", nil); err == nil || !strings.Contains(err.Error(), "requires tenant_id") {
 		t.Fatalf("missing tenant err=%v", err)
 	}
 }

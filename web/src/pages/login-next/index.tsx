@@ -206,6 +206,8 @@ function LoginFormContent({
           </form>
         </Form>
 
+        {title === 'login' && <LoginChannels />}
+
         <div className="mt-10 flex items-center justify-between gap-4">
           <LanguageSwitch />
           {(title === 'register' || (title === 'login' && registerEnabled)) && (
@@ -387,6 +389,5 @@ const Login = () => {
   );
 };
 
-        {title === 'login' && <LoginChannels />}
 
 export default Login;

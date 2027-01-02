@@ -220,12 +220,7 @@ func RenderPage(pdfData []byte, pageIdx int, dpi float64) (*image.RGBA, error) {
 
 // RenderPageContext allows cancellation while waiting to render a page.
 func RenderPageContext(ctx context.Context, pdfData []byte, pageIdx int, dpi float64) (*image.RGBA, error) {
-	document, err := Open(ctx, pdfData)
-	if err != nil {
-		return nil, err
-	}
-	defer document.Close()
-	return document.RenderPage(ctx, pageIdx, dpi)
+	return renderBitmap(ctx, pdfData, pageIdx, dpi, nil)
 }
 
 // RenderPage renders from this open document without copying or reopening the

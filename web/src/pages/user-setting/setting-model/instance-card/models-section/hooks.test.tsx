@@ -909,7 +909,6 @@ describe('model edit tool-calling default', () => {
       result.current.setEditingModel({
         name: 'model',
         model_types: ['chat'],
-        features: [],
         max_tokens: 0,
         features: null,
       });
@@ -936,7 +935,6 @@ describe('model edit tool-calling default', () => {
       result.current.setEditingModel({
         name: 'model',
         model_types: ['chat'],
-        features: [],
         max_tokens: 0,
         features: null,
         extra: { is_tools: false },
@@ -951,7 +949,6 @@ describe('model edit tool-calling default', () => {
       result.current.setEditingModel({
         name: 'model',
         model_types: ['chat'],
-        features: [],
         max_tokens: 0,
         features: null,
       });

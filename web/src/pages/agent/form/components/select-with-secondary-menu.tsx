@@ -14,7 +14,6 @@
  *  limitations under the License.
  */
 
-import controlLocale from 'i18next';
 import { Button } from '@/components/ui/button';
 import {
   Command,

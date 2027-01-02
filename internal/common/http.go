@@ -272,9 +272,10 @@ func NewProviderLoggingTransport(base http.RoundTripper) http.RoundTripper {
 	if base == nil {
 		base = http.DefaultTransport
 	}
-	// Always installed: LLM_DEBUG decides whether payloads are logged, not whether
-	// timings are collected — first-token only exists while the call is in flight.
-	return &providerLoggingTransport{base: base, now: time.Now, debug: IsLLMDebugEnabled()}
+	if !IsLLMDebugEnabled() {
+		return base
+	}
+	return &providerLoggingTransport{base: base, now: time.Now, debug: true}
 }
 
 type providerLoggingTransport struct {
@@ -304,10 +305,9 @@ func (t *providerLoggingTransport) RoundTrip(req *http.Request) (*http.Response,
 		return t.base.RoundTrip(req)
 	}
 	metadataOnly, _ := req.Context().Value(providerMetadataOnlyKey{}).(bool)
-	debug := t.debug && !metadataOnly
 	providerURL := redactProviderURL(req.URL)
 	logPayload := ""
-	if debug {
+	if !metadataOnly {
 		payload, err := readAndRestoreRequestBody(req)
 		if err != nil {
 			return nil, err
@@ -318,13 +318,13 @@ func (t *providerLoggingTransport) RoundTrip(req *http.Request) (*http.Response,
 	startedAt := t.now()
 	resp, err := t.base.RoundTrip(req)
 	if err != nil {
-		if debug {
+		if !metadataOnly {
 			logProviderCall(providerURL, logPayload, 0, "", t.now().Sub(startedAt), 0, err)
 		}
 		return nil, err
 	}
 	if resp.Body == nil {
-		if debug {
+		if !metadataOnly {
 			logProviderCall(providerURL, logPayload, resp.StatusCode, "", t.now().Sub(startedAt), 0, nil)
 		}
 		return resp, nil
@@ -339,9 +339,9 @@ func (t *providerLoggingTransport) RoundTrip(req *http.Request) (*http.Response,
 		ReadCloser: resp.Body,
 		startedAt:  startedAt,
 		now:        t.now,
-		capture:    debug,
+		capture:    !metadataOnly,
 		log: func(body []byte, took, firstToken time.Duration) {
-			if debug {
+			if !metadataOnly {
 				logProviderCall(providerURL, logPayload, resp.StatusCode, redactProviderBody(body), took, firstToken, nil)
 				return
 			}
