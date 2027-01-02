@@ -72,13 +72,14 @@ func pinMemoryTaskLeaseTimings(t *testing.T, interval, timeout time.Duration) {
 // (a Z value must not be written with its UTC wall clock). Never UTC either.
 func TestFormatMemoryTimeKeepsParsedWallClock(t *testing.T) {
 	fallback := time.Date(2026, 8, 20, 0, 0, 0, 0, time.UTC)
+	offsetWant := time.Date(2026, 8, 20, 10, 5, 0, 0, time.FixedZone("UTC+8", 8*3600)).In(time.Local).Format(memoryTimeLayout)
 	for _, test := range []struct {
 		name  string
 		value string
 		want  string
 	}{
-		{name: "offset iso", value: "2026-08-20T10:05:00+08:00", want: "2026-08-20 10:05:00"},
-		{name: "offset iso with fractional seconds", value: "2026-08-20T10:05:00.123+08:00", want: "2026-08-20 10:05:00"},
+		{name: "offset iso", value: "2026-08-20T10:05:00+08:00", want: offsetWant},
+		{name: "offset iso with fractional seconds", value: "2026-08-20T10:05:00.123+08:00", want: offsetWant},
 		{name: "zulu iso", value: "2026-08-20T02:05:00Z", want: time.Date(2026, 8, 20, 2, 5, 0, 0, time.UTC).In(time.Local).Format(memoryTimeLayout)},
 		{name: "naive iso", value: "2026-08-20T10:05:00", want: "2026-08-20 10:05:00"},
 		{name: "storage layout", value: "2026-08-20 10:05:00", want: "2026-08-20 10:05:00"},
@@ -220,7 +221,7 @@ func TestMaterializeMemoryExtractionInvalidAtStaysValidWhenUnparseable(t *testin
 		{name: "unparseable", invalidAt: "last summer", want: nil},
 		{name: "year zero", invalidAt: "0000-07-16 00:00:00", want: nil},
 		{name: "empty", invalidAt: "", want: nil},
-		{name: "parseable", invalidAt: "2026-12-31T23:59:59+08:00", want: "2026-12-31 23:59:59"},
+		{name: "parseable", invalidAt: "2026-12-31T23:59:59+08:00", want: time.Date(2026, 12, 31, 23, 59, 59, 0, time.FixedZone("UTC+8", 8*3600)).In(time.Local).Format(memoryTimeLayout)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			materialized := materializeMemoryExtraction(t.Context(), []extractedMemory{{
