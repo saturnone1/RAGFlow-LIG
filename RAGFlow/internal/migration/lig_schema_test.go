@@ -64,7 +64,8 @@ func TestMigrateRemovesRetiredLIGVersionRecord(t *testing.T) {
 	if err := Migrate(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	if err := recordVersion(db, ligLegacyVersionID, ligLegacyVersionSummary); err != nil {
+	if err := db.Model(&entity.DatabaseVersion{}).Where("id = ?", ligLegacyVersionID).
+		Update("summary", ligLegacyVersionSummary).Error; err != nil {
 		t.Fatal(err)
 	}
 	if needed, err := NeedsMigration(ctx, db, false); err != nil || !needed {

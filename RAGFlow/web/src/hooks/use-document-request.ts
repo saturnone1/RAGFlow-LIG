@@ -14,8 +14,6 @@
  *  limitations under the License.
  */
 
-import { useHandleFilterSubmit } from '@/components/list-filter-bar/use-handle-filter-submit';
-
 import message from '@/components/ui/message';
 import { IngestionTaskStatus } from '@/constants/knowledge';
 import { ResponseType } from '@/interfaces/database/base';
@@ -38,6 +36,9 @@ import {
   isDocumentStopping,
 } from '@/pages/dataset/dataset/utils';
 import documentStructureService from '@/services/document-structure-service';
+import type { ISourceFolder } from '@/pages/dataset/dataset/dataset-directory-bar';
+import api from '@/utils/api';
+import request from '@/utils/next-request';
 import { buildDocumentIngestPayload } from '@/services/document-ingest-adapter';
 import {
   adaptDocumentFilter,
@@ -70,9 +71,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { IHighlight } from 'react-pdf-highlighter';
 import { useParams } from 'react-router';
 import {
+  clearCancelRequested,
   getCancelRequestInterval,
   markCancelRequested,
   observeStoppingDocuments,
+  snapshotCancelGenerations,
 } from './cancel-stop-loss';
 import { sendDocumentIngest } from './document-ingest-in-flight';
 import {
@@ -88,7 +91,9 @@ import {
   useSetPaginationParams,
 } from './route-hook';
 import { KnowledgeApiAction } from './use-knowledge-request';
+import { getPermissionListParams } from '@/ee/hooks/permission-list-params';
 import { DocumentApiAction, DocumentKeys } from './document-query-keys';
+import { useDocumentListState } from './use-document-list-state';
 
 export { DocumentApiAction, DocumentKeys } from './document-query-keys';
 
@@ -192,15 +197,57 @@ export const useUploadDocument = () => {
   return { uploadDocument: upload, loading, data };
 };
 
-export const useFetchDocumentList = (loop = true) => {
+// The source folders directly under parentPath, so the dataset page can browse
+// a zero-copy source's structure.
+export const useFetchDocumentDirectories = (
+  datasetId?: string,
+  parentPath = '',
+) => {
+  const { data } = useQuery<{ folders: ISourceFolder[] }>({
+    queryKey: ['dataset-source-folders', datasetId, parentPath],
+    enabled: !!datasetId,
+    // A background scan adds folders without any document changing state, so
+    // the navigation bar refreshes itself the same way the list does.
+    refetchInterval: datasetId ? 10000 : false,
+    queryFn: async () => {
+      const { data } = await request.get(
+        api.listDocumentDirectories(datasetId!),
+        {
+          params: { parent_path: parentPath },
+        },
+      );
+      return data?.data ?? { folders: [] };
+    },
+  });
+
+  return { folders: data?.folders ?? [] };
+};
+
+/** Use restored preferences for the first query; debounce edits within a dataset visit. */
+export const useFetchDocumentList = (loop = true, parentPath = '') => {
   const { knowledgeId } = useGetKnowledgeSearchParams();
-  const { searchString, handleInputChange } = useHandleSearchChange();
   const { pagination, setPagination } = useGetPaginationWithRouter();
   const { id } = useParams();
+  const datasetId = knowledgeId || id || '';
+  const {
+    searchString,
+    initialSearch,
+    handleInputChange,
+    filterValue,
+    handleFilterSubmit,
+    checkValue,
+  } = useDocumentListState(datasetId);
   const queryClient = useQueryClient();
-  const debouncedSearchString = useDebounce(searchString, { wait: 500 });
-  const { filterValue, handleFilterSubmit, checkValue } =
-    useHandleFilterSubmit();
+  const search = useMemo(
+    () => ({ initialSearch, value: searchString }),
+    [initialSearch, searchString],
+  );
+  const debouncedSearch = useDebounce(search, { wait: 500 });
+  // A rapid return must not reuse the previous visit's debounced search.
+  const debouncedSearchString =
+    debouncedSearch.initialSearch === initialSearch
+      ? debouncedSearch.value
+      : initialSearch.value;
 
   const {
     data,
@@ -212,10 +259,11 @@ export const useFetchDocumentList = (loop = true) => {
     has_active_tasks?: boolean;
   }>({
     queryKey: DocumentKeys.list(
-      knowledgeId || id,
+      datasetId,
       debouncedSearchString,
       pagination,
       filterValue,
+      parentPath,
     ),
     initialData: { docs: [], total: 0, has_active_tasks: false },
     refetchInterval: (query) => {
@@ -230,6 +278,15 @@ export const useFetchDocumentList = (loop = true) => {
       }
       if (current.has_active_tasks || current.docs.some(isDocumentProcessing)) {
         return 5000;
+      }
+      // A mirrored dataset changes without any document entering a processing
+      // state (a background scan inserts rows), so poll it while it is open.
+      if (
+        current.docs.some((doc) =>
+          (doc.source_type ?? '').startsWith('filesystem'),
+        )
+      ) {
+        return 10000;
       }
       return false;
     },
@@ -262,6 +319,11 @@ export const useFetchDocumentList = (loop = true) => {
           run_status: adaptDocumentRunStatusFilter(run as string[] | undefined),
           return_empty_metadata: returnEmptyMetadata,
           metadata: filterValue.metadata as Record<string, string[]>,
+          ...getPermissionListParams(filterValue),
+          // Always send it: an empty value means "the source root". Omitting it
+          // means "no folder filter", which returns every document of the
+          // dataset and makes the root view look flat.
+          parent_path: parentPath,
         },
       );
       if (ret.data.code === 0) {
@@ -278,14 +340,6 @@ export const useFetchDocumentList = (loop = true) => {
       };
     },
   });
-  const onInputChange: React.ChangeEventHandler<HTMLInputElement> = useCallback(
-    (e) => {
-      setPagination({ page: 1 });
-      handleInputChange(e);
-    },
-    [handleInputChange, setPagination],
-  );
-
   useEffect(() => {
     queryClient.invalidateQueries({
       queryKey: [KnowledgeApiAction.FetchKnowledgeDetail],
@@ -326,7 +380,7 @@ export const useFetchDocumentList = (loop = true) => {
     searchString,
     documents: data.docs,
     pagination: { ...pagination, total: data?.total },
-    handleInputChange: onInputChange,
+    handleInputChange,
     setPagination,
     filterValue,
     handleFilterSubmit,
@@ -377,9 +431,10 @@ export const useFetchDocumentsByIds = (
   return { documents: data.docs, loading };
 };
 
-// get document filter
+/** Distinguish loading/errors from successful empty catalogs before pruning saved filters. */
 export const useGetDocumentFilter = (): {
   filter: IDocumentInfoFilter;
+  filterLoaded: boolean;
   statusCounts: Record<string, number>;
   parsingCount: number;
   pendingCount: number;
@@ -391,8 +446,8 @@ export const useGetDocumentFilter = (): {
   const debouncedSearchString = useDebounce(searchString, { wait: 500 });
   const [open, setOpen] = useState<number>(0);
   const datasetId = knowledgeId || id;
-  const { data } = useQuery({
-    queryKey: DocumentKeys.filter(debouncedSearchString, knowledgeId),
+  const { data, isSuccess } = useQuery({
+    queryKey: DocumentKeys.filter(debouncedSearchString, datasetId),
     queryFn: async () => {
       if (!datasetId) {
         return;
@@ -411,6 +466,7 @@ export const useGetDocumentFilter = (): {
   };
   const statusCounts = data?.filter?.ingestion_status ?? {};
   return {
+    filterLoaded: isSuccess && Boolean(data?.filter),
     filter: data?.filter
       ? adaptDocumentFilter(data.filter)
       : {
@@ -465,6 +521,28 @@ export const useSetDocumentStatus = () => {
   return { setDocumentStatus: mutateAsync, data, loading };
 };
 
+const updateCachedDocumentRows = (
+  queryClient: ReturnType<typeof useQueryClient>,
+  documentIds: string[],
+  updateDoc: (doc: IDocumentInfo) => IDocumentInfo,
+) => {
+  const documentIdSet = new Set(documentIds);
+  queryClient.setQueriesData<{
+    docs: IDocumentInfo[];
+    total: number;
+  }>({ queryKey: DocumentKeys.all() }, (current) => {
+    if (!current) {
+      return current;
+    }
+    return {
+      ...current,
+      docs: current.docs.map((doc) =>
+        documentIdSet.has(doc.id) ? updateDoc(doc) : doc,
+      ),
+    };
+  });
+};
+
 // This hook is used to run a document by its IDs
 export const useRunDocument = () => {
   const queryClient = useQueryClient();
@@ -484,37 +562,7 @@ export const useRunDocument = () => {
       run: number;
       option?: { delete: boolean; apply_kb: boolean };
     }) => {
-      // Optimistically move started documents into an active state so the
-      // 5s list polling starts immediately and the row leaves its idle
-      // action. The task lifecycle is reported via ingestion_status, so
-      // CREATED renders as QUEUED until the next poll observes the real
-      // status (SCHEDULED/RUNNING/COMPLETED/...).
-      if (run === 1) {
-        const documentIdSet = new Set(documentIds);
-        queryClient.setQueriesData<{
-          docs: IDocumentInfo[];
-          total: number;
-        }>({ queryKey: DocumentKeys.all() }, (current) => {
-          if (!current) {
-            return current;
-          }
-          return {
-            ...current,
-            docs: current.docs.map((doc) =>
-              documentIdSet.has(doc.id)
-                ? {
-                    ...doc,
-                    ingestion_status: IngestionTaskStatus.CREATED,
-                    progress: 0,
-                    process_duration: 0,
-                    process_begin_at: dayjs().format('YYYY-MM-DD HH:mm:ss'),
-                    progress_msg: '',
-                  }
-                : doc,
-            ),
-          };
-        });
-      } else if (run === 2) {
+      if (run === 2) {
         // Optimistic STOPPING so the row locks immediately; a fast poll then
         // picks up the real status. Stage timestamps in the same pass so the
         // list's stop-loss can downgrade the interval and retry an overdue
@@ -528,42 +576,78 @@ export const useRunDocument = () => {
         // refetches are dropped the same way.
         await queryClient.cancelQueries({ queryKey: DocumentKeys.all() });
         markCancelRequested(documentIds);
-        const documentIdSet = new Set(documentIds);
-        queryClient.setQueriesData<{
-          docs: IDocumentInfo[];
-          total: number;
-        }>({ queryKey: DocumentKeys.all() }, (current) => {
-          if (!current) {
-            return current;
-          }
-          return {
-            ...current,
-            docs: current.docs.map((doc) =>
-              documentIdSet.has(doc.id)
-                ? {
-                    ...doc,
-                    ingestion_status: IngestionTaskStatus.STOPPING,
-                  }
-                : doc,
-            ),
-          };
-        });
+        updateCachedDocumentRows(queryClient, documentIds, (doc) => ({
+          ...doc,
+          ingestion_status: IngestionTaskStatus.STOPPING,
+        }));
       }
       if (run !== 1 && run !== 2) {
         queryClient.invalidateQueries({
           queryKey: DocumentKeys.all(),
         });
       }
+      const cancelGenerations =
+        run === 1 ? snapshotCancelGenerations(documentIds) : undefined;
       const ret = await kbService.documentIngest(
         buildDocumentIngestPayload({ documentIds, run, option }),
       );
       const code = get(ret, 'data.code');
       if (code === 0) {
-        // For a start request, keep the optimistic running state until the
-        // polling query observes the worker's state. Invalidating here can
-        // immediately fetch the pre-worker "not started" row and disable
-        // polling again.
-        if (run !== 1) {
+        if (run === 1) {
+          // Clear leftover cancel stop-loss trackers captured before this start
+          // began so an overdue cancel marker cannot fire run=2 against the
+          // accepted restart, while preserving any cancel issued in flight.
+          clearCancelRequested(documentIds, cancelGenerations);
+          // Move started documents to CREATED (rendered as QUEUED) only after
+          // the server confirms cleanup + enqueue succeeded, so a failed or
+          // still-cleaning request never flashes a bogus queued state that the
+          // 5s list poll would overwrite back to COMPLETED. When every started
+          // id is already in the list cache, drop any in-flight pre-enqueue
+          // refetch before updating in place; if a newly uploaded document is
+          // not cached yet, invalidate instead so its list fetch is not dropped.
+          const cachedLists = queryClient.getQueriesData<{
+            docs: IDocumentInfo[];
+            total: number;
+          }>({ queryKey: DocumentKeys.all() });
+          const cachedDocIds = new Set(
+            cachedLists.flatMap(
+              ([, page]) => page?.docs.map((doc) => doc.id) ?? [],
+            ),
+          );
+          if (documentIds.every((id) => cachedDocIds.has(id))) {
+            const documentIdSet = new Set(documentIds);
+            // Cancel only cached list queries that hold the started documents,
+            // so an unrelated search or page fetch started while ingest was in
+            // flight is not aborted and left empty.
+            await queryClient.cancelQueries({
+              queryKey: DocumentKeys.all(),
+              predicate: (query) => {
+                const page = query.state.data as
+                  | { docs?: IDocumentInfo[] }
+                  | undefined;
+                return Boolean(
+                  page?.docs?.some((doc) => documentIdSet.has(doc.id)),
+                );
+              },
+            });
+            updateCachedDocumentRows(queryClient, documentIds, (doc) =>
+              isDocumentProcessing(doc)
+                ? doc
+                : {
+                    ...doc,
+                    ingestion_status: IngestionTaskStatus.CREATED,
+                    progress: 0,
+                    process_duration: 0,
+                    process_begin_at: dayjs().format('YYYY-MM-DD HH:mm:ss'),
+                    progress_msg: '',
+                  },
+            );
+          } else {
+            queryClient.invalidateQueries({
+              queryKey: DocumentKeys.all(),
+            });
+          }
+        } else {
           queryClient.invalidateQueries({
             queryKey: DocumentKeys.all(),
           });
@@ -899,7 +983,6 @@ export function useFetchDocumentStructureGraphById(
         )
       : DocumentStructureKeys.graph(datasetId, documentId),
     enabled,
-    initialData: null,
     gcTime: 0,
     placeholderData: keepPreviousData,
     queryFn: async () => {
@@ -1031,11 +1114,24 @@ export function useDeleteDocumentStructureGraph() {
   } = useMutation({
     mutationKey: [DocumentStructureApiAction.DeleteDocumentStructureGraph],
     mutationFn: async (templateId: string) => {
+      const cached = queryClient.getQueryData<{ version?: number } | null>(
+        DocumentStructureKeys.graph(datasetId, documentId),
+      );
+      let expectedVersion = cached?.version;
+      if (expectedVersion === undefined) {
+        const { data: graphData } =
+          await documentStructureService.getDocumentStructureGraph(
+            datasetId,
+            documentId,
+          );
+        expectedVersion = graphData?.data?.version;
+      }
       const { data } =
         await documentStructureService.deleteDocumentStructureGraph(
           datasetId,
           documentId,
           templateId,
+          expectedVersion,
         );
       if (data.code === 0) {
         message.success(i18n.t('message.deleted'));

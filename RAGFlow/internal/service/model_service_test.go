@@ -1,15 +1,33 @@
+//
+//  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
 package service
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"image/color"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/glebarez/sqlite"
@@ -20,6 +38,7 @@ import (
 	"ragflow/internal/entity"
 	modelModule "ragflow/internal/entity/models"
 	"ragflow/internal/permission"
+	"ragflow/internal/testutil"
 )
 
 type remoteModelProbeDriver struct {
@@ -82,108 +101,22 @@ func TestVerifyOCRModelUsesProviderConnectionVerifier(t *testing.T) {
 	}
 }
 
-func TestMonkeyOCREnvConfig(t *testing.T) {
-	t.Setenv(common.EnvMonkeyOCRAPIServer, "http://monkeyocr:7861")
-
-	config := collectEnvConfig(monkeyOCREnvKeys, monkeyOCRDefaultConfig)
-	if config == nil {
-		t.Fatal("collectEnvConfig returned nil")
-	}
-	if config[common.EnvMonkeyOCRAPIServer] != "http://monkeyocr:7861" {
-		t.Fatalf("API server = %#v", config[common.EnvMonkeyOCRAPIServer])
-	}
-	if config[common.EnvMonkeyOCRBackend] != "vlm-engine" {
-		t.Fatalf("backend = %#v", config[common.EnvMonkeyOCRBackend])
-	}
-	if config[common.EnvMonkeyOCRDeleteOutput] != 1 {
-		t.Fatalf("delete output = %#v", config[common.EnvMonkeyOCRDeleteOutput])
-	}
-}
-
-func TestEnsureMonkeyOCRFromEnvSkipsBlankAPIServer(t *testing.T) {
-	t.Setenv(common.EnvMonkeyOCRBackend, "vlm-engine")
-	t.Setenv(common.EnvMonkeyOCRAPIServer, "")
-
-	svc := &ModelProviderService{}
-	if err := svc.ensureMonkeyOCRFromEnv(context.Background(), "tenant-id"); err != nil {
-		t.Fatalf("ensureMonkeyOCRFromEnv: %v", err)
-	}
-}
-
-func TestEnsureUnlimitedOCRFromEnvSkipsBlankServerURL(t *testing.T) {
-	t.Setenv(common.EnvUnlimitedOCRTimeout, "1800")
-	t.Setenv(common.EnvUnlimitedOCRServerURL, "")
-	t.Setenv(common.EnvUnlimitedOCRAPIServer, "")
-
-	svc := &ModelProviderService{}
-	if err := svc.ensureUnlimitedOCRFromEnv(context.Background(), "tenant-id"); err != nil {
-		t.Fatalf("ensureUnlimitedOCRFromEnv: %v", err)
-	}
-}
-
-func TestEnsureUnlimitedOCRFromEnvMapsLowercaseKeys(t *testing.T) {
-	t.Setenv(common.EnvUnlimitedOCRServerURL, "http://127.0.0.1:18000")
-	t.Setenv(common.EnvUnlimitedOCRAPIServer, "http://127.0.0.1:18000")
-	t.Setenv(common.EnvUnlimitedOCRTimeout, "900")
-
-	config := collectEnvConfig(unlimitedOCREnvKeys, unlimitedOCRDefaultConfig)
-	if config == nil {
-		t.Fatal("expected config to be non-nil")
-	}
-	providerConfig := buildUnlimitedOCRProviderConfig(config)
-	if providerConfig["unlimited_ocr_server_url"] != "http://127.0.0.1:18000" {
-		t.Fatalf("unlimited_ocr_server_url = %v", providerConfig["unlimited_ocr_server_url"])
-	}
-	if providerConfig["unlimited_ocr_apiserver"] != "http://127.0.0.1:18000" {
-		t.Fatalf("unlimited_ocr_apiserver = %v", providerConfig["unlimited_ocr_apiserver"])
-	}
-	if providerConfig["unlimited_ocr_timeout"] != "900" {
-		t.Fatalf("unlimited_ocr_timeout = %v", providerConfig["unlimited_ocr_timeout"])
-	}
-}
-
-func TestMonkeyOCRv2EnvConfig(t *testing.T) {
-	t.Setenv(common.EnvMonkeyOCRv2ServerURL, "http://monkeyocrv2:8000")
-	t.Setenv(common.EnvMonkeyOCRv2Timeout, "120")
-
-	config := collectEnvConfig(monkeyOCRv2EnvKeys, monkeyOCRv2DefaultConfig)
-	if config[common.EnvMonkeyOCRv2ServerURL] != "http://monkeyocrv2:8000" {
-		t.Fatalf("server URL = %#v", config[common.EnvMonkeyOCRv2ServerURL])
-	}
-	if config[common.EnvMonkeyOCRv2Timeout] != "120" {
-		t.Fatalf("timeout = %#v", config[common.EnvMonkeyOCRv2Timeout])
-	}
-}
-
-func TestPaddleOCREnvConfig(t *testing.T) {
-	t.Run("ignores deprecated PADDLEOCR_ALGORITHM when set alone", func(t *testing.T) {
-		t.Setenv(common.EnvPaddleOCRBaseUrl, "")
-		t.Setenv(common.EnvPaddleOCRAPIURL, "")
-		t.Setenv(common.EnvPaddleOCRAccessToken, "")
-		t.Setenv("PADDLEOCR_ALGORITHM", "PaddleOCR-VL")
-		if config := collectEnvConfig(paddleOCREnvKeys, paddleOCRDefaultConfig); config != nil {
-			t.Fatalf("collectEnvConfig = %#v, want nil", config)
-		}
+// A healthy self-hosted PaddleX service answers the verification probe with
+// a successful result that holds no recognized text; verification must pass.
+func TestVerifyOCRModelAcceptsPaddleOCRLocalWithoutRecognizedText(t *testing.T) {
+	t.Setenv(common.EnvAllowAnyHost, "true")
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /layout-parsing", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"logId":"a1","errorCode":0,"errorMsg":"Success","result":{"layoutParsingResults":[{"prunedResult":{"width":32,"height":32,"parsing_res_list":[]},"markdown":{"text":"","images":{}}}],"dataInfo":{"type":"image","width":32,"height":32}}}`))
 	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
 
-	t.Run("collects API URL and token without PADDLEOCR_ALGORITHM", func(t *testing.T) {
-		t.Setenv(common.EnvPaddleOCRAPIURL, "https://paddleocr.aistudio-app.com/api")
-		t.Setenv(common.EnvPaddleOCRAccessToken, "tok-123")
-
-		config := collectEnvConfig(paddleOCREnvKeys, paddleOCRDefaultConfig)
-		if config == nil {
-			t.Fatal("collectEnvConfig returned nil")
-		}
-		if config[common.EnvPaddleOCRAPIURL] != "https://paddleocr.aistudio-app.com/api" {
-			t.Fatalf("API URL = %#v", config[common.EnvPaddleOCRAPIURL])
-		}
-		if config[common.EnvPaddleOCRAccessToken] != "tok-123" {
-			t.Fatalf("access token = %#v", config[common.EnvPaddleOCRAccessToken])
-		}
-		if _, hasAlgo := config["PADDLEOCR_ALGORITHM"]; hasAlgo {
-			t.Fatalf("unexpected PADDLEOCR_ALGORITHM in config: %#v", config["PADDLEOCR_ALGORITHM"])
-		}
-	})
+	driver := modelModule.NewPaddleOCRLocalModel(nil, modelModule.URLSuffix{OCR: "layout-parsing"})
+	baseURL := server.URL
+	if err := verifyOCRModel(t.Context(), driver, "PP-StructureV3", &modelModule.APIConfig{BaseURL: &baseURL}); err != nil {
+		t.Fatalf("verifyOCRModel rejected a healthy PaddleOCR.local service: %v", err)
+	}
 }
 
 func TestValidateEmbeddingModel(t *testing.T) {
@@ -370,8 +303,10 @@ func TestVerifyProviderModelVerifiesDecisionModels(t *testing.T) {
 	if err != nil {
 		t.Fatalf("verifyProviderModel() error = %v", err)
 	}
-	if driver.decideCalls != 1 {
-		t.Fatalf("Decide calls = %d, want 1", driver.decideCalls)
+	// Two probes: the noul one that verification requires, and the choice one
+	// that reports whether memory triage can run against this endpoint.
+	if driver.decideCalls != 2 {
+		t.Fatalf("Decide calls = %d, want 2 (noul probe + choice capability probe)", driver.decideCalls)
 	}
 	if driver.decidedModel != "decision-model-preview" {
 		t.Fatalf("Decide model = %q, want decision-model-preview", driver.decidedModel)
@@ -401,18 +336,181 @@ func TestVerifyProviderModelNamesUnverifiableTypes(t *testing.T) {
 	}
 }
 
-// OCR services decode the verification image before recognizing anything, so
-// an image that fails to decode fails verification of a working model.
-func TestMinimalPNGDecodes(t *testing.T) {
-	img, err := png.Decode(bytes.NewReader(minimalPNG()))
+func serveOvisOCR3Completion(t *testing.T, w http.ResponseWriter, r *http.Request, alias string) {
+	t.Helper()
+	var req struct {
+		Model    string
+		Messages []struct{ Content []struct{ Type, Text string } }
+		Template map[string]bool `json:"chat_template_kwargs"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		t.Error(err)
+		return
+	}
+	thinking, set := req.Template["enable_thinking"]
+	if r.Method != http.MethodPost || req.Model != alias || !set || thinking {
+		t.Error("expected a POST for the selected alias with thinking disabled")
+	}
+	if len(req.Messages) != 1 || len(req.Messages[0].Content) != 2 || req.Messages[0].Content[0].Type != "image_url" ||
+		!strings.Contains(req.Messages[0].Content[1].Text, "Markdown") {
+		t.Error("expected an image followed by the OvisOCR3 Markdown prompt")
+	}
+	if r.Header.Get("Authorization") != "Bearer test-key" {
+		http.Error(w, "denied", http.StatusForbidden)
+		return
+	}
+	fmt.Fprint(w, `{"choices":[{"message":{"content":"test"},"finish_reason":"stop"}]}`)
+}
+
+// A successful /models lookup does not imply the selected model can run.
+func TestVerifyProviderModelWithOvisOCR3(t *testing.T) {
+	t.Setenv(common.EnvAllowAnyHost, "true")
+	const alias = "custom-ocr"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/v1/models":
+			fmt.Fprint(w, `{"data":[{"id":"custom-ocr"}]}`)
+		case "/v1/chat/completions":
+			serveOvisOCR3Completion(t, w, r, alias)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	driver, err := modelModule.NewModelFactory().CreateModelDriver("OvisOCR3", nil, modelModule.URLSuffix{Chat: "chat/completions", Models: "models"})
 	if err != nil {
-		t.Fatalf("decode verification image: %v", err)
+		t.Fatal(err)
 	}
-	if bounds := img.Bounds(); bounds.Dx() != 1 || bounds.Dy() != 1 {
-		t.Fatalf("verification image bounds = %v, want 1x1", bounds)
+	driver = driver.NewInstance(map[string]string{"default": server.URL + "/v1"})
+	key := "read-only"
+	cfg := &modelModule.APIConfig{ApiKey: &key}
+	models, err := driver.ListModels(t.Context(), cfg)
+	if err != nil || len(models) != 1 || models[0].Name != alias || !reflect.DeepEqual(models[0].ModelTypes, []string{"ocr"}) {
+		t.Fatalf("discovery returned %+v, err=%v", models, err)
 	}
-	if r, g, b, _ := img.At(0, 0).RGBA(); r != 0xffff || g != 0xffff || b != 0xffff {
-		t.Fatalf("verification image pixel = %v, want white", img.At(0, 0))
+	info := []CheckConnectionModelInfo{{ModelName: alias, ModelTypes: models[0].ModelTypes}}
+	if result, err := verifyProviderModel(t.Context(), driver, nil, cfg, info); err == nil || result[alias] != entity.ModelVerifyFail {
+		t.Fatalf("forbidden model: result=%v, err=%v", result, err)
+	}
+	key = "test-key"
+	if result, err := verifyProviderModel(t.Context(), driver, nil, cfg, info); err != nil || result[alias] != entity.ModelVerifySuccess {
+		t.Fatalf("authorized model: result=%v, err=%v", result, err)
+	}
+}
+
+func TestOvisOCR3RequiresEnrolledModel(t *testing.T) {
+	t.Setenv(common.EnvAllowAnyHost, "true")
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		fmt.Fprint(w, `{"choices":[{"message":{"content":"ok"}}]}`)
+	}))
+	defer server.Close()
+
+	db := setupModelProviderServiceTestDB(t)
+	useModelProviderServiceTestDB(t, db)
+	ctx := serviceTestContext(t, "owner", "owner")
+	provider := &entity.TenantModelProvider{ID: "p", TenantID: "owner", UserID: "owner", ProviderName: "OvisOCR3"}
+	instance := &entity.TenantModelInstance{ID: "i", ProviderID: provider.ID, InstanceName: "default", Status: "active", Extra: fmt.Sprintf(`{"base_url":%q}`, server.URL)}
+	for _, row := range []any{provider, instance} {
+		if err := db.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	const name = "ATH-MaaS/OvisOCR3"
+	const ref = name + "@default@OvisOCR3"
+	service := NewModelCallService()
+	check := func(ctx context.Context, ref string, allowed bool) {
+		t.Helper()
+		before := calls.Load()
+		result, code, err := service.OCRFile(ctx, ref, minimalPNG(), nil, nil)
+		sent := calls.Load() - before
+		if allowed {
+			if err != nil || code != common.CodeSuccess || result == nil || sent != 1 {
+				t.Errorf("enrolled %q: code=%v err=%v requests=%d", ref, code, err, sent)
+			}
+		} else if !errors.Is(err, errModelConfigUnavailable) || code != common.CodeNotFound || result != nil || sent != 0 {
+			t.Errorf("unauthorized %q: code=%v err=%v requests=%d", ref, code, err, sent)
+		}
+	}
+	check(ctx, ref, false)
+	check(ctx, name+"@OvisOCR3", false)
+	model := &entity.TenantModel{ID: "m", ProviderID: provider.ID, InstanceID: instance.ID, ModelName: name, ModelType: int(entity.ModelTypeOCR), Status: "active"}
+	if err := db.Create(model).Error; err != nil {
+		t.Fatal(err)
+	}
+	check(ctx, ref, true)
+	check(ctx, name+"@OvisOCR3", true)
+	check(ctx, model.ID, true)
+	check(serviceTestContext(t, "other", "other"), model.ID, false)
+	if err := db.Model(model).Update("status", "inactive").Error; err != nil {
+		t.Fatal(err)
+	}
+	check(ctx, ref, false)
+	check(ctx, model.ID, false)
+	if err := db.Model(model).Updates(map[string]any{"status": "active", "model_type": int(entity.ModelTypeChat)}).Error; err != nil {
+		t.Fatal(err)
+	}
+	check(ctx, ref, false)
+	check(ctx, model.ID, false)
+}
+
+func TestVerifyProviderModelWithPaddleOCR(t *testing.T) {
+	t.Setenv(common.EnvAllowAnyHost, "true")
+
+	const model = "PP-OCRv6"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v2/ocr/jobs":
+			if got := r.FormValue("model"); got != model {
+				t.Errorf("submitted model = %q, want %q", got, model)
+			}
+			file, header, err := r.FormFile("file")
+			if err != nil {
+				t.Errorf("read uploaded verification image: %v", err)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			defer file.Close()
+			if header.Filename != "document.png" {
+				t.Errorf("uploaded filename = %q, want document.png", header.Filename)
+			}
+			img, err := png.Decode(file)
+			if err != nil {
+				t.Errorf("decode verification image: %v", err)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			bounds := img.Bounds()
+			for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+				for x := bounds.Min.X; x < bounds.Max.X; x++ {
+					if color.GrayModel.Convert(img.At(x, y)).(color.Gray).Y < 128 {
+						_, _ = fmt.Fprint(w, `{"data":{"jobId":"with-text"}}`)
+						return
+					}
+				}
+			}
+			_, _ = fmt.Fprint(w, `{"data":{"jobId":"blank"}}`)
+		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v2/ocr/jobs/"):
+			jobID := strings.TrimPrefix(r.URL.Path, "/api/v2/ocr/jobs/")
+			_, _ = fmt.Fprintf(w, `{"data":{"state":"done","resultUrl":{"jsonUrl":"http://%s/result/%s"}}}`, r.Host, jobID)
+		case r.Method == http.MethodGet && r.URL.Path == "/result/with-text":
+			_, _ = fmt.Fprintln(w, `{"result":{"ocrResults":[{"prunedResult":{"rec_texts":["test"]}}]}}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/result/blank":
+			_, _ = fmt.Fprintln(w, `{"result":{"ocrResults":[{"prunedResult":{"rec_texts":[]}}]}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	apiKey := fmt.Sprintf(`{"paddleocr_api_url":%q,"paddleocr_access_token":"test-token"}`, server.URL+"/api")
+	driver := modelModule.NewPaddleOCRModel(nil, modelModule.URLSuffix{OCR: "v2/ocr/jobs"})
+	result, err := verifyProviderModel(t.Context(), driver, nil, &modelModule.APIConfig{ApiKey: &apiKey},
+		[]CheckConnectionModelInfo{{ModelName: model, ModelTypes: []string{"ocr"}}})
+	if err != nil || result[model] != entity.ModelVerifySuccess {
+		t.Fatalf("verification result = %v, error = %v, want success", result, err)
 	}
 }
 
@@ -550,7 +648,7 @@ func TestModelInfoWithTenantExtraAppliesEmbeddingConstraints(t *testing.T) {
 
 func setupModelProviderServiceTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{TranslateError: true})
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: testutil.NewDBLogger(), TranslateError: true})
 	if err != nil {
 		t.Fatalf("failed to open sqlite: %v", err)
 	}
@@ -1894,5 +1992,39 @@ func TestCreateProviderInstanceUsesActiveTenantProvider(t *testing.T) {
 	}
 	if created.ProviderID != "provider-2" {
 		t.Fatalf("created instance provider_id = %q, want provider-2", created.ProviderID)
+	}
+}
+
+// TestListModelsDoesNotProvisionFromEnv is a regression guard for removing the
+// ensure_*_from_env path. Listing models as a tenant owner must NOT silently
+// create OCR provider instances from process environment variables: instances
+// are created explicitly through the model-provider API or UI only.
+func TestListModelsDoesNotProvisionFromEnv(t *testing.T) {
+	db := setupModelProviderServiceTestDB(t)
+	useModelProviderServiceTestDB(t, db)
+	if err := db.AutoMigrate(&entity.Tenant{}); err != nil {
+		t.Fatalf("migrate tenant: %v", err)
+	}
+	if err := db.Create(&entity.Tenant{ID: "tenant-1"}).Error; err != nil {
+		t.Fatalf("create tenant: %v", err)
+	}
+	service := NewModelProviderService()
+	// userID == tenantID makes serviceTestContext seed an owner membership,
+	// which is required for ListModels to enter the env-provisioning block.
+	ctx := serviceTestContext(t, "tenant-1", "tenant-1")
+
+	t.Setenv(common.EnvXiaomiOCRServerURL, "http://primary:8000/v1")
+	t.Setenv(common.EnvXiaomiOCRAPIServer, "http://alias:8000/v1")
+
+	if _, _, err := service.ListModelsForUserInTenant(ctx, "tenant-1", nil, "", ""); err != nil {
+		t.Fatalf("ListModelsForUserInTenant: %v", err)
+	}
+
+	var providers []entity.TenantModelProvider
+	if err := db.Where("provider_name = ?", "XiaomiOCR").Find(&providers).Error; err != nil {
+		t.Fatalf("query XiaomiOCR providers: %v", err)
+	}
+	if len(providers) != 0 {
+		t.Fatalf("listing models auto-created %d XiaomiOCR provider(s) from env; want 0", len(providers))
 	}
 }

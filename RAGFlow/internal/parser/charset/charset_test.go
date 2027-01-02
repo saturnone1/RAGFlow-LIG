@@ -1,3 +1,19 @@
+//
+//  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
 package charset
 
 import (
@@ -6,6 +22,7 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/text/encoding"
+	"golang.org/x/text/encoding/charmap"
 	"golang.org/x/text/encoding/japanese"
 	"golang.org/x/text/encoding/korean"
 	"golang.org/x/text/encoding/simplifiedchinese"
@@ -229,6 +246,14 @@ func TestDecodeToUTF8_HZGB2312Hint(t *testing.T) {
 	}
 	if !utf8.Valid(out) {
 		t.Fatal("decoded HZ output must be valid UTF-8")
+	}
+}
+
+func TestDecodeToUTF8_XMLStylesheetDoesNotSetEncoding(t *testing.T) {
+	const src = `<?xml-stylesheet type="text/xsl" href="style.xsl?encoding=iso-8859-1"?><html><body>café</body></html>`
+	out, label := DecodeToUTF8([]byte(src), "application/xhtml+xml")
+	if string(out) != src || label != "utf-8" {
+		t.Errorf("got (%q, %q), want the input unchanged as utf-8", out, label)
 	}
 }
 
@@ -728,6 +753,28 @@ func TestDecodeToUTF8_DropsByteOrderMark(t *testing.T) {
 	}
 }
 
+func TestDecodeToUTF8_PreservesReplacementRuneWithBOM(t *testing.T) {
+	const src = "name,notes\nWidget,previously decoded \ufffd; 検品済み\n"
+	for _, tc := range []struct {
+		label string
+		order unicode.Endianness
+	}{
+		{"utf-16le", unicode.LittleEndian},
+		{"utf-16be", unicode.BigEndian},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			data, err := unicode.UTF16(tc.order, unicode.UseBOM).NewEncoder().Bytes([]byte(src))
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, label := DecodeToUTF8(data, "text/csv")
+			if string(out) != src || label != tc.label {
+				t.Fatalf("DecodeToUTF8 = (%q, %q), want (%q, %q)", out, label, src, tc.label)
+			}
+		})
+	}
+}
+
 func TestDecodeToUTF8_KeepsNonLeadingZeroWidthNoBreakSpace(t *testing.T) {
 	src := "a\ufeffb"
 	out, _ := DecodeToUTF8([]byte(src), "text/plain")
@@ -753,5 +800,79 @@ func TestDecodeToUTF8_CP949Hint(t *testing.T) {
 		if string(got) != want || label != wantLabel {
 			t.Errorf("DecodeToUTF8(hint=%q) = (%q, %q), want (%q, %q)", hint, got, label, want, wantLabel)
 		}
+	}
+}
+
+func TestDecodeWithCharset_ValidUTF8WithReplacementChar(t *testing.T) {
+	// Valid UTF-8 containing a literal U+FFFD (0xEF 0xBF 0xBD) must be accepted
+	// rather than rejected as invalid UTF-8 and sent into fallback decoders.
+	const want = "price: \ufffd100"
+	payload := []byte(want)
+
+	for _, cs := range []string{"utf-8", "UTF-8", ""} {
+		got, err := decodeWithCharset(payload, cs)
+		if err != nil || got != want {
+			t.Errorf("decodeWithCharset(%q, %q) = (%q, %v), want (%q, nil)", payload, cs, got, err, want)
+		}
+	}
+
+	got, label, ok := decodeFirstCharsetMatch(payload, []string{"utf-8", "gb18030", "iso-8859-1"})
+	if !ok || label != "utf-8" || got != want {
+		t.Errorf("decodeFirstCharsetMatch = (%q, %q, %v), want (%q, %q, true)", got, label, ok, want, "utf-8")
+	}
+
+	// Genuinely invalid UTF-8 byte sequences must still be rejected.
+	for _, invalid := range [][]byte{{0xff, 0xfe}, {0xe4, 0xb8}, {0xA4, 0xA4, 0xA4, 0xE5}} {
+		if _, err := decodeWithCharset(invalid, "utf-8"); err == nil {
+			t.Errorf("decodeWithCharset(%x, \"utf-8\") succeeded, want error", invalid)
+		}
+	}
+}
+
+// TestDecodeToUTF8_UndeclaredCharset covers files saved in a legacy code page
+// without any declaration. chardet names the Cyrillic, Greek, Arabic and Hebrew
+// charsets, but scores them below charsetDetectConfidence. The CJK and Latin files
+// are those that such a guess would garble: the CJK decoders have to run before it,
+// and Latin text has to keep its accents.
+func TestDecodeToUTF8_UndeclaredCharset(t *testing.T) {
+	cases := []struct {
+		name  string
+		hint  string
+		enc   encoding.Encoding
+		label string
+		text  string
+	}{
+		{"russian csv", "text/plain", charmap.Windows1251, "windows-1251", "Наименование;Количество;Цена\r\nБолт М8;100;12,50\r\nГайка М8;250;4,20\r\nСаморез;1000;0,95\r\n"},
+		{"russian short values", "text/plain", charmap.Windows1251, "windows-1251", "id;Оплачено\r\n1;Да\r\n2;Нет\r\n3;Да\r\n"},
+		{"russian text", "text/plain", charmap.Windows1251, "windows-1251", "Гарантийный срок на оборудование составляет двенадцать месяцев со дня передачи товара покупателю."},
+		{"russian koi8-r", "text/plain", charmap.KOI8R, "koi8-r", "Поставщик обязан устранить недостатки в течение десяти рабочих дней."},
+		{"ukrainian text", "text/plain", charmap.Windows1251, "windows-1251", "Гарантійний строк на обладнання становить дванадцять місяців з дня передачі товару покупцеві."},
+		{"greek text", "text/plain", charmap.Windows1253, "windows-1253", "Άρθρο 5. Η εγγύηση του εξοπλισμού είναι δώδεκα μήνες από την ημερομηνία παράδοσης."},
+		{"greek text iso-8859-7", "text/plain", charmap.ISO8859_7, "iso-8859-7", "Άρθρο 5. Η εγγύηση του εξοπλισμού είναι δώδεκα μήνες από την ημερομηνία παράδοσης."},
+		{"greek text with paragraph signs", "text/plain", charmap.Windows1253, "windows-1253", "¶Ο πωλητής εγγυάται το προϊόν (Άρθρο 5).\r\n¶Η εγγύηση δεν καλύπτει:\r\n¶α) ζημιές από νερό,\r\n¶β) ζημιές από φωτιά,\r\n¶βλάβες από πτώση\r\n¶και φθορά."},
+		{"arabic text", "text/plain", charmap.Windows1256, "windows-1256", "مدة الضمان على المعدات اثنا عشر شهرا من تاريخ تسليم البضاعة إلى المشتري."},
+		{"hebrew text", "text/plain", charmap.Windows1255, "windows-1255", "תקופת האחריות על הציוד היא שנים עשר חודשים מיום מסירת הטובין לקונה."},
+		{"long ASCII table before the text", "text/plain", charmap.Windows1251, "windows-1251", strings.Repeat("1001;22;17;4;9\r\n", 100) + "Итого по складу;Количество принятых и отгруженных товаров\r\n"},
+		{"gbk weekday column", "text/csv", simplifiedchinese.GBK, "gb18030", "id,day\r\n1,周三\r\n2,周四\r\n3,周五\r\n"},
+		{"half-width katakana bank rows", "text/csv", japanese.ShiftJIS, "shift_jis", "2,0001,001,1,1234567,ﾔﾏﾀﾞ ﾀﾛｳ,10000\r\n2,0001,001,1,1234568,ﾏﾂﾓﾄ ﾊﾅｺ,10001\r\n2,0001,001,1,1234569,ﾐﾔﾓﾄ ﾌﾐｺ,10002\r\n"},
+		{"french status column", "text/csv", charmap.ISO8859_1, "iso-8859-1", "id;état\r\n1;créé\r\n2;modifié\r\n3;créé\r\n"},
+		{"icelandic message", "text/csv", charmap.ISO8859_1, "iso-8859-1", "Ert þú þá á leiðinni?"},
+		{"spanish accents", "text/csv", charmap.ISO8859_1, "iso-8859-1", "id;texto\r\n1;áéíóú\r\n2;áéíóú\r\n"},
+		{"spanish text", "text/csv", charmap.ISO8859_1, "iso-8859-1", "También se permiten vocales con acento (áéíóú y àèìòù) según el país."},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			data, err := tc.enc.NewEncoder().Bytes([]byte(tc.text))
+			if err != nil {
+				t.Fatalf("encode: %v", err)
+			}
+			got, label := DecodeToUTF8(data, tc.hint)
+			if string(got) != tc.text {
+				t.Errorf("got %q (%s), want %q", got, label, tc.text)
+			}
+			if label != tc.label {
+				t.Errorf("got label %q, want %q", label, tc.label)
+			}
+		})
 	}
 }

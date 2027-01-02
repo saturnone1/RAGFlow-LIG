@@ -1,3 +1,19 @@
+/*
+ *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
+ *
+ *  Licensed under the Apache License, Version 2.0 (the "License");
+ *  you may not use this file except in compliance with the License.
+ *  You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing, software
+ *  distributed under the License is distributed on an "AS IS" BASIS,
+ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *  See the License for the specific language governing permissions and
+ *  limitations under the License.
+ */
+
 import controlLocale from 'i18next';
 'use client';
 
@@ -125,7 +141,7 @@ export const TransferList = memo(function ({
             )
             .map((item) => (
               <li
-                className="flex items-center gap-1.5 text-sm hover:bg-muted rounded-xl"
+                className="flex items-center gap-1.5 text-sm hover:bg-bg-card rounded-xl"
                 key={item.key}
               >
                 <button
@@ -136,9 +152,9 @@ export const TransferList = memo(function ({
                   }
                 >
                   {item.selected ? (
-                    <SquareCheckIcon className="h-5 w-5 text-muted-foreground/50" />
+                    <SquareCheckIcon className="h-5 w-5 text-text-secondary/50" />
                   ) : (
-                    <SquareIcon className="h-5 w-5 text-muted-foreground/50" />
+                    <SquareIcon className="h-5 w-5 text-text-secondary/50" />
                   )}
                   {item.label}
                 </button>
@@ -171,7 +187,7 @@ export const TransferList = memo(function ({
             )
             .map((item) => (
               <li
-                className="flex items-center gap-1.5 text-sm hover:bg-muted rounded-xl group"
+                className="flex items-center gap-1.5 text-sm hover:bg-bg-card rounded-xl group"
                 key={item.key}
               >
                 <button
@@ -184,9 +200,9 @@ export const TransferList = memo(function ({
                   {item.disabled ? (
                     <span className="size-4"></span>
                   ) : item.selected ? (
-                    <SquareCheckIcon className="h-4 w-4 text-muted-foreground/50" />
+                    <SquareCheckIcon className="h-4 w-4 text-text-secondary/50" />
                   ) : (
-                    <SquareIcon className="h-4 w-4 text-muted-foreground/50" />
+                    <SquareIcon className="h-4 w-4 text-text-secondary/50" />
                   )}
                   {item.label}
                 </button>

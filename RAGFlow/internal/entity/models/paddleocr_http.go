@@ -270,7 +270,10 @@ func paddleHTTPStatusError(endpoint string, status int) error {
 func paddleHTTPTransportError(ctx context.Context, endpoint string, err error) error {
 	label := paddleEndpointLabel(endpoint)
 	if ctx.Err() != nil {
-		return fmt.Errorf("PaddleOCR request cancelled or timed out (%s): %w", label, ctx.Err())
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return fmt.Errorf("PaddleOCR request deadline exceeded (%s): %w", label, ctx.Err())
+		}
+		return fmt.Errorf("PaddleOCR request cancelled (%s): %w", label, ctx.Err())
 	}
 	var authority x509.UnknownAuthorityError
 	var hostname x509.HostnameError
@@ -291,6 +294,45 @@ func paddleHTTPTransportError(ctx context.Context, endpoint string, err error) e
 		return fmt.Errorf("PaddleOCR cloud protocol refuses a non-public address; use the HTTP provider for an internal gateway (%s)", label)
 	}
 	return fmt.Errorf("PaddleOCR HTTP endpoint is unreachable (%s)", label)
+}
+
+func paddleSecrets(api *APIConfig) []string {
+	if api == nil || api.ApiKey == nil {
+		return nil
+	}
+	key := strings.TrimSpace(*api.ApiKey)
+	if key == "" {
+		return nil
+	}
+	secrets := []string{key}
+	trimmed := strings.TrimSpace(strings.TrimPrefix(strings.ToLower(key), "bearer"))
+	if strings.HasPrefix(strings.ToLower(key), "bearer ") {
+		secrets = append(secrets, trimmed)
+	}
+	return secrets
+}
+
+func redactPaddleSecrets(text string, secrets ...string) string {
+	for _, secret := range secrets {
+		secret = strings.TrimSpace(secret)
+		if secret == "" {
+			continue
+		}
+		for _, variant := range []string{secret, url.QueryEscape(secret)} {
+			if variant != "" {
+				text = strings.ReplaceAll(text, variant, "[REDACTED]")
+			}
+		}
+	}
+	return text
+}
+
+func safePaddleStatusError(status int, body string, secrets ...string) *APIStatusError {
+	body = strings.TrimSpace(redactPaddleSecrets(body, secrets...))
+	if status == http.StatusRequestEntityTooLarge && body == "" {
+		body = "file too large"
+	}
+	return &APIStatusError{Status: status, Body: body}
 }
 
 func (p *PaddleOCRLocalModel) postHTTP(ctx context.Context, data []byte, fileType int, options paddleHTTPOptions) (*OCRFileResponse, error) {
@@ -356,16 +398,19 @@ func (p *PaddleOCRLocalModel) postHTTP(ctx context.Context, data []byte, fileTyp
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	response, err := client.Do(request)
 	label := paddleEndpointLabel(options.endpoint)
+	secrets := append([]string{options.token}, paddleSecrets(&APIConfig{ApiKey: &options.token})...)
 	if err != nil {
-		return nil, paddleHTTPTransportError(ctx, options.endpoint, err)
+		return nil, fmt.Errorf("%w: failed to send request to local PaddleOCR: %w", ErrPaddleOCRNoReplay, paddleHTTPTransportError(ctx, options.endpoint, err))
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return nil, paddleHTTPStatusError(options.endpoint, response.StatusCode)
+		readBody, _ := io.ReadAll(io.LimitReader(response.Body, 64*1024))
+		statusErr := safePaddleStatusError(response.StatusCode, string(readBody), secrets...)
+		return nil, fmt.Errorf("%w: %w", ErrPaddleOCRNoReplay, statusErr)
 	}
 	content, err := io.ReadAll(response.Body)
 	if err != nil {
-		return nil, fmt.Errorf("PaddleOCR HTTP response read failed (%s)", label)
+		return nil, fmt.Errorf("%w: PaddleOCR HTTP response read failed (%s)", ErrPaddleOCRNoReplay, label)
 	}
 	if options.format == "ais" {
 		return parseAISResponse(content, data)
@@ -373,19 +418,26 @@ func (p *PaddleOCRLocalModel) postHTTP(ctx context.Context, data []byte, fileTyp
 	if options.responseFormat == "text" && len(options.responsePath) == 0 && strings.Contains(strings.ToLower(response.Header.Get("Content-Type")), "json") {
 		var text *string
 		if json.Unmarshal(content, &text) != nil || text == nil {
-			return nil, fmt.Errorf("PaddleOCR HTTP text mapping requires a JSON string or a response path selecting text (%s)", label)
+			return nil, fmt.Errorf("%w: PaddleOCR HTTP text mapping requires a JSON string or a response path selecting text (%s)", ErrPaddleOCRNoReplay, label)
 		}
 	}
 	mapped, err := mapPaddleResponse(content, options)
 	if err != nil {
-		return nil, fmt.Errorf("PaddleOCR HTTP response mapping failed (%s): %w", label, err)
+		return nil, fmt.Errorf("%w: PaddleOCR HTTP response mapping failed (%s): %s", ErrPaddleOCRNoReplay, label, redactPaddleSecrets(err.Error(), secrets...))
 	}
 	result, err := parsePaddleOCRResultBody(mapped)
 	if err != nil {
-		return nil, fmt.Errorf("PaddleOCR HTTP returned an invalid or failed inference response (%s)", label)
+		safe := strings.TrimSpace(redactPaddleSecrets(err.Error(), secrets...))
+		if safe == "" {
+			safe = "invalid or failed inference response"
+		}
+		return nil, fmt.Errorf("%w: PaddleOCR HTTP returned an invalid or failed inference response (%s): %s", ErrPaddleOCRNoReplay, label, safe)
 	}
 	if len(result.Warnings) > 0 {
-		return nil, fmt.Errorf("PaddleOCR HTTP returned partial page failures (%s)", label)
+		return nil, fmt.Errorf("%w: PaddleOCR HTTP returned partial page failures (%s)", ErrPaddleOCRNoReplay, label)
+	}
+	if result.Text != nil && strings.TrimSpace(*result.Text) == "" && options.inputMode != "images" {
+		return nil, fmt.Errorf("%w: PaddleOCR HTTP returned an invalid or failed inference response (%s): parsed empty text", ErrPaddleOCRNoReplay, label)
 	}
 	return result, nil
 }

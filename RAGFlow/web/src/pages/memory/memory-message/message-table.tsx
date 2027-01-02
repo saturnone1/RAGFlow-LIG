@@ -1,4 +1,21 @@
+/*
+ *  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
+ *
+ *  Licensed under the Apache License, Version 2.0 (the "License");
+ *  you may not use this file except in compliance with the License.
+ *  You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing, software
+ *  distributed under the License is distributed on an "AS IS" BASIS,
+ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *  See the License for the specific language governing permissions and
+ *  limitations under the License.
+ */
+
 import controlLocale from 'i18next';
+import { DataTableContent } from '@/components/data-table';
 import {
   ConfirmDeleteDialog,
   ConfirmDeleteDialogNode,
@@ -11,13 +28,6 @@ import { Button } from '@/components/ui/button';
 import { Modal } from '@/components/ui/modal/modal';
 import { RAGFlowPagination } from '@/components/ui/ragflow-pagination';
 import { Switch } from '@/components/ui/switch';
-import {
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { RunningStatus } from '@/constants/knowledge';
 import { Pagination } from '@/interfaces/common';
 import { cn } from '@/lib/utils';
@@ -35,7 +45,6 @@ import {
   SortingState,
   VisibilityState,
   createColumnHelper,
-  flexRender,
   getCoreRowModel,
   getExpandedRowModel,
   getFilteredRowModel,
@@ -164,10 +173,12 @@ export function MemoryTable({
   const [logInfo, setLogInfo] = useState<ILogInfo>();
   const showLog = (row: Row<IMessageInfo>) => {
     const task = row.original.task;
+    const events = task.progress_events;
     const logDetail = {
       startTime: formatDate(task.create_time),
       status: getTaskStatus(task.progress),
-      details: task.progress_msg,
+      details: events?.length ? '' : task.progress_msg,
+      events: events?.length ? events : undefined,
     } as unknown as ILogInfo;
     setLogInfo(logDetail);
     setIsModalVisible(true);
@@ -248,10 +259,15 @@ export function MemoryTable({
         accessorKey: 'valid_at',
         header: () => <span>{t('memory.messages.validDate')}</span>,
         cell: ({ row }) => {
-          const value = row.getValue<string>('valid_at');
+          const value = row.original.valid_at;
+          const time = row.original.valid_at_time;
           return (
             <div className="text-sm ">
-              {value && value !== 'None' ? formatDate(value) : value}
+              {time != null
+                ? formatDate(time)
+                : value && value !== 'None'
+                  ? formatDate(value)
+                  : value}
             </div>
           );
         },
@@ -260,10 +276,15 @@ export function MemoryTable({
         accessorKey: 'forget_at',
         header: () => <span>{t('memory.messages.forgetAt')}</span>,
         cell: ({ row }) => {
-          const value = row.getValue<string>('forget_at');
+          const value = row.original.forget_at;
+          const time = row.original.forget_at_time;
           return (
             <div className="text-sm ">
-              {value && value !== 'None' ? formatDate(value) : value}
+              {time != null
+                ? formatDate(time)
+                : value && value !== 'None'
+                  ? formatDate(value)
+                  : value}
             </div>
           );
         },
@@ -340,7 +361,7 @@ export function MemoryTable({
                 variant={'delete'}
                 disabled={disabledRowFunc(row)}
                 className="bg-transparent"
-                aria-label={controlLocale.t('controls.edit')}
+                aria-label={controlLocale.t('controls.delete')}
                 onClick={() => {
                   handleClickDeleteMessage(row.original);
                 }}
@@ -412,48 +433,14 @@ export function MemoryTable({
           />
         }
       >
-        <TableHeader>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <TableHead key={header.id}>
-                  {header.isPlaceholder
-                    ? null
-                    : flexRender(
-                        header.column.columnDef.header,
-                        header.getContext(),
-                      )}
-                </TableHead>
-              ))}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody className="relative">
-          {table.getRowModel().rows.length ? (
-            table.getRowModel().rows.map((row) => (
-              <TableRow
-                key={row.id}
-                data-state={row.getIsSelected() && 'selected'}
-                className="group"
-              >
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell
-                    key={cell.id}
-                    className={cell.column.columnDef.meta?.cellClassName}
-                  >
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))
-          ) : (
-            <TableRow>
-              <TableCell colSpan={columns.length} className="h-24 text-center">
-                <Empty type={EmptyType.Data} />
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
+        <DataTableContent
+          table={table}
+          columnsLength={columns.length}
+          bodyClassName="relative"
+          rowClassName="group"
+          emptyContent={<Empty type={EmptyType.Data} />}
+          applyColumnCellClassName
+        />
       </PaginatedTableLayout>
       {showDeleteDialog && (
         <ConfirmDeleteDialog

@@ -206,13 +206,8 @@ func buildMinimaxRequestBody(config *ChatConfig, modelName string, messages []Me
 			}
 		}
 	}
-	if alwaysThinking || isM3 {
-		history := body["messages"].([]map[string]any)
-		for i, message := range messages {
-			if message.Role == "assistant" && message.ReasoningContent != "" {
-				history[i]["reasoning_content"] = message.ReasoningContent
-			}
-		}
+	if alwaysThinking || isM3 || model == "deepseek-flash" {
+		attachReasoningContent(body, messages)
 	}
 	return body, nil
 }

@@ -49,7 +49,7 @@ const UserSettingTeam = () => {
         className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
       >
         <TeamAccessGuide />
-        <Card className="bg-transparent border-none">
+        <Card className="bg-transparent border-none shadow-none">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4">
             {/* <User className="mr-2 h-5 w-5 text-[#1677ff]" /> */}
             <CardTitle className="text-2xl">
@@ -75,7 +75,7 @@ const UserSettingTeam = () => {
           </CardContent>
         </Card>
 
-        <Card className="bg-transparent border-none mt-8">
+        <Card className="bg-transparent border-none shadow-none mt-8">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4">
             {/* <Users className="mr-2 h-5 w-5 text-[#1677ff]" /> */}
             <CardTitle className="text-2xl w-fit">

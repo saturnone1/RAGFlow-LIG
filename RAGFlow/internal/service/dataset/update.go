@@ -1,3 +1,19 @@
+//
+//  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
+//
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
+//
+
 package dataset
 
 import (
@@ -10,13 +26,13 @@ import (
 
 	"ragflow/internal/common"
 	"ragflow/internal/dao"
-	"ragflow/internal/engine"
 	"ragflow/internal/engine/types"
 	"ragflow/internal/entity"
 	pipelinepkg "ragflow/internal/ingestion/pipeline"
 	"ragflow/internal/permission"
 	permissionresponse "ragflow/internal/permission/response"
 	"ragflow/internal/service"
+	"ragflow/internal/transaction"
 
 	"go.uber.org/zap"
 	"gorm.io/gorm"
@@ -88,7 +104,7 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 		simpleUpdates["avatar"] = *req.Avatar
 	}
 	if req.Description != nil {
-		if len(*req.Description) > 65535 {
+		if utf8.RuneCountInString(*req.Description) > 65535 {
 			return nil, common.CodeDataError, errors.New("String should have at most 65535 characters")
 		}
 		simpleUpdates["description"] = *req.Description
@@ -144,27 +160,6 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 		return nil, common.CodeDataError, err
 	}
 
-	// A switch to a model with a different dimension leaves every stored vector
-	// in a column retrieval no longer queries. The console refuses it before
-	// submitting; repeat the dimension half of that check here so an API client
-	// cannot skip it. Authorize first: a caller who may not update the dataset
-	// must neither trigger engine and provider work nor learn the dataset's
-	// vector dimension from the rejection. The update is authorized again under
-	// the row lock, which stays the authority.
-	if embdIDProvided && embeddingSwitchNeedsCheck(kb, embdID) {
-		if accessErr := permission.NewDatabaseChecker(dao.DB).CheckResource(
-			ctx,
-			permission.ResourceRef{Kind: permission.ResourceKindDataset, ID: datasetID},
-			permission.OperationShare,
-		); accessErr != nil {
-			code, permissionErr := permissionresponse.NormalizeHidden(accessErr)
-			return nil, code, permissionErr
-		}
-		if code, switchErr := d.validateEmbeddingSwitch(ctx, kb, embdID); switchErr != nil {
-			return nil, code, switchErr
-		}
-	}
-
 	if req.ParserConfig != nil {
 		dropped, err := ValidateParserConfig(req.ParserConfig)
 		if len(dropped) > 0 {
@@ -201,6 +196,29 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 		pipelineID != nil || embdIDProvided || pagerankRequested || req.ParserConfig != nil || req.ParserConfigProvided || req.PipelineVersionID != nil
 	if !requestedAnyUpdate {
 		return nil, common.CodeDataError, errors.New("no properties were modified")
+	}
+	if err := service.CheckDatasetRole(ctx, permission.ActionWrite); err != nil {
+		code, permissionErr := permissionresponse.Normalize(err)
+		return nil, code, permissionErr
+	}
+
+	// A switch to a model with a different dimension leaves every stored vector
+	// in a column retrieval no longer queries. The console refuses it before
+	// submitting; repeat the dimension half of that check here so an API client
+	// cannot skip it. Authorize before engine and provider work; the update is
+	// authorized again under the row lock, which stays the authority.
+	if embdIDProvided && embeddingSwitchNeedsCheck(kb, embdID) {
+		if accessErr := permission.NewDatabaseChecker(dao.DB).CheckResource(
+			ctx,
+			permission.ResourceRef{Kind: permission.ResourceKindDataset, ID: datasetID},
+			permission.OperationShare,
+		); accessErr != nil {
+			code, permissionErr := permissionresponse.NormalizeHidden(accessErr)
+			return nil, code, permissionErr
+		}
+		if code, switchErr := d.validateEmbeddingSwitch(ctx, kb, embdID); switchErr != nil {
+			return nil, code, switchErr
+		}
 	}
 
 	txCode := common.CodeSuccess
@@ -294,11 +312,26 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 
 		if pipelineID != nil {
 			updates["pipeline_id"] = *pipelineID
+			// Mirror the BuiltIn switch below, which clears pipeline_id and
+			// pipeline_version_id: a Pipeline dataset stores no parser_id
+			// (CreateDataset stores ""), so leaving the previous BuiltIn
+			// parser_id in the row makes datasetToMap report both modes.
+			updates["parser_id"] = ""
 		}
 		if parserIDProvided {
 			updates["parser_id"] = parserID
 		}
 		if embdIDProvided {
+			if embdID != "" && embdID != lockedKB.EmbdID {
+				if guardErr := service.CheckDatasetReembedding(ctx, tx, datasetID); guardErr != nil {
+					txCode = common.CodeConflict
+					return guardErr
+				}
+				if kb.EmbdID != lockedKB.EmbdID {
+					txCode = common.CodeConflict
+					return errors.New("the dataset's embedding model changed. Reopen settings and try again")
+				}
+			}
 			effectiveEmbdID := embdID
 			tenantEmbdID := ptrStringValue(lockedKB.TenantEmbdID)
 			if effectiveEmbdID == "" {
@@ -314,19 +347,28 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 				return errors.New(message)
 			}
 			if effectiveEmbdID != "" && tenantEmbdID == "" {
-				target, err := service.NewModelFactory().ResolveInfo(modelCtx, entity.ModelTypeEmbedding, effectiveEmbdID)
-				if err == nil {
-					tenantEmbdID = target.ID
+				if _, isGroup := common.ParseGroupModelRef(effectiveEmbdID); isGroup {
+					// Keep the gp- reference so retrieval keeps failing over across
+					// the group; resolving it would pin one picked member.
+					tenantEmbdID = effectiveEmbdID
+				} else {
+					target, err := service.NewModelFactory().ResolveInfo(modelCtx, entity.ModelTypeEmbedding, effectiveEmbdID)
+					if err == nil {
+						tenantEmbdID = target.ID
+					}
 				}
 			}
-			updates["embd_id"] = effectiveEmbdID
+			// embd_id is authoritative: persist the resolved row id / gp-
+			// reference there too, keeping tenant_embd_id in sync.
+			authoritativeEmbdID := service.ModelWriteRef(effectiveEmbdID, tenantEmbdID)
+			updates["embd_id"] = authoritativeEmbdID
 			updates["tenant_embd_id"] = stringPtrIfNotEmpty(tenantEmbdID)
 		}
 
-		// Design §5 fallback chains (v5.1/v5.2): when the request omits a field,
-		// fall back to the persisted (locked) binding rather than resetting to
-		// latest/nil. This is what makes the sticky snapshot (B4), the pinned-DSL
-		// parser_config rebuild (B1), and single-field PATCH (B2) correct.
+		// Fallback chain: when the request omits a field, fall back to the
+		// persisted (locked) binding rather than resetting to latest/nil. This
+		// preserves sticky version pins, pinned-DSL parser_config rebuilds, and
+		// single-field PATCH semantics.
 		canvasCtx := pipelineID
 		if canvasCtx == nil {
 			canvasCtx = lockedKB.PipelineID
@@ -372,11 +414,11 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 				return resolveErr
 			}
 			isPipeline, effParserID, effPipelineID := eff.Effective()
-			// Thread the effective pipeline version (design §5): use the §5 fallback
-			// requestedVersion (explicit pin when supplied, else the persisted
-			// pinned version) so a parser_config-only PATCH (B1) rebuilds from the
-			// pinned DSL rather than the canvas latest. The binding block below
-			// re-resolves the same value (and surfaces any ownership error); a load
+			// Thread the effective pipeline version (explicit pin when supplied,
+			// else the persisted pinned version) so a parser_config-only PATCH
+			// rebuilds from the pinned DSL rather than the canvas latest. The
+			// binding block below re-resolves the same value (and surfaces any
+			// ownership error); a load
 			// failure here is best-effort for parser_config rebuild only.
 			effVersionID, _ := resolvePipelineVersionID(ctx, tx, effPipelineID, requestedVersion)
 			dslJSON, dslErr := service.LoadPipelineDSL(ctx, isPipeline, effParserID, effPipelineID, effVersionID)
@@ -407,17 +449,33 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 				}
 			}
 		}
-		if pagerankRequested && requestedPagerank != lockedKB.Pagerank {
-			if !d.docEngine.SupportsPageRank() {
-				txCode = common.CodeDataError
-				return errors.New("'pagerank' can only be set when doc_engine is elasticsearch")
+		if pagerankRequested {
+			changed := requestedPagerank != lockedKB.Pagerank
+			// A retry of the same value is not a change, but it still has to
+			// refresh the chunks when an earlier attempt left its debt open: the
+			// row already holds the value, so nothing else would ever repair it.
+			retry := !changed && pagerankIntentPending(ctx, tx, lockedKB.ID)
+			if changed || retry {
+				if !d.docEngine.SupportsPageRank() {
+					txCode = common.CodeDataError
+					return errors.New("'pagerank' can only be set when doc_engine is elasticsearch")
+				}
+				pagerankUpdate = &datasetPagerankUpdate{
+					value:     requestedPagerank,
+					index:     fmt.Sprintf("ragflow_%s", lockedKB.TenantID),
+					datasetID: lockedKB.ID,
+				}
+				if changed {
+					updates["pagerank"] = requestedPagerank
+				}
+				// The debt is opened in this transaction, so a row that promises a
+				// weight the chunks may not carry is never left without a record
+				// of it.
+				if intentErr := beginPagerankIntent(ctx, tx, lockedKB.ID, lockedKB.TenantID, requestedPagerank); intentErr != nil {
+					txCode = common.CodeServerError
+					return intentErr
+				}
 			}
-			pagerankUpdate = &datasetPagerankUpdate{
-				value:     requestedPagerank,
-				index:     fmt.Sprintf("ragflow_%s", lockedKB.TenantID),
-				datasetID: lockedKB.ID,
-			}
-			updates["pagerank"] = requestedPagerank
 		}
 		if parserIDProvided && parserID != lockedKB.ParserID {
 			if _, ok := updates["parser_config"]; !ok {
@@ -510,9 +568,6 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 			var membership entity.UserTenant
 			if tenantErr := tx.Where("user_id = ? AND tenant_id = ? AND status = ?", userID, lockedKB.TenantID, entity.TenantMembershipStatusJoined).Take(&membership).Error; tenantErr == nil {
 				llmID = membership.LLMID
-				if membership.TenantLLMID != nil && strings.TrimSpace(*membership.TenantLLMID) != "" {
-					llmID = strings.TrimSpace(*membership.TenantLLMID)
-				}
 			}
 			effectiveParserConfig = service.ApplyComponentScopedParserConfig(
 				effectiveParserConfig,
@@ -534,6 +589,23 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 			}
 		}
 
+		// The settings form submits the whole parser_config, so this path can
+		// redeclare a field too: a declaration that disagrees with the type the
+		// dataset already recorded for it is refused here as well, not only on
+		// the metadata config endpoint.
+		if declaredConfig := parserConfigJSONMap(updates["parser_config"]); declaredConfig != nil {
+			if err = validateDeclaredMetadataTypeChanges(
+				ctx, tx, lockedKB.ID, common.DeclaredMetadataTypes(map[string]interface{}(declaredConfig)),
+			); err != nil {
+				txCode = common.CodeDataError
+				return err
+			}
+			if err = validateBuiltInMetadataTypes(map[string]interface{}(declaredConfig)); err != nil {
+				txCode = common.CodeDataError
+				return err
+			}
+		}
+
 		if len(updates) > 0 {
 			if err = tx.Model(&entity.Knowledgebase{}).Where("id = ?", lockedKB.ID).Updates(updates).Error; err != nil {
 				if dao.IsDuplicateKeyErr(err) {
@@ -546,6 +618,18 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 				}
 				txCode = common.CodeServerError
 				return fmt.Errorf("dataset update error. (database error): %w", err)
+			}
+			// This path writes parser_config inside its own transaction rather
+			// than through the knowledgebase DAO, so the ontology-model
+			// references the config implies are refreshed here too. Leaving
+			// them to the DAO would skip every edit made through this path, and
+			// the model library would keep counting datasets that no longer
+			// compile against the model.
+			if config, writesConfig := updates["parser_config"]; writesConfig {
+				if err = dao.ReplaceDatasetModelRefs(ctx, tx, lockedKB.ID, lockedKB.TenantID, config); err != nil {
+					txCode = common.CodeServerError
+					return fmt.Errorf("failed to index dataset compilation models: %w", err)
+				}
 			}
 		}
 
@@ -560,7 +644,7 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 				txCode = common.CodeServerError
 				return errors.New("database operation failed")
 			}
-			scheduledTaskIDs, err = d.connectorDAO.LinkDatasetConnectorsTx(ctx, tx, lockedKB.ID, lockedKB.TenantID, connectorLinks)
+			scheduledTaskIDs, err = transaction.LinkDatasetConnectorsTx(ctx, tx, lockedKB.ID, lockedKB.TenantID, connectorLinks)
 			if err != nil {
 				if dao.IsConnectorNotAccessibleErr(err) {
 					txCode = common.CodeDataError
@@ -610,7 +694,17 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 
 	if pagerankUpdate != nil {
 		if err = d.updateDatasetPagerankChunks(ctx, *pagerankUpdate); err != nil {
+			// The debt written in the transaction stays open: the next request for
+			// this dataset, or the startup sweep, refreshes the chunks from the row.
 			return nil, common.CodeServerError, err
+		}
+		recordPagerankIntent(ctx, pagerankUpdate.datasetID)
+	} else if datasetEngineIntentsEnabled && pagerankIntentPending(ctx, dao.DB, datasetID) {
+		// A change of another field on this dataset: repair the debt an earlier
+		// change left, without waiting for a restart.
+		if _, sweepErr := sweepDatasetEngineIntents(ctx, d, datasetID, time.Now().UnixMilli(), 10); sweepErr != nil {
+			common.Warn("dataset update: failed to repair a pending engine debt",
+				zap.String("dataset_id", datasetID), zap.Error(sweepErr))
 		}
 	}
 
@@ -622,21 +716,22 @@ func (d *DatasetService) UpdateDataset(ctx context.Context, datasetID string, re
 // renameDatasetFolder updates an existing dataset folder in the caller's
 // transaction. Datasets without a folder do not create one during a rename.
 func renameDatasetFolder(ctx context.Context, tx *gorm.DB, kb *entity.Knowledgebase, newName string) (common.ErrorCode, error) {
-	var root entity.File
-	err := tx.WithContext(ctx).
-		Where("tenant_id = ? AND parent_id = id AND type = ?", kb.TenantID, "folder").
-		Take(&root).Error
+	fileDAO := dao.NewFileDAO()
+	root, err := fileDAO.FindRootFolder(ctx, tx, kb.TenantID)
 	if dao.IsNotFoundErr(err) {
 		return common.CodeSuccess, nil
 	}
 	if err != nil {
 		return common.CodeServerError, err
 	}
+	if root.Type != "folder" {
+		return common.CodeSuccess, nil
+	}
 
 	var kbRoot entity.File
 	err = tx.WithContext(ctx).
-		Where("tenant_id = ? AND parent_id = ? AND name = ?",
-			kb.TenantID, root.ID, dao.DatasetFolderName).
+		Where("tenant_id = ? AND parent_id = ? AND dataset_id = ?",
+			kb.TenantID, root.ID, "").
 		Take(&kbRoot).Error
 	if dao.IsNotFoundErr(err) {
 		return common.CodeSuccess, nil
@@ -647,15 +742,14 @@ func renameDatasetFolder(ctx context.Context, tx *gorm.DB, kb *entity.Knowledgeb
 	if kbRoot.Type != "folder" {
 		return common.CodeDataError, errors.New("Knowledgebase root is not a folder")
 	}
-	fileDAO := dao.NewFileDAO()
 
 	entries := func() *gorm.DB {
 		return tx.WithContext(ctx).Model(&entity.File{}).
 			Where("tenant_id = ? AND parent_id = ?", kb.TenantID, kbRoot.ID)
 	}
 	var original entity.File
-	// Uploads reuse entries by tenant, parent and name, regardless of source.
-	err = entries().Where("name = ?", kb.Name).
+	// Generated folders retain their dataset identity across renames.
+	err = entries().Where("dataset_id = ?", kb.ID).
 		Take(&original).Error
 	if err != nil && !dao.IsNotFoundErr(err) {
 		return common.CodeServerError, err
@@ -690,34 +784,15 @@ func (d *DatasetService) updateDatasetPagerankChunks(ctx context.Context, update
 		err = d.docEngine.UpdateChunks(newCtx, map[string]interface{}{"exists": common.PAGERANK_FLD}, map[string]interface{}{"remove": common.PAGERANK_FLD}, update.index, update.datasetID)
 	}
 	if errors.Is(err, types.ErrIndexNotFound) {
-		// Python's docStoreConn.update logs and returns False on a missing
-		// index; the dataset-level pagerank update tolerates it.
+		// Tolerate a missing index on dataset-level pagerank updates (e.g., before
+		// any document has been indexed for this dataset).
 		return nil
 	}
 	return err
 }
 
-type datasetSyncTaskPublisher interface {
-	PublishSyncerTask(taskID string) error
-}
-
 func publishDatasetSyncerTasks(taskIDs []string) {
-	if len(taskIDs) == 0 {
-		return
-	}
-	publisher, ok := engine.GetMessageQueueEngine().(datasetSyncTaskPublisher)
-	if !ok {
-		common.Warn("syncer task publisher is not configured")
-		return
-	}
-	for _, taskID := range taskIDs {
-		if taskID == "" {
-			continue
-		}
-		if err := publisher.PublishSyncerTask(taskID); err != nil {
-			common.Warn("syncer task publish failed", zap.String("task_id", taskID), zap.Error(err))
-		}
-	}
+	service.PublishSyncerTasks(taskIDs)
 }
 
 func (d *DatasetService) lockAccessibleDatasetForUpdate(ctx context.Context, tx *gorm.DB, datasetID string) (*entity.Knowledgebase, common.ErrorCode, error) {

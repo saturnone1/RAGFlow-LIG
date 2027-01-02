@@ -209,6 +209,42 @@ func (dao *IngestionTaskDAO) ListByStatus(ctx context.Context, db *gorm.DB, stat
 	return tasks, err
 }
 
+// ListByStatusUpdatedBefore returns up to limit tasks in status whose last
+// write predates beforeMillis. COALESCE covers rows that predate the
+// update_time column, whose only timestamp is create_time.
+func (dao *IngestionTaskDAO) ListByStatusUpdatedBefore(ctx context.Context, db *gorm.DB, status string, beforeMillis int64, limit int) ([]*entity.IngestionTask, error) {
+	var tasks []*entity.IngestionTask
+	query := db.WithContext(ctx).
+		Where("status = ?", status).
+		Where("COALESCE(update_time, create_time) < ?", beforeMillis).
+		Order("COALESCE(update_time, create_time) ASC")
+	if limit > 0 {
+		query = query.Limit(limit)
+	}
+	err := query.Find(&tasks).Error
+	return tasks, err
+}
+
+// ClaimStaleStatus pushes a stale task's update_time forward so exactly one
+// caller acts on it. RowsAffected == 1 means this caller won the claim.
+//
+// The write is deliberately a status-preserving update: it doubles as the
+// cooldown that keeps the next sweep from retrying the same row, and it is what
+// makes the recovery safe across ingestor replicas.
+func (dao *IngestionTaskDAO) ClaimStaleStatus(ctx context.Context, db *gorm.DB, taskID, status string, beforeMillis, nowMillis int64) (bool, error) {
+	result := db.WithContext(ctx).Model(&entity.IngestionTask{}).
+		Where("id = ? AND status = ?", taskID, status).
+		Where("COALESCE(update_time, create_time) < ?", beforeMillis).
+		Updates(map[string]interface{}{
+			"status":      status,
+			"update_time": nowMillis,
+		})
+	if result.Error != nil {
+		return false, result.Error
+	}
+	return result.RowsAffected == 1, nil
+}
+
 func (dao *IngestionTaskDAO) GetByID(ctx context.Context, db *gorm.DB, id string) (*entity.IngestionTask, error) {
 	var task *entity.IngestionTask
 	err := db.WithContext(ctx).Take(&task, "id = ?", id).Error
@@ -246,25 +282,30 @@ func (dao *IngestionTaskDAO) GetByDocumentID(ctx context.Context, db *gorm.DB, d
 	return tasks[0], nil
 }
 
-// GetLatestByDocumentIDs returns a map of documentID -> latest IngestionTask.
+// GetLatestByDocumentIDs returns a map of documentID -> latest IngestionTask
+// in batched queries.
 func (dao *IngestionTaskDAO) GetLatestByDocumentIDs(ctx context.Context, db *gorm.DB, documentIDs []string) (map[string]*entity.IngestionTask, error) {
-	if len(documentIDs) == 0 {
-		return map[string]*entity.IngestionTask{}, nil
-	}
-	var tasks []*entity.IngestionTask
-	err := db.WithContext(ctx).
-		Where("document_id IN ?", documentIDs).
-		Order("COALESCE(create_time, 0) DESC").
-		Order("id DESC").
-		Find(&tasks).Error
-	if err != nil {
-		return nil, err
-	}
 	result := make(map[string]*entity.IngestionTask, len(documentIDs))
-	for _, task := range tasks {
-		if _, exists := result[task.DocumentID]; !exists {
-			result[task.DocumentID] = task
+	if len(documentIDs) == 0 {
+		return result, nil
+	}
+	if err := forEachIDBatch(documentIDs, func(batch []string) error {
+		var tasks []*entity.IngestionTask
+		if err := db.WithContext(ctx).
+			Where("document_id IN ?", batch).
+			Order("COALESCE(create_time, 0) DESC").
+			Order("id DESC").
+			Find(&tasks).Error; err != nil {
+			return err
 		}
+		for _, task := range tasks {
+			if _, exists := result[task.DocumentID]; !exists {
+				result[task.DocumentID] = task
+			}
+		}
+		return nil
+	}); err != nil {
+		return nil, err
 	}
 	return result, nil
 }

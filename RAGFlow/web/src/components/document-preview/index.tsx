@@ -18,7 +18,7 @@ import { memo } from 'react';
 
 import { AudioExtensions, Images } from '@/constants/common';
 import { CadPreview } from '@/ee/components/document-preview/cad-preview';
-import { VisioPreview } from '@/ee/components/document-preview/visio-preview';
+import { DiagramPreview } from '@/ee/components/document-preview/diagram-preview';
 import { AudioPreviewer } from './audio-preview';
 import CSVFileViewer from './csv-preview';
 import { DocPreviewer } from './doc-preview';
@@ -38,6 +38,7 @@ type PreviewProps = {
   className?: string;
   url: string;
   positions?: number[][];
+  pdfScaleValue?: string;
 };
 const DocumentPreview = function ({
   fileType,
@@ -46,6 +47,7 @@ const DocumentPreview = function ({
   setWidthAndHeight,
   url,
   positions,
+  pdfScaleValue,
 }: PreviewProps & Partial<IProps>) {
   const isPdf = fileType === 'pdf';
 
@@ -58,6 +60,7 @@ const DocumentPreview = function ({
             highlights={highlights}
             setWidthAndHeight={setWidthAndHeight}
             url={url}
+            pdfScaleValue={pdfScaleValue}
           ></PdfPreviewer>
         </section>
       )}
@@ -68,7 +71,7 @@ const DocumentPreview = function ({
         setWidthAndHeight={setWidthAndHeight}
         url={url}
       />
-      <VisioPreview
+      <DiagramPreview
         className={className}
         fileType={fileType}
         positions={positions}
@@ -122,7 +125,7 @@ const DocumentPreview = function ({
         </section>
       )}
       {['ppt', 'pptx'].indexOf(fileType) > -1 && (
-        <section>
+        <section className="h-full">
           <PptPreviewer className={className} url={url} />
         </section>
       )}
@@ -135,9 +138,9 @@ const DocumentPreview = function ({
           />
         </section>
       )}
-      {['csv'].indexOf(fileType) > -1 && (
+      {(fileType === 'csv' || fileType === 'tsv') && (
         <section className="h-full">
-          <CSVFileViewer className={className} url={url} />
+          <CSVFileViewer className={className} url={url} fileType={fileType} />
         </section>
       )}
       {['md', 'mdx'].indexOf(fileType) > -1 && (

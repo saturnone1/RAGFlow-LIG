@@ -29,6 +29,7 @@
 package runtime
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -219,6 +220,45 @@ func TestResolveTemplateAutoResolvesSysAndEnvNamespaces(t *testing.T) {
 	}
 }
 
+func TestResolveTemplateAutoIterationAliases(t *testing.T) {
+	state := NewCanvasState("r1", "t1")
+	state.SetGlobal("__item__", "rail")
+	state.SetGlobal("__index__", 0)
+	state.SetGlobal("unrelated", "private")
+
+	for _, tc := range []struct{ template, want string }{
+		{"route-{{item}}-{{index}}{# label #}", "route-rail-0"},
+		{"route-{{ item | upper }}-{{ index }}", "route-RAIL-0"},
+		{"{{ unrelated }}{{ __item__ }}{{ __index__ }}{# internal keys #}", ""},
+	} {
+		got, err := ResolveTemplateAuto(tc.template, state)
+		if err != nil {
+			t.Fatalf("ResolveTemplateAuto(%q): %v", tc.template, err)
+		}
+		if got != tc.want {
+			t.Errorf("ResolveTemplateAuto(%q) = %q, want %q", tc.template, got, tc.want)
+		}
+	}
+}
+
+func TestResolveTemplateAutoIterationAliasScope(t *testing.T) {
+	state := NewCanvasState("r1", "t1")
+	state.SetVar("item", "content", "source")
+	state.SetVar("index", "content", "position")
+
+	got, err := ResolveTemplateAuto("{{ item.content | upper }}-{{ index.content }}", state)
+	if err != nil || got != "SOURCE-position" {
+		t.Fatalf("outside iteration: got %q, err %v", got, err)
+	}
+
+	state.SetGlobal("__item__", "bus")
+	state.SetGlobal("__index__", 1)
+	got, err = ResolveTemplateAuto("{{ item | upper }}-{{ index }}", state)
+	if err != nil || got != "BUS-1" {
+		t.Fatalf("inside iteration: got %q, err %v", got, err)
+	}
+}
+
 // TestResolveTemplateAuto_NoFileAccess: canvas templates are written by
 // ordinary users, so no statement or filter may read the server's files.
 func TestResolveTemplateAuto_NoFileAccess(t *testing.T) {
@@ -300,5 +340,20 @@ func TestFlattenMap_ShallowNesting(t *testing.T) {
 	// "comparing uncomparable type" panic.
 	if !reflect.DeepEqual(out["f"], []any{1, 2, 3}) {
 		t.Errorf("out[f] = %v, want [1 2 3]", out["f"])
+	}
+}
+
+// TestResolveTemplateJinja_JSONNumber: a number that a tool preserved is rendered
+// digit for digit, also where float64 would round it.
+func TestResolveTemplateJinja_JSONNumber(t *testing.T) {
+	for _, number := range []string{"11099848653006015581", "9007199254740993", "0.000000000001", "1.50"} {
+		state := NewCanvasState("r1", "t1")
+		state.SetVar("search_0", "json", map[string]any{"id": json.Number(number)})
+		got, err := ResolveTemplateJinja("{# id #}{{ search_0.json.id }}", state)
+		if err != nil {
+			t.Errorf("ResolveTemplateJinja(%s): %v", number, err)
+		} else if got != number {
+			t.Errorf("ResolveTemplateJinja(%s) = %q", number, got)
+		}
 	}
 }

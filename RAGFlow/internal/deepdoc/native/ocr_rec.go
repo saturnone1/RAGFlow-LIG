@@ -20,9 +20,8 @@ package native
 
 // ocr_rec.go — OCR text recognition (PP-OCRv4 CTC) recognizer.
 //
-// Ports deepdoc/vision/ocr.py TextRecognizer.resize_norm_img and
-// deepdoc/vision/postprocess.py CTCLabelDecode, emitting the wire format from
-// deepdoc/server/adapters/ocr_adapter.py (recognize mode).
+// Implements proportional resize/pad preprocessing, CTC decoding, and wire
+// encoding for cropped text lines.
 
 import (
 	"context"
@@ -58,9 +57,7 @@ type OCRRecResult struct {
 
 // RunOCRRec recognizes a single cropped text-line image. It is equivalent to a
 // one-line batch (see RunOCRRecBatchReal): the line is resized against its own
-// wh_ratio floored at 320/48, never the batch-max, so a caller recognizing
-// lines independently gets the same result as a standalone Python
-// TextRecognizer call.
+// wh_ratio floored at 320/48, never a multi-line batch max.
 func RunOCRRec(ctx context.Context, modelDir string, img *Image) (OCRRecResult, error) {
 	chars, err := loadCharDict(filepath.Join(modelDir, "ocr.res"))
 	if err != nil {
@@ -69,11 +66,16 @@ func RunOCRRec(ctx context.Context, modelDir string, img *Image) (OCRRecResult, 
 	// A single image is its own batch: max_wh_ratio floors at recW/recH (matching
 	// TextRecognizer.__call__'s init) but rises to the line's own ratio when
 	// wider, so wide lines are NOT clamped back to 320.
+	sess, release, err := getRecSession(ctx, filepath.Join(modelDir, modelFileRec), "x", "softmax_11.tmp_0")
+	if err != nil {
+		return OCRRecResult{}, err
+	}
+	defer release()
 	maxWhRatio := float64(recW) / float64(recH)
 	if r := float64(img.W) / float64(img.H); r > maxWhRatio {
 		maxWhRatio = r
 	}
-	return recognizeLine(ctx, modelDir, img, maxWhRatio, chars)
+	return runOCRRecLine(ctx, sess, img, maxWhRatio, chars)
 }
 
 // RunOCRRecBatchReal recognizes a batch of cropped text-line images with a
@@ -92,6 +94,29 @@ func RunOCRRec(ctx context.Context, modelDir string, img *Image) (OCRRecResult, 
 // RunOCRRec (maxWhRatio floored at the line's own ratio when wider) is the
 // correct single-line equivalent and remains the unit of "one crop" inference.
 func RunOCRRecBatchReal(ctx context.Context, modelDir string, imgs []*Image) ([]OCRRecResult, error) {
+	chars, err := loadCharDict(filepath.Join(modelDir, "ocr.res"))
+	if err != nil {
+		return nil, err
+	}
+	sess, release, err := getRecSession(ctx, filepath.Join(modelDir, modelFileRec), "x", "softmax_11.tmp_0")
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	return runOCRRecBatch(ctx, sess, chars, imgs)
+}
+
+// RunOCRRecBatchRealWithSession is the session-injected form of
+// RunOCRRecBatchReal: the caller owns sess and supplies the decode vocabulary.
+func RunOCRRecBatchRealWithSession(ctx context.Context, sess InferenceSession, chars []string, imgs []*Image) ([]OCRRecResult, error) {
+	return RunDeepDocOCRRecBatchRealWithSession(ctx, sess, chars, imgs)
+}
+
+func RunDeepDocOCRRecBatchRealWithSession(ctx context.Context, sess InferenceSession, chars []string, imgs []*Image) ([]OCRRecResult, error) {
+	return runOCRRecBatch(ctx, sess, chars, imgs)
+}
+
+func runOCRRecBatch(ctx context.Context, sess InferenceSession, chars []string, imgs []*Image) ([]OCRRecResult, error) {
 	n := len(imgs)
 	if n == 0 {
 		return nil, nil
@@ -99,15 +124,15 @@ func RunOCRRecBatchReal(ctx context.Context, modelDir string, imgs []*Image) ([]
 	if n == 1 {
 		// Degenerate batch: fall back to the single-line path so callers get
 		// the exact same result as RunOCRRec (no batch-width widening).
-		res, err := RunOCRRec(ctx, modelDir, imgs[0])
+		maxWhRatio := float64(recW) / float64(recH)
+		if r := float64(imgs[0].W) / float64(imgs[0].H); r > maxWhRatio {
+			maxWhRatio = r
+		}
+		res, err := runOCRRecLine(ctx, sess, imgs[0], maxWhRatio, chars)
 		if err != nil {
 			return nil, err
 		}
 		return []OCRRecResult{res}, nil
-	}
-	chars, err := loadCharDict(filepath.Join(modelDir, "ocr.res"))
-	if err != nil {
-		return nil, err
 	}
 	maxWhRatio := float64(recW) / float64(recH)
 	for _, img := range imgs {
@@ -138,11 +163,6 @@ func RunOCRRecBatchReal(ctx context.Context, modelDir string, imgs []*Image) ([]
 	}
 
 	shape := []int64{int64(n), 3, recH, int64(imgW)}
-	sess, release, err := getRecSession(ctx, filepath.Join(modelDir, modelFileRec), "x", "softmax_11.tmp_0")
-	if err != nil {
-		return nil, err
-	}
-	defer release()
 
 	out, err := sess.Run(ctx, ModelInput{Data: batch, Shape: shape})
 	if err != nil {
@@ -170,7 +190,7 @@ func RunOCRRecBatchReal(ctx context.Context, modelDir string, imgs []*Image) ([]
 // unpadded own-width (no floor, no pad) — the naive resize — changes
 // recognition for narrow lines because the model sees a different width than
 // deepdoc.
-func recognizeLine(ctx context.Context, modelDir string, img *Image, maxWhRatio float64, chars []string) (OCRRecResult, error) {
+func runOCRRecLine(ctx context.Context, sess InferenceSession, img *Image, maxWhRatio float64, chars []string) (OCRRecResult, error) {
 	ratio := float64(img.W) / float64(img.H)
 	imgW := int(math.Floor(recH * maxWhRatio))
 	resizedW := int(math.Ceil(recH * ratio))
@@ -179,11 +199,6 @@ func recognizeLine(ctx context.Context, modelDir string, img *Image, maxWhRatio 
 	}
 	blob := ocrRecPreprocess(img, resizedW, imgW)
 	shape := []int64{recMaxBatch, 3, recH, int64(imgW)}
-	sess, release, err := getRecSession(ctx, filepath.Join(modelDir, modelFileRec), "x", "softmax_11.tmp_0")
-	if err != nil {
-		return OCRRecResult{}, err
-	}
-	defer release()
 
 	out, err := sess.Run(ctx, ModelInput{Data: blob, Shape: shape})
 	if err != nil {
@@ -232,6 +247,10 @@ func loadCharDict(path string) ([]string, error) {
 	charDictCache.Store(path, chars)
 	return chars, nil
 }
+
+// LoadCharDict exposes the cached OCR decode vocabulary to callers that own
+// their session handle (worker-owned sessions load the dict once).
+func LoadCharDict(path string) ([]string, error) { return loadCharDict(path) }
 
 func readCharDict(path string) ([]string, error) {
 	data, err := os.ReadFile(path)
@@ -282,10 +301,10 @@ func ocrRecCTCDecode(out []float32, chars []string) OCRRecResult {
 	for _, p := range probs {
 		meanAcc += p
 	}
-	// Match deepdoc/vision/postprocess.py CTCLabelDecode: an empty decode
-	// (no characters recognized) yields confidence 0.0, not 1.0. The old 1.0
-	// sentinel made an unreadable/blank orientation outscore a real reading,
-	// which corrupted rotation selection and any max-confidence picker.
+	// An empty CTC decode (no characters recognized) yields confidence 0.0, not
+	// 1.0. Returning a 1.0 sentinel would make an unreadable/blank orientation
+	// outscore a real reading and corrupt rotation selection or any
+	// max-confidence picker.
 	score := float32(0.0)
 	if len(probs) > 0 {
 		score = meanAcc / float32(len(probs))
@@ -296,8 +315,7 @@ func ocrRecCTCDecode(out []float32, chars []string) OCRRecResult {
 // Wire emits the Go DocAnalyzer OCR-rec format: {"output": [[[text, score]]]}.
 func (r OCRRecResult) Wire() string {
 	// Emit the real recognition confidence (mean per-char softmax prob from
-	// ocrRecCTCDecode) so the wire schema matches ocr.py's
-	// recognize_batch_with_score, 4-level nesting.
+	// ocrRecCTCDecode) in the 4-level nested recognize-batch wire schema.
 	pair := []any{r.Text, r.Score}
 	arr1 := []any{pair}
 	arr2 := []any{arr1}
@@ -396,6 +414,6 @@ func (s *recSession) Destroy() {
 	}
 }
 
-func (s *recSession) isPoisoned() bool { return s.poisoned }
+func (s *recSession) IsPoisoned() bool { return s.poisoned }
 
 func (s *recSession) markPoisoned() { s.poisoned = true }

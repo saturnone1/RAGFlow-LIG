@@ -1,17 +1,17 @@
 //
-// Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
+//  Copyright 2026 The InfiniFlow Authors. All Rights Reserved.
 //
-// Licensed under the Apache License, Version 2.0 (the "License");
-// you may not use this file except in compliance with the License.
-// You may obtain a copy of the License at
+//  Licensed under the Apache License, Version 2.0 (the "License");
+//  you may not use this file except in compliance with the License.
+//  You may obtain a copy of the License at
 //
 //      http://www.apache.org/licenses/LICENSE-2.0
 //
-// Unless required by applicable law or agreed to in writing, software
-// distributed under the License is distributed on an "AS IS" BASIS,
-// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-// See the License for the specific language governing permissions and
-// limitations under the License.
+//  Unless required by applicable law or agreed to in writing, software
+//  distributed under the License is distributed on an "AS IS" BASIS,
+//  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+//  See the License for the specific language governing permissions and
+//  limitations under the License.
 //
 
 package tableutil
@@ -46,6 +46,16 @@ const (
 	RowsQA
 )
 
+// Only QA interprets the source width. A real empty field still counts.
+func sourceRowForMode(row []entity.TableCell, mode RowMode) []entity.TableCell {
+	if mode == RowsQA {
+		for len(row) > 0 && row[len(row)-1].Padding {
+			row = row[:len(row)-1]
+		}
+	}
+	return row
+}
+
 // ResolveRows projects a TableData grid into row-major cell text according to
 // mode. It deliberately derives spans from RowSpan/ColSpan/Covered alone so a
 // caller does not depend on OriginRow/OriginCol bookkeeping; those fields are
@@ -63,6 +73,7 @@ func ResolveRows(td *entity.TableData, mode RowMode) [][]string {
 	active := map[int]*activeSpan{}
 
 	for r, row := range td.Grid {
+		row = sourceRowForMode(row, mode)
 		cells := make([]string, len(row))
 		colspanText := ""
 		colspanLeft := 0
@@ -125,4 +136,28 @@ func ResolveRows(td *entity.TableData, mode RowMode) [][]string {
 		out[r] = cells
 	}
 	return out
+}
+
+// CloneHeaderBlock copies the leading headerRows rows of grid, preserving
+// header-internal ColSpan/RowSpan/Covered geometry while clamping any RowSpan
+// that extended past the header block into data rows.
+func CloneHeaderBlock(grid [][]entity.TableCell, headerRows int) [][]entity.TableCell {
+	if headerRows <= 0 || len(grid) == 0 {
+		return nil
+	}
+	if headerRows > len(grid) {
+		headerRows = len(grid)
+	}
+	cloned := make([][]entity.TableCell, headerRows)
+	for r := 0; r < headerRows; r++ {
+		row := make([]entity.TableCell, len(grid[r]))
+		copy(row, grid[r])
+		for c := range row {
+			if !row[c].Covered && row[c].RowSpan > headerRows-r {
+				row[c].RowSpan = headerRows - r
+			}
+		}
+		cloned[r] = row
+	}
+	return cloned
 }

@@ -20,6 +20,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"ragflow/internal/entity"
 
@@ -156,28 +157,32 @@ func (dao *UserTenantDAO) GetNumMembers(ctx context.Context, db *gorm.DB, tenant
 // TenantInfoByUserID tenant info with user details
 type TenantInfoByUserID struct {
 	TenantID   string `json:"tenant_id"`
+	TenantName string `json:"tenant_name"`
 	Role       string `json:"role"`
 	Status     string `json:"status"`
 	Nickname   string `json:"nickname"`
 	Email      string `json:"email"`
 	Avatar     string `json:"avatar"`
 	UpdateDate string `json:"update_date"`
+	UpdateTime *int64 `json:"update_time,omitempty"`
 }
 
 // TenantMemberItem holds user details for a tenant member listing.
 type TenantMemberItem struct {
-	ID              string `json:"id"`
-	UserID          string `json:"user_id"`
-	Role            string `json:"role"`
-	Status          string `json:"status"`
-	Nickname        string `json:"nickname"`
-	Email           string `json:"email"`
-	Avatar          string `json:"avatar"`
-	IsAuthenticated bool   `json:"is_authenticated"`
-	IsActive        string `json:"is_active"`
-	IsAnonymous     bool   `json:"is_anonymous"`
-	IsSuperuser     bool   `json:"is_superuser"`
-	UpdateDate      string `json:"update_date"`
+	ID              string     `json:"id"`
+	UserID          string     `json:"user_id"`
+	Role            string     `json:"role"`
+	Status          string     `json:"status"`
+	Nickname        string     `json:"nickname"`
+	Email           string     `json:"email"`
+	Avatar          string     `json:"avatar"`
+	IsAuthenticated bool       `json:"is_authenticated"`
+	IsActive        string     `json:"is_active"`
+	IsAnonymous     bool       `json:"is_anonymous"`
+	IsSuperuser     bool       `json:"is_superuser"`
+	UpdateDate      string     `json:"update_date"`
+	UpdateTime      *int64     `json:"update_time,omitempty"`
+	LastLoginTime   *time.Time `json:"last_login_time,omitempty"`
 }
 
 // GetMembersByTenantID returns all non-owner members of a tenant with user details.
@@ -194,8 +199,8 @@ func (dao *UserTenantDAO) GetMembersByTenantID(ctx context.Context, db *gorm.DB,
 	err := db.WithContext(ctx).Table("user_tenant").
 		Select("user_tenant.id, user_tenant.user_id, user_tenant.role, user_tenant.status, "+
 			"user.nickname, user.email, user.avatar, user.is_authenticated, "+
-			"user.status AS is_active, user.is_anonymous, user.is_superuser, "+
-			updateDateExpr+" AS update_date").
+			"user.status AS is_active, user.is_anonymous, user.is_superuser, user.last_login_time, "+
+			"user.update_time, "+updateDateExpr+" AS update_date").
 		Joins("JOIN user ON user_tenant.user_id = user.id").
 		Where("user_tenant.tenant_id = ? AND user_tenant.status IN ? AND user_tenant.role != ?",
 			tenantID, []string{
@@ -211,8 +216,9 @@ func (dao *UserTenantDAO) GetMembersByTenantID(ctx context.Context, db *gorm.DB,
 func (dao *UserTenantDAO) GetTenantsByUserID(ctx context.Context, db *gorm.DB, userID string) ([]*TenantInfoByUserID, error) {
 	var results []*TenantInfoByUserID
 	err := db.WithContext(ctx).Table("user_tenant").
-		Select("user_tenant.tenant_id, user_tenant.role, user_tenant.status, user.nickname, user.email, user.avatar, user.update_date").
-		Joins("JOIN user ON user_tenant.tenant_id = user.id").
+		Select("user_tenant.tenant_id, tenant.name AS tenant_name, user_tenant.role, user_tenant.status, user.nickname, user.email, user.avatar, user.update_date, user.update_time").
+		Joins("JOIN tenant ON tenant.id = user_tenant.tenant_id").
+		Joins("LEFT JOIN user ON user_tenant.tenant_id = user.id").
 		Where("user_tenant.user_id = ? AND user_tenant.status IN ?", userID, []string{
 			entity.TenantMembershipStatusJoined,
 			entity.TenantMembershipStatusInvited,
@@ -229,9 +235,18 @@ func (dao *UserTenantDAO) DeleteByUserID(ctx context.Context, db *gorm.DB, userI
 
 // GetByUserIDAll get all user tenant relationships by user ID (including deleted)
 func (dao *UserTenantDAO) GetByUserIDAll(ctx context.Context, db *gorm.DB, userID string) ([]*entity.UserTenant, error) {
-	var relations []*entity.UserTenant
-	err := db.WithContext(ctx).Where("user_id = ?", userID).Find(&relations).Error
-	return relations, err
+	var tenants []*entity.UserTenant
+	err := db.WithContext(ctx).Where("user_id = ?", userID).Find(&tenants).Error
+	return tenants, err
+}
+
+// GetOwnerRelationsByUserIDAll returns every owner membership for userID,
+// regardless of status. Unlike GetByUserIDAndRole it does not filter on status,
+// so callers doing full cleanup can see inactive owner rows too.
+func (dao *UserTenantDAO) GetOwnerRelationsByUserIDAll(ctx context.Context, db *gorm.DB, userID string) ([]*entity.UserTenant, error) {
+	var tenants []*entity.UserTenant
+	err := db.WithContext(ctx).Where("user_id = ? AND role = ?", userID, "owner").Find(&tenants).Error
+	return tenants, err
 }
 
 // DeleteByUserAndTenant hard-deletes the join record for a specific user+tenant pair.
